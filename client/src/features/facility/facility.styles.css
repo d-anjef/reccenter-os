@@ -1,0 +1,281 @@
+/* ── Facility Cards ────────────────────────────────────────────────────────── */
+.facility-cards {
+  display              : grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap                  : var(--space-4);
+}
+
+.facility-card {
+  background   : var(--color-surface);
+  border       : 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow     : hidden;
+  transition   : all var(--transition-fast);
+  cursor       : pointer;
+}
+
+.facility-card:hover {
+  border-color: var(--color-primary);
+  transform   : translateY(-2px);
+  box-shadow  : var(--shadow-card);
+}
+
+.facility-card-image {
+  width        : 100%;
+  height       : 180px;
+  background   : var(--color-surface-2);
+  display      : flex;
+  align-items  : center;
+  justify-content: center;
+  font-size    : 48px;
+  position     : relative;
+}
+
+.facility-card-image img {
+  width      : 100%;
+  height     : 100%;
+  object-fit : cover;
+}
+
+.facility-type-badge {
+  position     : absolute;
+  top          : 12px;
+  right        : 12px;
+  padding      : 4px 10px;
+  background   : rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  border-radius: var(--radius-full);
+  font-size    : 11px;
+  font-weight  : 600;
+  color        : #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.facility-card-body {
+  padding: var(--space-4) var(--space-5);
+}
+
+.facility-card-name {
+  font-size  : 16px;
+  font-weight: 700;
+  color      : var(--color-text);
+  margin-bottom: 4px;
+}
+
+.facility-card-desc {
+  font-size  : 13px;
+  color      : var(--color-text-muted);
+  margin-bottom: var(--space-3);
+  display    : -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow   : hidden;
+}
+
+.facility-card-meta {
+  display    : flex;
+  align-items: center;
+  gap        : var(--space-4);
+  font-size  : 12px;
+  color      : var(--color-text-faint);
+}
+
+.facility-card-meta-item {
+  display    : flex;
+  align-items: center;
+  gap        : 4px;
+}
+
+.facility-card-price {
+  margin-left : auto;
+  font-size   : 14px;
+  font-weight : 700;
+  color       : var(--color-primary-light);
+}
+
+/* ── Facility Detail ───────────────────────────────────────────────────────── */
+.facility-detail-header {
+  display        : flex;
+  gap            : var(--space-8);
+  margin-bottom  : var(--space-8);
+  flex-wrap      : wrap;
+}
+
+.facility-detail-image {
+  width        : 400px;
+  height       : 280px;
+  border-radius: var(--radius-md);
+  background   : var(--color-surface-2);
+  display      : flex;
+  align-items  : center;
+  justify-content: center;
+  font-size    : 64px;
+  flex-shrink  : 0;
+  overflow     : hidden;
+}
+
+.facility-detail-image img {
+  width      : 100%;
+  height     : 100%;
+  object-fit : cover;
+}
+
+.facility-detail-info {
+  flex: 1;
+  min-width: 280px;
+}
+
+.facility-detail-name {
+  font-size  : 28px;
+  font-weight: 800;
+  color      : var(--color-text);
+  margin-bottom: var(--space-2);
+}
+
+.facility-detail-type {
+  display       : inline-block;
+  padding       : 4px 12px;
+  background    : rgba(15, 118, 110, 0.1);
+  color         : var(--color-primary-light);
+  border-radius : var(--radius-full);
+  font-size     : 12px;
+  font-weight   : 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom : var(--space-4);
+}
+
+.facility-info-grid {
+  display              : grid;
+  grid-template-columns: 1fr 1fr;
+  gap                  : var(--space-3);
+}
+
+.facility-info-item {
+  display       : flex;
+  flex-direction: column;
+  gap           : 2px;
+}
+
+.facility-info-label {
+  font-size  : 11px;
+  font-weight: 500;
+  color      : var(--color-text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.facility-info-value {
+  font-size  : 14px;
+  font-weight: 600;
+  color      : var(--color-text);
+}
+
+/* ── Slot Grid ─────────────────────────────────────────────────────────────── */
+.slot-grid {
+  display              : grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap                  : var(--space-3);
+  margin-top           : var(--space-4);
+}
+
+.slot-card {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  padding        : var(--space-3) var(--space-4);
+  background     : var(--color-surface);
+  border         : 1.5px solid var(--color-border);
+  border-radius  : var(--radius-sm);
+  cursor         : pointer;
+  transition     : all var(--transition-fast);
+  gap            : 4px;
+}
+
+.slot-card:hover:not(.slot-booked):not(.slot-selected) {
+  border-color   : var(--color-primary-light);
+  background     : var(--color-surface-2);
+}
+
+.slot-card.slot-selected {
+  border-color   : var(--color-primary);
+  background     : rgba(15, 118, 110, 0.1);
+}
+
+.slot-card.slot-booked {
+  opacity       : 0.4;
+  cursor        : not-allowed;
+  background    : var(--color-surface-2);
+}
+
+.slot-time {
+  font-size  : 14px;
+  font-weight: 700;
+  color      : var(--color-text);
+  font-family: var(--font-mono);
+}
+
+.slot-price {
+  font-size  : 12px;
+  font-weight: 600;
+  color      : var(--color-primary-light);
+}
+
+.slot-status {
+  font-size  : 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.slot-card.slot-booked .slot-status {
+  color: var(--color-danger);
+}
+
+.slot-card.slot-selected .slot-status {
+  color: var(--color-success);
+}
+
+/* ── Manage Facility Form ──────────────────────────────────────────────────── */
+.manage-facility-grid {
+  display              : grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap                  : var(--space-4);
+}
+
+.manage-facility-card {
+  background   : var(--color-surface);
+  border       : 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding      : var(--space-5);
+}
+
+.manage-facility-card-header {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  margin-bottom  : var(--space-4);
+}
+
+.manage-facility-status {
+  display    : flex;
+  align-items: center;
+  gap        : var(--space-2);
+}
+
+@media (max-width: 768px) {
+  .facility-detail-header {
+    flex-direction: column;
+  }
+
+  .facility-detail-image {
+    width : 100%;
+    height: 200px;
+  }
+
+  .facility-info-grid {
+    grid-template-columns: 1fr;
+  }
+}

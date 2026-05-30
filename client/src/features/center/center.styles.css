@@ -1,0 +1,103 @@
+.settings-layout {
+  display       : flex;
+  flex-direction: column;
+  gap           : var(--space-4);
+}
+
+.settings-section {
+  background   : var(--color-surface);
+  border       : 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding      : var(--space-6);
+}
+
+.settings-section-title {
+  font-size    : 16px;
+  font-weight  : 700;
+  color        : var(--color-text);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.settings-grid {
+  display              : grid;
+  grid-template-columns: 1fr 1fr;
+  gap                  : var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.settings-color-preview {
+  width        : 32px;
+  height       : 32px;
+  border-radius: var(--radius-sm);
+  border       : 2px solid var(--color-border);
+  margin-top   : 4px;
+}
+
+.facility-toggle-list {
+  display       : flex;
+  flex-direction: column;
+  gap           : var(--space-3);
+}
+
+.facility-toggle-item {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  padding        : var(--space-3) var(--space-4);
+  background     : var(--color-surface-2);
+  border-radius  : var(--radius-sm);
+}
+
+.facility-toggle-info {
+  display    : flex;
+  align-items: center;
+  gap        : var(--space-3);
+}
+
+.facility-toggle-icon {
+  font-size: 22px;
+}
+
+.facility-toggle-name {
+  font-size  : 14px;
+  font-weight: 600;
+  color      : var(--color-text);
+  text-transform: capitalize;
+}
+
+.toggle-switch {
+  width        : 44px;
+  height       : 24px;
+  background   : var(--color-border);
+  border-radius: var(--radius-full);
+  position     : relative;
+  cursor       : pointer;
+  transition   : background var(--transition-fast);
+}
+
+.toggle-switch.active {
+  background: var(--color-primary);
+}
+
+.toggle-switch::after {
+  content      : '';
+  position     : absolute;
+  top          : 3px;
+  left         : 3px;
+  width        : 18px;
+  height       : 18px;
+  background   : #fff;
+  border-radius: 50%;
+  transition   : transform var(--transition-fast);
+}
+
+.toggle-switch.active::after {
+  transform: translateX(20px);
+}

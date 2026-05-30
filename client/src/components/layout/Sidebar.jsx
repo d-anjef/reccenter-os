@@ -1,0 +1,151 @@
+import { NavLink, useLocation } from 'react-router-dom'
+import { useAuth }              from '../../context/AuthContext'
+import toast                    from 'react-hot-toast'
+import {
+  HomeIcon, CalendarIcon, ListIcon, CreditCardIcon,
+  UserIcon, UsersIcon, SettingsIcon, BarChartIcon,
+  ActivityIcon, GridIcon, LogOutIcon, TagIcon,
+  ClipboardIcon, BuildingIcon, CheckSquareIcon,
+} from './LayoutIcons'
+import './layout.styles.css'
+
+const ROLE_NAV = {
+  member: [
+    { section: 'Main', items: [
+      { to: '/member/dashboard',  icon: <HomeIcon />,       label: 'Dashboard'   },
+      { to: '/member/facilities', icon: <GridIcon />,       label: 'Facilities'  },
+      { to: '/member/book',       icon: <CalendarIcon />,   label: 'Book Now'    },
+      { to: '/member/bookings',   icon: <ListIcon />,       label: 'My Bookings' },
+    ]},
+    { section: 'Account', items: [
+      { to: '/member/membership', icon: <TagIcon />,        label: 'Membership'  },
+      { to: '/member/plans',      icon: <CreditCardIcon />, label: 'Plans'       },
+      { to: '/member/payments',   icon: <CreditCardIcon />, label: 'Payments'    },
+      { to: '/member/attendance', icon: <CheckSquareIcon />,label: 'Attendance'  },
+      { to: '/member/profile',    icon: <UserIcon />,       label: 'Profile'     },
+    ]},
+  ],
+  owner: [
+    { section: 'Overview', items: [
+      { to: '/owner/dashboard',   icon: <HomeIcon />,       label: 'Dashboard'   },
+    ]},
+    { section: 'Management', items: [
+      { to: '/owner/facilities',  icon: <GridIcon />,       label: 'Facilities'  },
+      { to: '/owner/plans',       icon: <TagIcon />,        label: 'Plans'       },
+      { to: '/owner/members',     icon: <UsersIcon />,      label: 'Members'     },
+      { to: '/owner/trainers',    icon: <ActivityIcon />,   label: 'Trainers'    },
+      { to: '/owner/payments',    icon: <CreditCardIcon />, label: 'Payments'    },
+    ]},
+    { section: 'Reports', items: [
+      { to: '/owner/reports/revenue',     icon: <BarChartIcon />,   label: 'Revenue'     },
+      { to: '/owner/reports/utilization', icon: <BarChartIcon />,   label: 'Utilization' },
+      { to: '/owner/reports/members',     icon: <ClipboardIcon />,  label: 'Members'     },
+      { to: '/owner/reports/attendance',  icon: <CheckSquareIcon />,label: 'Attendance'  },
+    ]},
+    { section: 'Settings', items: [
+      { to: '/owner/settings',    icon: <SettingsIcon />,   label: 'Center Settings' },
+    ]},
+  ],
+  staff: [
+    { section: 'Main', items: [
+      { to: '/staff/dashboard',   icon: <HomeIcon />,        label: 'Dashboard'  },
+      { to: '/staff/attendance',  icon: <CheckSquareIcon />, label: 'Attendance' },
+      { to: '/staff/profile',     icon: <UserIcon />,        label: 'Profile'    },
+    ]},
+  ],
+  superadmin: [
+    { section: 'Admin', items: [
+      { to: '/admin/dashboard',   icon: <HomeIcon />,       label: 'Dashboard'  },
+      { to: '/admin/centers',     icon: <BuildingIcon />,   label: 'Centers'    },
+    ]},
+  ],
+}
+
+const Sidebar = ({ isOpen, onClose }) => {
+  const { user, logout } = useAuth()
+  const location         = useLocation()
+  const navSections      = ROLE_NAV[user?.role] ?? []
+
+  const getInitials = (name) => {
+    if (!name) return '?'
+    return name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
+  }
+
+  const handleLogout = async () => {
+    await logout()
+    toast.success('Logged out successfully')
+  }
+
+  return (
+    <>
+      <div
+        className={'sidebar-overlay' + (isOpen ? ' visible' : '')}
+        onClick={onClose}
+      />
+
+      <aside className={'sidebar' + (isOpen ? ' open' : '')}>
+
+        {/* Brand */}
+        <div className="sidebar-brand">
+          <div className="sidebar-brand-icon">🏋️</div>
+          <div className="sidebar-brand-info">
+            <span className="sidebar-brand-name">RecCenter</span>
+            <span className="sidebar-brand-role">{user?.role ?? 'user'}</span>
+          </div>
+        </div>
+
+        {/* Navigation */}
+        <nav className="sidebar-nav">
+          {navSections.map((section) => (
+            <div className="sidebar-section" key={section.section}>
+              <div className="sidebar-section-label">{section.section}</div>
+              {section.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    'sidebar-link' + (isActive ? ' active' : '')
+                  }
+                  onClick={onClose}
+                >
+                  <span className="sidebar-link-icon">{item.icon}</span>
+                  {item.label}
+                  {item.badge && (
+                    <span className="sidebar-link-badge">{item.badge}</span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        {/* Footer */}
+        <div className="sidebar-footer">
+          <div className="sidebar-user">
+            <div className="sidebar-avatar">
+              {user?.profilePhoto ? (
+                <img src={user.profilePhoto} alt={user.name} />
+              ) : (
+                getInitials(user?.name)
+              )}
+            </div>
+            <div className="sidebar-user-info">
+              <div className="sidebar-user-name">{user?.name ?? 'User'}</div>
+              <div className="sidebar-user-email">{user?.email ?? ''}</div>
+            </div>
+            <button
+              className="sidebar-logout-btn"
+              onClick={handleLogout}
+              title="Sign out"
+            >
+              <LogOutIcon />
+            </button>
+          </div>
+        </div>
+
+      </aside>
+    </>
+  )
+}
+
+export default Sidebar

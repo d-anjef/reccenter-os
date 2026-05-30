@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Payment Receipt</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0f172a; margin: 0; padding: 0; }
+    .wrapper { max-width: 480px; margin: 40px auto; background: #1e293b; border-radius: 12px; overflow: hidden; }
+    .header  { background: #0f766e; padding: 28px 32px; }
+    .header h1 { color: #f1f5f9; margin: 0; font-size: 20px; }
+    .body    { padding: 32px; color: #f1f5f9; }
+    .body p  { color: #94a3b8; line-height: 1.6; margin: 6px 0; }
+    .receipt-box { background: #0f172a; border-radius: 8px; padding: 20px; margin: 20px 0; }
+    .receipt-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #1e293b; }
+    .receipt-row span { color: #94a3b8; font-size: 14px; }
+    .receipt-row strong { color: #f1f5f9; font-size: 14px; }
+    .total-row { display: flex; justify-content: space-between; padding: 10px 0; margin-top: 8px; }
+    .total-row span { color: #14b8a6; font-weight: 700; font-size: 16px; }
+    .badge { display: inline-block; background: #22c55e; color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 16px; }
+    .footer { padding: 20px 32px; text-align: center; color: #475569; font-size: 12px; border-top: 1px solid #273449; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <div class="header"><h1>🏋️ {{APP_NAME}}</h1></div>
+    <div class="body">
+      <span class="badge">✓ Payment Received</span>
+      <h2 style="color:#f1f5f9; margin-top:0;">Hi {{USER_NAME}},</h2>
+      <p>Thank you for your payment. Here is your receipt:</p>
+      <div class="receipt-box">
+        <div class="receipt-row">
+          <span>Receipt #</span>
+          <strong>{{PAYMENT_ID}}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Date</span>
+          <strong>{{PAYMENT_DATE}}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Payment Method</span>
+          <strong>{{METHOD}}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>Subtotal</span>
+          <strong>Rs. {{SUBTOTAL}}</strong>
+        </div>
+        <div class="receipt-row">
+          <span>VAT (13%)</span>
+          <strong>Rs. {{VAT}}</strong>
+        </div>
+        <div class="total-row">
+          <span>Total Paid</span>
+          <span>Rs. {{AMOUNT}}</span>
+        </div>
+      </div>
+      <p>Keep this receipt for your records.</p>
+    </div>
+    <div class="footer">© {{YEAR}} {{APP_NAME}}. All rights reserved. | anjef.com.np</div>
+  </div>
+</body>
+</html>
