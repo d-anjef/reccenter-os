@@ -180,3 +180,55 @@ export const sendRefundConfirmationEmail = async (to, userName, refund) => {
     html,
   })
 }
+export const sendMemberApprovedEmail = async (to, data) => {
+  const html = loadTemplate('memberApproved.html', {
+    USER_NAME  : data.name,
+    USERNAME   : data.username,
+    TEMP_PASS  : data.tempPassword,
+    CENTER_NAME: data.centerName,
+    LOGIN_URL  : data.loginUrl,
+    APP_NAME,
+    YEAR       : new Date().getFullYear(),
+  })
+  return sendEmail({
+    to,
+    subject: 'Account Approved — Welcome to ' + data.centerName,
+    html,
+  })
+}
+
+export const sendMemberTempPasswordEmail = async (to, data) => {
+  const html = loadTemplate('memberApproved.html', {
+    USER_NAME  : data.name,
+    USERNAME   : data.username,
+    TEMP_PASS  : data.tempPassword,
+    CENTER_NAME: data.centerName,
+    LOGIN_URL  : data.loginUrl,
+    APP_NAME,
+    YEAR       : new Date().getFullYear(),
+  })
+  return sendEmail({
+    to,
+    subject: 'Your Login Credentials — ' + data.centerName,
+    html,
+  })
+}
+
+export const sendSubscriptionInvoiceEmail = async (to, data) => {
+  const html = loadTemplate('paymentReceipt.html', {
+    USER_NAME   : data.ownerName ?? 'Owner',
+    PAYMENT_ID  : data.invoiceNumber,
+    PAYMENT_DATE: new Date().toLocaleDateString(),
+    AMOUNT      : data.amount,
+    SUBTOTAL    : data.amount - (data.vatAmount ?? 0),
+    VAT         : data.vatAmount ?? 0,
+    METHOD      : 'Subscription',
+    APP_NAME,
+    YEAR        : new Date().getFullYear(),
+  })
+  return sendEmail({
+    to,
+    subject: 'Subscription Invoice — ' + APP_NAME,
+    html,
+  })
+}

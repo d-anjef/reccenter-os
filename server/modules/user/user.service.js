@@ -1,113 +1,168 @@
-﻿import User     from './user.model.js'
-import ApiError from '../../utils/ApiError.js'
+﻿import bcrypt    from 'bcryptjs'
+import User      from './user.model.js'
+import ApiError  from '../../utils/ApiError.js'
 import { paginate } from '../../utils/pagination.js'
+import { ROLES } from '../../constants/roles.js'
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ADMIN / OWNER — All Users
-// ─────────────────────────────────────────────────────────────────────────────
+const SALT_ROUNDS = 12
 
-export const getAllUsers = async (centerId, query) => {
-  const filter = { centerId }
+// ─── Get current user (me) ────────────────────────────────────────────────────
+export const getMe = async (userId) => {
+  const user = await User.findById(userId).select('-password -refreshTokenHash')
+  if (!user) throw new ApiError(404, 'User not found')
+  return user
+}
 
-  if (query.role)     filter.role     = query.role
-  if (query.isActive !== undefined) {
-    filter.isActive = query.isActive === 'true' || query.isActive === true
-  }
+// ─── Get all members of a center ─────────────────────────────────────────────
+export const getCenterMembers = async (centerId, query) => {
+  const { page = 1, limit = 20, search, approvalStatus, isActive } = query
 
-  if (query.search) {
+  const filter = { centerId, role: ROLES.MEMBER }
+
+  if (approvalStatus) filter.approvalStatus = approvalStatus
+  if (isActive !== undefined) filter.isActive = isActive === 'true'
+  if (search) {
     filter.$or = [
-      { name : { $regex: query.search, $options: 'i' } },
-      { email: { $regex: query.search, $options: 'i' } },
-      { phone: { $regex: query.search, $options: 'i' } },
+      { name    : { $regex: search, $options: 'i' } },
+      { email   : { $regex: search, $options: 'i' } },
+      { username: { $regex: search, $options: 'i' } },
+      { phone   : { $regex: search, $options: 'i' } },
     ]
   }
 
-  const totalCount            = await User.countDocuments(filter)
-  const { skip, limit, meta } = paginate(query, totalCount)
-
-  const users = await User.find(filter)
-    .select('-password -refreshTokenHash -twoFactor')
-    .skip(skip)
-    .limit(limit)
-    .sort({ createdAt: -1 })
-    .lean()
-
-  return { users, meta }
+  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
 }
 
-export const getUserById = async (userId, centerId) => {
-  const user = await User.findOne({ _id: userId, centerId })
-    .select('-password -refreshTokenHash -twoFactor')
-    .lean()
+// ─── Get all staff of a center ────────────────────────────────────────────────
+export const getCenterStaff = async (centerId, query) => {
+  const { page = 1, limit = 20, search } = query
 
-  if (!user) throw new ApiError(404, 'User not found')
-  return user
-}
-
-export const updateUser = async (userId, centerId, updates) => {
-  const allowedUpdates = [
-    'name', 'phone', 'profilePhoto', 'dateOfBirth',
-    'emergencyContact', 'notificationPrefs', 'isActive',
-    'facilityScope',
-  ]
-
-  const filteredUpdates = Object.fromEntries(
-    Object.entries(updates).filter(([key]) => allowedUpdates.includes(key))
-  )
-
-  const user = await User.findOneAndUpdate(
-    { _id: userId, centerId },
-    filteredUpdates,
-    { new: true }
-  ).select('-password -refreshTokenHash -twoFactor')
-
-  if (!user) throw new ApiError(404, 'User not found')
-  return user
-}
-
-export const deactivateUser = async (userId, centerId) => {
-  const user = await User.findOne({ _id: userId, centerId })
-  if (!user) throw new ApiError(404, 'User not found')
-
-  if (user.role === 'owner') {
-    throw new ApiError(403, 'Cannot deactivate center owner')
+  const filter = {
+    centerId,
+    role: { $in: [ROLES.STAFF, ROLES.OWNER] },
   }
 
-  user.isActive = false
-  await user.save()
+  if (search) {
+    filter.$or = [
+      { name : { $regex: search, $options: 'i' } },
+      { email: { $regex: search, $options: 'i' } },
+    ]
+  }
 
-  return { message: 'User deactivated successfully' }
+  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// SELF — Profile
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── Get user by ID (scoped to center) ────────────────────────────────────────
+export const getUserById = async (userId, centerId) => {
+  const filter = { _id: userId }
+  if (centerId) filter.centerId = centerId
 
-export const getMyProfile = async (userId) => {
-  const user = await User.findById(userId)
-    .select('-password -refreshTokenHash -twoFactor')
-    .lean()
-
+  const user = await User.findOne(filter).select('-password -refreshTokenHash')
   if (!user) throw new ApiError(404, 'User not found')
   return user
 }
 
-export const updateMyProfile = async (userId, updates) => {
-  const allowedUpdates = [
-    'name', 'phone', 'profilePhoto', 'dateOfBirth',
-    'emergencyContact', 'notificationPrefs',
-  ]
-
-  const filteredUpdates = Object.fromEntries(
-    Object.entries(updates).filter(([key]) => allowedUpdates.includes(key))
-  )
+// ─── Update user profile (self) ───────────────────────────────────────────────
+export const updateProfile = async (userId, updates) => {
+  const allowed = ['name', 'phone', 'dateOfBirth', 'profilePhoto', 'emergencyContact', 'notificationPrefs']
+  const sanitized = {}
+  for (const key of allowed) {
+    if (updates[key] !== undefined) sanitized[key] = updates[key]
+  }
 
   const user = await User.findByIdAndUpdate(
     userId,
-    filteredUpdates,
+    { $set: sanitized },
     { new: true }
-  ).select('-password -refreshTokenHash -twoFactor')
+  ).select('-password -refreshTokenHash')
 
   if (!user) throw new ApiError(404, 'User not found')
   return user
+}
+
+// ─── Update profile photo ─────────────────────────────────────────────────────
+export const updateProfilePhoto = async (userId, photoUrl) => {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { profilePhoto: photoUrl },
+    { new: true }
+  ).select('-password -refreshTokenHash')
+
+  if (!user) throw new ApiError(404, 'User not found')
+  return user
+}
+
+// ─── Deactivate user ─────────────────────────────────────────────────────────
+export const deactivateUser = async (userId, centerId) => {
+  const user = await User.findOne({ _id: userId, centerId })
+  if (!user) throw new ApiError(404, 'User not found')
+  if (user.role === ROLES.OWNER) throw new ApiError(403, 'Cannot deactivate center owner')
+
+  await User.updateOne({ _id: userId }, { isActive: false })
+  return { message: 'User deactivated successfully' }
+}
+
+// ─── Reactivate user ─────────────────────────────────────────────────────────
+export const reactivateUser = async (userId, centerId) => {
+  const user = await User.findOne({ _id: userId, centerId })
+  if (!user) throw new ApiError(404, 'User not found')
+
+  await User.updateOne({ _id: userId }, { isActive: true })
+  return { message: 'User reactivated successfully' }
+}
+
+// ─── Get pending member approvals ─────────────────────────────────────────────
+export const getPendingApprovals = async (centerId, query) => {
+  const { page = 1, limit = 20 } = query
+  const filter = {
+    centerId,
+    role           : ROLES.MEMBER,
+    isEmailVerified: true,
+    approvalStatus : 'pending',
+  }
+  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
+}
+
+// ─── Update notification preferences ─────────────────────────────────────────
+export const updateNotificationPrefs = async (userId, prefs) => {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { notificationPrefs: prefs } },
+    { new: true }
+  ).select('notificationPrefs')
+
+  if (!user) throw new ApiError(404, 'User not found')
+  return user
+}
+
+// ─── Reset staff password (owner) ────────────────────────────────────────────
+export const resetStaffPassword = async (staffId, centerId, newPassword) => {
+  const staff = await User.findOne({
+    _id     : staffId,
+    centerId,
+    role    : ROLES.STAFF,
+  })
+  if (!staff) throw new ApiError(404, 'Staff member not found')
+
+  const hashed = await bcrypt.hash(newPassword, SALT_ROUNDS)
+  await User.updateOne({ _id: staffId }, {
+    password    : hashed,
+    isFirstLogin: true,
+  })
+
+  return { message: 'Staff password reset. They must change it on next login.' }
+}
+
+// ─── Get member QR code ───────────────────────────────────────────────────────
+export const getMemberQr = async (memberId, centerId) => {
+  const member = await User.findOne({
+    _id     : memberId,
+    centerId,
+    role    : ROLES.MEMBER,
+  }).select('qrCodeUrl name username')
+
+  if (!member) throw new ApiError(404, 'Member not found')
+  if (!member.qrCodeUrl) throw new ApiError(404, 'QR code not generated yet')
+
+  return { qrCodeUrl: member.qrCodeUrl, name: member.name, username: member.username }
 }

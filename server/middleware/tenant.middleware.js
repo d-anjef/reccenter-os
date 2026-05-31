@@ -3,19 +3,10 @@ import ApiError     from '../utils/ApiError.js'
 import Center       from '../modules/center/center.model.js'
 import { ROLES }    from '../constants/roles.js'
 
-const CENTER_SUBDOMAIN_BASE = process.env.CENTER_SUBDOMAIN_BASE ?? 'centers.anjef.com.np'
-const APP_DOMAIN            = process.env.APP_DOMAIN ?? 'anjef.com.np'
+const CENTER_SUBDOMAIN_BASE = process.env.CENTER_SUBDOMAIN_BASE ?? 'reccenteros.com'
+const APP_DOMAIN            = process.env.APP_DOMAIN ?? 'reccenteros.com'
 
-/**
- * Resolves the current center (tenant) from:
- *   1. X-Center-ID header (API clients, mobile, dev)
- *   2. Subdomain: peakfitness.centers.anjef.com.np → slug = "peakfitness"
- *   3. Custom domain: peakfitness.com.np → lookup by customDomain
- *
- * Super admins bypass tenant resolution.
- */
 const resolveTenant = asyncHandler(async (req, res, next) => {
-  // Super admin sees everything — no tenant scoping
   if (req.user?.role === ROLES.SUPER_ADMIN) return next()
 
   const host     = req.headers.host ?? ''
@@ -23,60 +14,58 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
 
   let center = null
 
-  // ── Method 1: Explicit center ID header (dev + mobile) ────────────────────
+  // ── Method 1: Explicit X-Center-ID header (Postman, mobile, dev) ─────────
   if (centerId) {
-    center = await Center.findById(centerId)
+    center = await Center.findById(centerId).catch(() => null)
   }
 
-  // ── Method 2: Center subdomain → slug.centers.anjef.com.np ────────────────
+  // ── Method 2: Subdomain → taukhel.reccenteros.com ────────────────────────
   else if (host.endsWith('.' + CENTER_SUBDOMAIN_BASE)) {
-    const slug = host.replace('.' + CENTER_SUBDOMAIN_BASE, '').split('.')[0]
-    if (slug) {
+    const slug = host.split('.')[0]
+    if (slug && slug !== 'www' && slug !== 'app') {
       center = await Center.findOne({ slug })
     }
   }
 
-  // ── Method 3: App subdomain → api.anjef.com.np or app.anjef.com.np ────────
-  else if (host.endsWith('.' + APP_DOMAIN) || host === APP_DOMAIN) {
-    // This is the main platform — tenant comes from user's centerId
-    if (req.user?.centerId) {
-      center = await Center.findById(req.user.centerId)
-    } else {
-      // No center context — that's OK for some routes (user profile etc.)
-      return next()
-    }
-  }
-
-  // ── Method 4: Custom domain → peakfitness.com.np ──────────────────────────
-  else {
+  // ── Method 3: Custom domain ───────────────────────────────────────────────
+  else if (
+    host !== APP_DOMAIN &&
+    host !== 'www.' + APP_DOMAIN &&
+    host !== 'app.' + APP_DOMAIN &&
+    !host.includes('localhost') &&
+    !host.includes('127.0.0.1')
+  ) {
     center = await Center.findOne({
       customDomain        : host,
       customDomainVerified: true,
     })
   }
 
-  // ── Final checks ──────────────────────────────────────────────────────────
-  if (!center) {
-    // For API calls from main platform, use user's centerId as fallback
-    if (req.user?.centerId) {
-      center = await Center.findById(req.user.centerId)
+  // ── Method 4: Authenticated user's center (main platform) ────────────────
+  if (!center && req.user?.centerId) {
+    center = await Center.findById(req.user.centerId)
+  }
+
+  // ── Attach tenant if found ────────────────────────────────────────────────
+  if (center) {
+    if (center.subscriptionStatus === 'suspended') {
+      throw new ApiError(402, 'Center subscription is inactive. Please contact support.')
     }
-
-    if (!center) {
-      throw new ApiError(404, 'Center not found')
+    if (!center.isActive) {
+      throw new ApiError(403, 'This center is currently deactivated')
     }
+    req.tenant = center
   }
 
-  if (center.subscriptionStatus === 'suspended') {
-    throw new ApiError(402, 'Center subscription is inactive. Please contact support.')
-  }
-
-  if (!center.isActive) {
-    throw new ApiError(403, 'This center is currently deactivated')
-  }
-
-  req.tenant = center
+  // ── Always continue — let individual routes decide if tenant is required ──
   next()
 })
+
+export const requireTenant = (req, res, next) => {
+  if (!req.tenant) {
+    throw new ApiError(400, 'Center context required. Provide X-Center-ID header.')
+  }
+  next()
+}
 
 export default resolveTenant

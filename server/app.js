@@ -4,11 +4,11 @@ import helmet               from 'helmet'
 import cookieParser         from 'cookie-parser'
 import 'dotenv/config'
 
-// Cloudinary config — initialize on startup
 import './config/cloudinary.js'
 
 import errorHandler         from './middleware/errorHandler.middleware.js'
 import { perCenterLimiter } from './middleware/rateLimiter.middleware.js'
+import resolveTenant        from './middleware/tenant.middleware.js'
 
 // ─── Module Routes ────────────────────────────────────────────────────────────
 import authRoutes           from './modules/auth/auth.routes.js'
@@ -45,6 +45,9 @@ app.use(cookieParser())
 
 // ─── Per-Center Rate Limiting ─────────────────────────────────────────────────
 app.use('/api/', perCenterLimiter)
+
+// ─── Tenant Resolution (runs on every request) ────────────────────────────────
+app.use('/api/', resolveTenant)
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 app.use('/api/auth',          authRoutes)

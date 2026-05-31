@@ -1,15 +1,17 @@
-import { useState }                         from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useForm }                           from 'react-hook-form'
-import { yupResolver }                       from '@hookform/resolvers/yup'
-import * as yup                              from 'yup'
-import toast                                 from 'react-hot-toast'
-import { registerMemberApi, registerCompanyApi } from '../services/auth.api'
+// client/src/features/auth/pages/Register.jsx
+// Business owner registration only — reccenteros.com
+
+import { useState }           from 'react'
+import { Link, useNavigate }  from 'react-router-dom'
+import { useForm }            from 'react-hook-form'
+import { yupResolver }        from '@hookform/resolvers/yup'
+import * as yup               from 'yup'
+import toast                  from 'react-hot-toast'
+import { registerCompanyApi } from '../services/auth.api'
 import {
   MailIcon, LockIcon, UserIcon, PhoneIcon,
-  CalendarIcon, BuildingIcon, MapPinIcon,
+  BuildingIcon, MapPinIcon,
   EyeIcon, EyeOffIcon, AlertCircleIcon,
-  GoogleIcon, FacebookIcon,
 } from '../components/AuthIcons'
 import '../auth.styles.css'
 
@@ -21,22 +23,7 @@ const FACILITIES = [
   { id: 'zumba',    icon: '💃', name: 'Zumba'    },
 ]
 
-const API_BASE          = import.meta.env.VITE_API_URL ?? '/api'
-const GOOGLE_AUTH_URL   = API_BASE + '/auth/oauth/google'
-const FACEBOOK_AUTH_URL = API_BASE + '/auth/oauth/facebook'
-
-const memberSchema = yup.object({
-  name           : yup.string().min(2, 'Min 2 characters').max(60).required('Name is required'),
-  email          : yup.string().email('Enter a valid email').required('Email is required'),
-  phone          : yup.string().optional(),
-  dateOfBirth    : yup.string().required('Date of birth is required'),
-  password       : yup.string().min(8, 'Minimum 8 characters').required('Password is required'),
-  confirmPassword: yup.string()
-    .oneOf([yup.ref('password')], 'Passwords do not match')
-    .required('Please confirm your password'),
-})
-
-const companySchema = yup.object({
+const schema = yup.object({
   ownerName      : yup.string().min(2, 'Min 2 characters').required('Your name is required'),
   companyName    : yup.string().min(2, 'Min 2 characters').required('Center name is required'),
   email          : yup.string().email('Enter a valid email').required('Email is required'),
@@ -50,9 +37,7 @@ const companySchema = yup.object({
 })
 
 const Register = () => {
-  const navigate       = useNavigate()
-  const [searchParams] = useSearchParams()
-  const isCompany      = searchParams.get('type') === 'company'
+  const navigate = useNavigate()
 
   const [showPassword, setShowPassword]             = useState(false)
   const [isLoading, setIsLoading]                   = useState(false)
@@ -60,12 +45,8 @@ const Register = () => {
   const [selectedFacilities, setSelectedFacilities] = useState([])
   const [facilityError, setFacilityError]           = useState('')
 
-  const {
-    register: reg,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({
-    resolver: yupResolver(isCompany ? companySchema : memberSchema),
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: yupResolver(schema),
   })
 
   const toggleFacility = (id) => {
@@ -76,7 +57,7 @@ const Register = () => {
   }
 
   const onSubmit = async (data) => {
-    if (isCompany && selectedFacilities.length === 0) {
+    if (selectedFacilities.length === 0) {
       setFacilityError('Select at least one facility')
       return
     }
@@ -85,41 +66,27 @@ const Register = () => {
     setServerError('')
 
     try {
-      if (isCompany) {
-        await registerCompanyApi({
-          ownerName        : data.ownerName,
-          companyName      : data.companyName,
-          email            : data.email,
-          phone            : data.phone,
-          password         : data.password,
-          enabledFacilities: selectedFacilities,
-          address          : data.address,
-          city             : data.city,
-        })
+      await registerCompanyApi({
+        ownerName        : data.ownerName,
+        companyName      : data.companyName,
+        email            : data.email,
+        phone            : data.phone,
+        password         : data.password,
+        enabledFacilities: selectedFacilities,
+        address          : data.address,
+        city             : data.city,
+      })
 
-        toast.success('Verification OTP sent to your email!')
-        navigate('/auth/verify-email', {
-          state: {
-            email     : data.email,
-            type      : 'company_verification',
-            formData  : { ...data, enabledFacilities: selectedFacilities },
-            isCompany : true,
-          },
-        })
-      } else {
-        await registerMemberApi({
-          name       : data.name,
-          email      : data.email,
-          phone      : data.phone,
-          dateOfBirth: data.dateOfBirth,
-          password   : data.password,
-        })
+      toast.success('Verification OTP sent to your email!')
+      navigate('/auth/verify-email', {
+        state: {
+          email    : data.email,
+          type     : 'company_verification',
+          formData : { ...data, enabledFacilities: selectedFacilities },
+          isCompany: true,
+        },
+      })
 
-        toast.success('Verification OTP sent!')
-        navigate('/auth/verify-email', {
-          state: { email: data.email, type: 'email_verification' },
-        })
-      }
     } catch (error) {
       setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
     } finally {
@@ -130,105 +97,88 @@ const Register = () => {
   return (
     <div className="auth-page">
 
-      {/* ── Hero Panel ──────────────────────────────────────────────────────── */}
+      {/* ── Left Hero Panel ──────────────────────────────────────────── */}
       <div className="auth-hero">
+
+        {/* Floating orb */}
+        <div className="auth-hero-orb-mid" />
+
+        {/* Brand */}
+        <div className="auth-hero-brand">
+          <div className="auth-hero-brand-icon">🏋️</div>
+          <div className="auth-hero-brand-name">RecCenterOS</div>
+        </div>
+
+        {/* Main body */}
         <div className="auth-hero-content">
           <div className="auth-hero-badge">
-            {isCompany ? '🏢 Business Registration' : '🎉 Join RecCenter'}
+            <div className="auth-hero-badge-dot" />
+            Business registration
           </div>
+
           <h1>
-            {isCompany
-              ? 'Launch your center\nin minutes'
-              : 'Start your\nfitness journey\ntoday'}
+            Launch your<br />
+            center <span>in minutes</span>
           </h1>
+
           <p>
-            {isCompany
-              ? 'Register your recreational center and get a complete management platform — booking, payments, staff, attendance — all set up automatically.'
-              : 'Join your local recreational center. Book facilities, track attendance, manage memberships — all from one account.'}
+            Register your recreational center and get a complete
+            management platform set up automatically.
           </p>
+
           <div className="auth-hero-features">
-            {isCompany ? (
-              <>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">⚡</div>
-                  <span className="auth-hero-feature-text">Auto-generated staff accounts</span>
-                </div>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">💳</div>
-                  <span className="auth-hero-feature-text">Esewa & Khalti payments ready</span>
-                </div>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">📊</div>
-                  <span className="auth-hero-feature-text">Revenue & utilization reports</span>
-                </div>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">🌐</div>
-                  <span className="auth-hero-feature-text">Custom domain & white-label</span>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">📱</div>
-                  <span className="auth-hero-feature-text">Instant QR code for check-in</span>
-                </div>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">📅</div>
-                  <span className="auth-hero-feature-text">Real-time slot availability</span>
-                </div>
-                <div className="auth-hero-feature">
-                  <div className="auth-hero-feature-icon">🏆</div>
-                  <span className="auth-hero-feature-text">Track your sessions & progress</span>
-                </div>
-              </>
-            )}
+            <div className="auth-hero-feature">
+              <div className="auth-hero-feature-icon">⚡</div>
+              <span className="auth-hero-feature-text">Auto-generated staff accounts</span>
+            </div>
+            <div className="auth-hero-feature">
+              <div className="auth-hero-feature-icon">💳</div>
+              <span className="auth-hero-feature-text">Esewa &amp; Khalti payments ready</span>
+            </div>
+            <div className="auth-hero-feature">
+              <div className="auth-hero-feature-icon">📊</div>
+              <span className="auth-hero-feature-text">Revenue &amp; utilization reports</span>
+            </div>
+            <div className="auth-hero-feature">
+              <div className="auth-hero-feature-icon">🌐</div>
+              <span className="auth-hero-feature-text">Custom subdomain instantly</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats row */}
+        <div className="auth-hero-stats">
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">500+</div>
+            <div className="auth-hero-stat-label">Centers</div>
+          </div>
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">Free</div>
+            <div className="auth-hero-stat-label">To start</div>
+          </div>
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">5 min</div>
+            <div className="auth-hero-stat-label">Setup</div>
           </div>
         </div>
       </div>
 
-      {/* ── Form Panel ──────────────────────────────────────────────────────── */}
+      {/* ── Right Form Panel ─────────────────────────────────────────── */}
       <div className="auth-form-panel">
-        <div className={'auth-card' + (isCompany ? ' auth-card-wide' : '')}>
+        <div className="auth-card auth-card-wide">
 
           <div className="auth-brand">
             <div className="auth-brand-icon">🏋️</div>
-            <div className="auth-brand-name">RecCenter</div>
+            <div className="auth-brand-name">RecCenterOS</div>
           </div>
 
-          <h1 className="auth-heading">
-            {isCompany ? 'Register your center' : 'Create your account'}
-          </h1>
+          <h1 className="auth-heading">Register your center ✨</h1>
           <p className="auth-subheading">
-            {isCompany
-              ? 'Set up your recreational center in a few steps'
-              : 'Fill in your details to get started'}
+            Set up your recreational center in a few quick steps
           </p>
 
-          {/* OAuth — member only */}
-          {!isCompany && (
-            <>
-              <div className="auth-oauth-row">
-                <a href={GOOGLE_AUTH_URL} className="auth-oauth-btn">
-                  <span className="auth-oauth-icon"><GoogleIcon /></span>
-                  Google
-                </a>
-                <a href={FACEBOOK_AUTH_URL} className="auth-oauth-btn">
-                  <span className="auth-oauth-icon"><FacebookIcon /></span>
-                  Facebook
-                </a>
-              </div>
-
-              <div className="auth-divider">
-                <div className="auth-divider-line" />
-                <span className="auth-divider-text">or register with email</span>
-                <div className="auth-divider-line" />
-              </div>
-            </>
-          )}
-
-          {/* Server error */}
           {serverError && (
-            <div className="auth-alert auth-alert-error" style={{ marginBottom: '20px' }}>
+            <div className="auth-alert auth-alert-error" style={{ marginBottom: '16px' }}>
               <span className="auth-alert-icon"><AlertCircleIcon /></span>
               {serverError}
             </div>
@@ -236,120 +186,45 @@ const Register = () => {
 
           <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
 
-            {/* ── Member Fields ──────────────────────────────────────────────── */}
-            {!isCompany && (
-              <>
-                {/* Name */}
-                <div className="auth-field">
-                  <label className="auth-label">Full Name</label>
-                  <div className="auth-input-wrapper">
-                    <span className="auth-input-icon"><UserIcon /></span>
-                    <input
-                      {...reg('name')}
-                      type="text"
-                      placeholder="John Doe"
-                      className={'auth-input' + (errors.name ? ' has-error' : '')}
-                      autoFocus
-                    />
-                  </div>
-                  {errors.name && (
-                    <span className="auth-field-error"><AlertCircleIcon />{errors.name.message}</span>
-                  )}
+            {/* Owner Name + Center Name */}
+            <div className="auth-field-row">
+              <div className="auth-field">
+                <label className="auth-label">Your Name</label>
+                <div className="auth-input-wrapper">
+                  <span className="auth-input-icon"><UserIcon /></span>
+                  <input
+                    {...register('ownerName')}
+                    type="text"
+                    placeholder="Ram Sharma"
+                    className={'auth-input' + (errors.ownerName ? ' has-error' : '')}
+                    autoFocus
+                  />
                 </div>
+                {errors.ownerName && (
+                  <span className="auth-field-error">
+                    <AlertCircleIcon />{errors.ownerName.message}
+                  </span>
+                )}
+              </div>
 
-                {/* DOB */}
-                <div className="auth-field">
-                  <label className="auth-label">Date of Birth</label>
-                  <div className="auth-input-wrapper">
-                    <span className="auth-input-icon"><CalendarIcon /></span>
-                    <input
-                      {...reg('dateOfBirth')}
-                      type="date"
-                      className={'auth-input' + (errors.dateOfBirth ? ' has-error' : '')}
-                    />
-                  </div>
-                  {errors.dateOfBirth && (
-                    <span className="auth-field-error"><AlertCircleIcon />{errors.dateOfBirth.message}</span>
-                  )}
+              <div className="auth-field">
+                <label className="auth-label">Center Name</label>
+                <div className="auth-input-wrapper">
+                  <span className="auth-input-icon"><BuildingIcon /></span>
+                  <input
+                    {...register('companyName')}
+                    type="text"
+                    placeholder="Peak Fitness Center"
+                    className={'auth-input' + (errors.companyName ? ' has-error' : '')}
+                  />
                 </div>
-              </>
-            )}
-
-            {/* ── Company Fields ─────────────────────────────────────────────── */}
-            {isCompany && (
-              <>
-                <div className="auth-field-row">
-                  <div className="auth-field">
-                    <label className="auth-label">Your Name</label>
-                    <div className="auth-input-wrapper">
-                      <span className="auth-input-icon"><UserIcon /></span>
-                      <input
-                        {...reg('ownerName')}
-                        type="text"
-                        placeholder="Ram Sharma"
-                        className={'auth-input' + (errors.ownerName ? ' has-error' : '')}
-                        autoFocus
-                      />
-                    </div>
-                    {errors.ownerName && (
-                      <span className="auth-field-error"><AlertCircleIcon />{errors.ownerName.message}</span>
-                    )}
-                  </div>
-
-                  <div className="auth-field">
-                    <label className="auth-label">Center Name</label>
-                    <div className="auth-input-wrapper">
-                      <span className="auth-input-icon"><BuildingIcon /></span>
-                      <input
-                        {...reg('companyName')}
-                        type="text"
-                        placeholder="Peak Fitness Center"
-                        className={'auth-input' + (errors.companyName ? ' has-error' : '')}
-                      />
-                    </div>
-                    {errors.companyName && (
-                      <span className="auth-field-error"><AlertCircleIcon />{errors.companyName.message}</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="auth-field-row">
-                  <div className="auth-field">
-                    <label className="auth-label">
-                      Address
-                      <span className="auth-label-optional">Optional</span>
-                    </label>
-                    <div className="auth-input-wrapper">
-                      <span className="auth-input-icon"><MapPinIcon /></span>
-                      <input
-                        {...reg('address')}
-                        type="text"
-                        placeholder="Thamel, Kathmandu"
-                        className="auth-input"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="auth-field">
-                    <label className="auth-label">
-                      City
-                      <span className="auth-label-optional">Optional</span>
-                    </label>
-                    <div className="auth-input-wrapper">
-                      <span className="auth-input-icon"><MapPinIcon /></span>
-                      <input
-                        {...reg('city')}
-                        type="text"
-                        placeholder="Kathmandu"
-                        className="auth-input"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* ── Shared Fields ──────────────────────────────────────────────── */}
+                {errors.companyName && (
+                  <span className="auth-field-error">
+                    <AlertCircleIcon />{errors.companyName.message}
+                  </span>
+                )}
+              </div>
+            </div>
 
             {/* Email */}
             <div className="auth-field">
@@ -357,30 +232,67 @@ const Register = () => {
               <div className="auth-input-wrapper">
                 <span className="auth-input-icon"><MailIcon /></span>
                 <input
-                  {...reg('email')}
+                  {...register('email')}
                   type="email"
-                  placeholder="you@example.com"
+                  placeholder="ram@gmail.com"
                   className={'auth-input' + (errors.email ? ' has-error' : '')}
                   autoComplete="email"
                 />
               </div>
               {errors.email && (
-                <span className="auth-field-error"><AlertCircleIcon />{errors.email.message}</span>
+                <span className="auth-field-error">
+                  <AlertCircleIcon />{errors.email.message}
+                </span>
               )}
             </div>
 
-            {/* Phone */}
+            {/* Phone + City */}
+            <div className="auth-field-row">
+              <div className="auth-field">
+                <label className="auth-label">
+                  Phone
+                  <span className="auth-label-optional">Optional</span>
+                </label>
+                <div className="auth-input-wrapper">
+                  <span className="auth-input-icon"><PhoneIcon /></span>
+                  <input
+                    {...register('phone')}
+                    type="tel"
+                    placeholder="+977 98XXXXXXXX"
+                    className="auth-input"
+                  />
+                </div>
+              </div>
+
+              <div className="auth-field">
+                <label className="auth-label">
+                  City
+                  <span className="auth-label-optional">Optional</span>
+                </label>
+                <div className="auth-input-wrapper">
+                  <span className="auth-input-icon"><MapPinIcon /></span>
+                  <input
+                    {...register('city')}
+                    type="text"
+                    placeholder="Kathmandu"
+                    className="auth-input"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Address */}
             <div className="auth-field">
               <label className="auth-label">
-                Phone Number
+                Address
                 <span className="auth-label-optional">Optional</span>
               </label>
               <div className="auth-input-wrapper">
-                <span className="auth-input-icon"><PhoneIcon /></span>
+                <span className="auth-input-icon"><MapPinIcon /></span>
                 <input
-                  {...reg('phone')}
-                  type="tel"
-                  placeholder="+977 98XXXXXXXX"
+                  {...register('address')}
+                  type="text"
+                  placeholder="Thamel, Kathmandu"
                   className="auth-input"
                 />
               </div>
@@ -393,7 +305,7 @@ const Register = () => {
                 <div className="auth-input-wrapper">
                   <span className="auth-input-icon"><LockIcon /></span>
                   <input
-                    {...reg('password')}
+                    {...register('password')}
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Min 8 characters"
                     className={'auth-input' + (errors.password ? ' has-error' : '')}
@@ -403,12 +315,15 @@ const Register = () => {
                     type="button"
                     className="auth-password-toggle"
                     onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                   </button>
                 </div>
                 {errors.password && (
-                  <span className="auth-field-error"><AlertCircleIcon />{errors.password.message}</span>
+                  <span className="auth-field-error">
+                    <AlertCircleIcon />{errors.password.message}
+                  </span>
                 )}
               </div>
 
@@ -417,7 +332,7 @@ const Register = () => {
                 <div className="auth-input-wrapper">
                   <span className="auth-input-icon"><LockIcon /></span>
                   <input
-                    {...reg('confirmPassword')}
+                    {...register('confirmPassword')}
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Re-enter password"
                     className={'auth-input' + (errors.confirmPassword ? ' has-error' : '')}
@@ -425,76 +340,57 @@ const Register = () => {
                   />
                 </div>
                 {errors.confirmPassword && (
-                  <span className="auth-field-error"><AlertCircleIcon />{errors.confirmPassword.message}</span>
+                  <span className="auth-field-error">
+                    <AlertCircleIcon />{errors.confirmPassword.message}
+                  </span>
                 )}
               </div>
             </div>
 
-            {/* ── Facility Selector (company only) ───────────────────────────── */}
-            {isCompany && (
-              <div className="auth-field">
-                <label className="facility-section-label">
-                  Select your facilities
-                </label>
-                <div className="facility-grid">
-                  {FACILITIES.map((f) => (
-                    <div
-                      key={f.id}
-                      className={'facility-option' + (selectedFacilities.includes(f.id) ? ' selected' : '')}
-                      onClick={() => toggleFacility(f.id)}
-                    >
-                      <div className="facility-option-icon">{f.icon}</div>
-                      <div className="facility-option-name">{f.name}</div>
-                    </div>
-                  ))}
-                </div>
-                {facilityError && (
-                  <span className="auth-field-error" style={{ marginTop: '6px' }}>
-                    <AlertCircleIcon />{facilityError}
-                  </span>
-                )}
+            {/* Facility Selector */}
+            <div className="auth-field">
+              <label className="facility-section-label">
+                Select your facilities
+                <span className="auth-label-required">*</span>
+              </label>
+              <div className="facility-grid">
+                {FACILITIES.map((f) => (
+                  <div
+                    key={f.id}
+                    className={'facility-option' + (selectedFacilities.includes(f.id) ? ' selected' : '')}
+                    onClick={() => toggleFacility(f.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && toggleFacility(f.id)}
+                    aria-pressed={selectedFacilities.includes(f.id)}
+                  >
+                    <div className="facility-option-icon">{f.icon}</div>
+                    <div className="facility-option-name">{f.name}</div>
+                  </div>
+                ))}
               </div>
-            )}
+              {facilityError && (
+                <span className="auth-field-error" style={{ marginTop: '6px' }}>
+                  <AlertCircleIcon />{facilityError}
+                </span>
+              )}
+            </div>
 
-            {/* Submit */}
             <button
               type="submit"
               className="auth-btn auth-btn-primary"
               disabled={isLoading}
             >
               {isLoading && <span className="auth-spinner" />}
-              {isLoading
-                ? 'Creating account...'
-                : isCompany
-                  ? 'Register Center'
-                  : 'Create Account'}
+              {isLoading ? 'Registering...' : 'Register Center'}
             </button>
 
           </form>
 
-          {/* Footer links */}
           <div className="auth-footer">
             Already have an account?{' '}
             <Link to="/auth/login" className="auth-footer-link">Sign in</Link>
           </div>
-
-          {!isCompany && (
-            <div className="auth-extra-link">
-              Registering a business?{' '}
-              <Link to="/auth/register?type=company" className="auth-footer-link">
-                Register your center
-              </Link>
-            </div>
-          )}
-
-          {isCompany && (
-            <div className="auth-extra-link">
-              Joining as a member?{' '}
-              <Link to="/auth/register" className="auth-footer-link">
-                Create member account
-              </Link>
-            </div>
-          )}
 
         </div>
       </div>

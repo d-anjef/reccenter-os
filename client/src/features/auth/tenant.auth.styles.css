@@ -1,0 +1,297 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TENANT AUTH PAGES — Member/Staff login & registration
+   Appended to auth.styles.css  |  RecCenterOS tenant subdomains
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Tenant Page Shell ─────────────────────────────────────────────────────── */
+.tenant-auth-page {
+  min-height       : 100vh;
+  background       : #f0f4ff;
+  display          : flex;
+  flex-direction   : column;
+  align-items      : center;
+  justify-content  : flex-start;
+  padding          : 40px 16px 60px;
+  font-family      : var(--auth-font);
+}
+
+/* ── Center Branding Header ────────────────────────────────────────────────── */
+.tenant-auth-header {
+  text-align       : center;
+  margin-bottom    : 24px;
+  padding-bottom   : 20px;
+  border-bottom    : 2px solid transparent;   /* overridden inline by primaryColor */
+  width            : 100%;
+  max-width        : 460px;
+}
+
+.tenant-auth-logo {
+  width            : 72px;
+  height           : 72px;
+  border-radius    : 18px;
+  object-fit       : cover;
+  margin-bottom    : 12px;
+  box-shadow       : 0 6px 20px rgba(0, 0, 0, 0.12);
+}
+
+.tenant-auth-logo-placeholder {
+  width            : 72px;
+  height           : 72px;
+  border-radius    : 18px;
+  display          : flex;
+  align-items      : center;
+  justify-content  : center;
+  font-size        : 30px;
+  font-weight      : 800;
+  color            : #fff;
+  margin           : 0 auto 12px;
+  box-shadow       : 0 6px 20px rgba(0, 0, 0, 0.18);
+  letter-spacing   : -0.02em;
+}
+
+.tenant-auth-center-name {
+  font-size        : 20px;
+  font-weight      : 800;
+  color            : var(--auth-text);
+  letter-spacing   : -0.02em;
+  margin-bottom    : 4px;
+}
+
+.tenant-auth-powered {
+  font-size        : 11.5px;
+  color            : var(--auth-text-faint);
+  font-weight      : 500;
+  margin-bottom    : 8px;
+}
+
+/* Live / portal badge under center name */
+.tenant-auth-badge {
+  display          : inline-flex;
+  align-items      : center;
+  gap              : 6px;
+  padding          : 4px 12px;
+  background       : var(--auth-primary-subtle);
+  border           : 1px solid #c7d2fe;
+  border-radius    : var(--auth-radius-full);
+  font-size        : 10.5px;
+  font-weight      : 700;
+  color            : var(--auth-primary);
+  text-transform   : uppercase;
+  letter-spacing   : 0.05em;
+}
+
+.tenant-auth-badge-dot {
+  width            : 5px;
+  height           : 5px;
+  border-radius    : 50%;
+  background       : var(--auth-primary);
+  animation        : pulse-dot 2.2s ease-in-out infinite;
+  flex-shrink      : 0;
+}
+
+/* ── Tenant Card ───────────────────────────────────────────────────────────── */
+.tenant-auth-card {
+  width            : 100%;
+  max-width        : 460px;
+  background       : #fff;
+  border-radius    : 18px;
+  padding          : 32px 32px 28px;
+  box-shadow       : 0 4px 32px rgba(79, 70, 229, 0.1), 0 1px 4px rgba(0, 0, 0, 0.05);
+  border           : 1px solid rgba(99, 102, 241, 0.08);
+}
+
+@media (max-width: 500px) {
+  .tenant-auth-card {
+    padding        : 24px 20px 22px;
+    border-radius  : 14px;
+  }
+}
+
+/* ── Username Suggestions ──────────────────────────────────────────────────── */
+.username-suggestions {
+  display          : flex;
+  align-items      : center;
+  flex-wrap        : wrap;
+  gap              : 6px;
+  margin-bottom    : 8px;
+}
+
+.username-suggestions-label {
+  font-size        : 11.5px;
+  color            : var(--auth-text-faint);
+  font-weight      : 500;
+  white-space      : nowrap;
+}
+
+.username-suggestion-chip {
+  padding          : 4px 11px;
+  background       : var(--auth-primary-subtle);
+  border           : 1.5px solid #c7d2fe;   /* default; overridden inline by primaryColor */
+  border-radius    : var(--auth-radius-full);
+  font-size        : 12px;
+  font-weight      : 700;
+  color            : var(--auth-primary);
+  cursor           : pointer;
+  transition       : all var(--auth-transition);
+  font-family      : var(--auth-font);
+  letter-spacing   : -0.01em;
+}
+
+.username-suggestion-chip:hover {
+  background       : #e0e7ff;
+  border-color     : var(--auth-primary);
+  transform        : translateY(-1px);
+}
+
+/* ── Input Status (available / taken / checking) ───────────────────────────── */
+.auth-input-status {
+  position         : absolute;
+  right            : 12px;
+  top              : 50%;
+  transform        : translateY(-50%);
+  display          : flex;
+  align-items      : center;
+  justify-content  : center;
+}
+
+.auth-input-status svg {
+  width            : 16px;
+  height           : 16px;
+  stroke           : currentColor;
+  fill             : none;
+}
+
+.auth-input-status-success {
+  color            : var(--auth-success);
+}
+
+.auth-input-status-error {
+  color            : var(--auth-danger);
+}
+
+/* Small spinner for username checking state */
+.auth-spinner-small {
+  width            : 14px;
+  height           : 14px;
+  border           : 2px solid var(--auth-border);
+  border-top-color : var(--auth-primary);
+  border-radius    : 50%;
+  animation        : auth-spin 0.6s linear infinite;
+}
+
+/* Input success state */
+.auth-input.has-success {
+  border-color     : var(--auth-success);
+  background       : var(--auth-success-bg);
+}
+
+.auth-input.has-success:focus {
+  box-shadow       : 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+/* Field success message */
+.auth-field-success {
+  display          : flex;
+  align-items      : center;
+  gap              : 4px;
+  font-size        : 12px;
+  font-weight      : 600;
+  color            : var(--auth-success);
+}
+
+/* ── Notification Preferences ──────────────────────────────────────────────── */
+.notify-options {
+  display          : flex;
+  gap              : 8px;
+}
+
+.notify-option {
+  flex             : 1;
+  display          : flex;
+  align-items      : center;
+  gap              : 7px;
+  padding          : 10px 12px;
+  background       : var(--auth-surface);
+  border           : 1.5px solid var(--auth-border);
+  border-radius    : var(--auth-radius-md);
+  cursor           : pointer;
+  transition       : all var(--auth-transition);
+  font-size        : 12.5px;
+  font-weight      : 600;
+  color            : var(--auth-text-muted);
+  user-select      : none;
+}
+
+.notify-option:hover {
+  border-color     : #a5b4fc;
+  background       : var(--auth-primary-subtle);
+}
+
+/* Checked state — JS toggles a .checked class OR use :has() */
+.notify-option:has(.notify-checkbox:checked) {
+  background       : var(--auth-primary-subtle);
+  border-color     : var(--auth-primary);
+  color            : var(--auth-primary);
+}
+
+/* Fallback for browsers without :has() — add .active class via JS */
+.notify-option.active {
+  background       : var(--auth-primary-subtle);
+  border-color     : var(--auth-primary);
+  color            : var(--auth-primary);
+}
+
+.notify-checkbox {
+  display          : none;   /* hidden — the whole tile is the clickable target */
+}
+
+.notify-option-icon {
+  font-size        : 16px;
+  flex-shrink      : 0;
+}
+
+.notify-option-label {
+  font-size        : 12px;
+  font-weight      : 700;
+  letter-spacing   : 0.01em;
+}
+
+/* ── Info / Advisory Box ───────────────────────────────────────────────────── */
+.auth-info-box {
+  display          : flex;
+  align-items      : flex-start;
+  gap              : 9px;
+  padding          : 11px 14px;
+  background       : #fafafa;
+  border           : 1px solid var(--auth-border);
+  border-radius    : var(--auth-radius-md);
+  font-size        : 12px;
+  color            : var(--auth-text-faint);
+  line-height      : 1.55;
+}
+
+.auth-info-box span:first-child {
+  flex-shrink      : 0;
+  font-size        : 14px;
+  margin-top       : 1px;
+}
+
+/* ── Warning Alert (first-login banner) ────────────────────────────────────── */
+.auth-alert-warning {
+  background       : #fffbeb;
+  border           : 1px solid rgba(245, 158, 11, 0.25);
+  color            : #92400e;
+}
+
+/* ── Tenant-specific button override ───────────────────────────────────────── */
+/* When primaryColor is applied inline, the gradient is replaced. */
+/* Add the shadow dynamically in JS or use this utility: */
+.auth-btn-tenant {
+  box-shadow       : 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+
+.auth-btn-tenant:hover:not(:disabled) {
+  filter           : brightness(1.06);
+  transform        : translateY(-1px);
+  box-shadow       : 0 6px 20px rgba(0, 0, 0, 0.25);
+}

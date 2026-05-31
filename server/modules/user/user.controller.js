@@ -25,7 +25,7 @@ export const deactivateUser = asyncHandler(async (req, res) => {
 })
 
 export const getMyProfile = asyncHandler(async (req, res) => {
-  const user = await userService.getMyProfile(req.user._id)
+  const user = await userService.getMe(req.user._id)
   res.status(200).json(new ApiResponse(200, 'Profile retrieved', user))
 })
 

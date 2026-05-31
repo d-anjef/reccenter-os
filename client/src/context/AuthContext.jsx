@@ -1,13 +1,21 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+// client/src/context/AuthContext.jsx
+
+import {
+  createContext, useContext,
+  useState, useEffect, useCallback,
+} from 'react'
 import axiosInstance from '../services/axiosInstance'
 
 const AuthContext = createContext(null)
 
+// ─── First login banner — days until forced change ────────────────────────────
+const FIRST_LOGIN_GRACE_DAYS = 3
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser]       = useState(null)
+  const [user, setUser]           = useState(null)
   const [isLoading, setIsLoading] = useState(true)
 
-  // ── Load user from token on mount ──────────────────────────────────────────
+  // ── Load user on mount from stored token ────────────────────────────────────
   useEffect(() => {
     const initAuth = async () => {
       const token = localStorage.getItem('accessToken')
@@ -29,28 +37,47 @@ export const AuthProvider = ({ children }) => {
     initAuth()
   }, [])
 
-  const login = useCallback((userData, accessToken) => {
-    localStorage.setItem('accessToken', accessToken)
-    setUser(userData)
-  }, [])
+  // ── Login ───────────────────────────────────────────────────────────────────
+const login = useCallback((userData, accessToken) => {
+  localStorage.setItem('accessToken', accessToken)
+  localStorage.setItem('user', JSON.stringify(userData))
+  setUser(userData)
+}, [])
 
-  const logout = useCallback(async () => {
-    try {
-      await axiosInstance.post('/auth/logout')
-    } catch {
-      // Continue logout even if API call fails
-    } finally {
-      localStorage.removeItem('accessToken')
-      setUser(null)
-    }
-  }, [])
-
+const logout = useCallback(async () => {
+  try {
+    await axiosInstance.post('/auth/logout')
+  } catch {
+    // continue
+  } finally {
+    localStorage.removeItem('accessToken')
+    localStorage.removeItem('user')
+    setUser(null)
+  }
+}, [])
+  // ── Update user (partial) ───────────────────────────────────────────────────
   const updateUser = useCallback((updatedData) => {
     setUser((prev) => ({ ...prev, ...updatedData }))
   }, [])
 
+  // ── Mark password changed (clears first login state) ───────────────────────
+  const markPasswordChanged = useCallback(() => {
+    setUser((prev) => ({ ...prev, isFirstLogin: false }))
+  }, [])
+
+  // ── Computed values ─────────────────────────────────────────────────────────
   const isAuthenticated = !!user
   const isRole          = (...roles) => roles.includes(user?.role)
+
+  // First login banner — show if isFirstLogin is true
+  // We show a warning banner, NOT a hard block (per your Q3 answer)
+  const showFirstLoginBanner = user?.isFirstLogin === true
+
+  // Days remaining message for banner
+  const firstLoginBannerMessage =
+    'Please change your password within ' +
+    FIRST_LOGIN_GRACE_DAYS +
+    ' days. Use a strong password to keep your account secure.'
 
   return (
     <AuthContext.Provider
@@ -59,9 +86,12 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         isAuthenticated,
         isRole,
+        showFirstLoginBanner,
+        firstLoginBannerMessage,
         login,
         logout,
         updateUser,
+        markPasswordChanged,
       }}
     >
       {children}
