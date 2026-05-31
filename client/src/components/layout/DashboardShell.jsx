@@ -1,20 +1,23 @@
-// client/src/components/layout/DashboardShell.jsx
-// Add FirstLoginBanner at the top of every dashboard
-
+import { useState }      from 'react'
 import Sidebar           from './Sidebar'
 import Topbar            from './Topbar'
 import FirstLoginBanner  from '../common/FirstLoginBanner'
-import './DashboardShell.css'
 
 const DashboardShell = ({ children }) => {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+
   return (
-    <div className="shell">
-      <Sidebar />
-      <div className="shell-main">
-        {/* First login password warning — shown across all dashboards */}
+    <div className="dashboard-shell">
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      <div className="dashboard-main">
         <FirstLoginBanner />
-        <Topbar />
-        <main className="shell-content">
+        <Topbar onMenuClick={() => setSidebarOpen(true)} />
+
+        <main className="dashboard-content">
           {children}
         </main>
       </div>

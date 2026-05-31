@@ -30,12 +30,13 @@ const ROLE_NAV = {
       { to: '/owner/dashboard',   icon: <HomeIcon />,       label: 'Dashboard'   },
     ]},
     { section: 'Management', items: [
-      { to: '/owner/facilities',  icon: <GridIcon />,       label: 'Facilities'  },
-      { to: '/owner/plans',       icon: <TagIcon />,        label: 'Plans'       },
-      { to: '/owner/members',     icon: <UsersIcon />,      label: 'Members'     },
-      { to: '/owner/trainers',    icon: <ActivityIcon />,   label: 'Trainers'    },
-      { to: '/owner/payments',    icon: <CreditCardIcon />, label: 'Payments'    },
-    ]},
+  { to: '/owner/approvals',   icon: <CheckSquareIcon />, label: 'Approvals'   },
+  { to: '/owner/facilities',  icon: <GridIcon />,        label: 'Facilities'  },
+  { to: '/owner/plans',       icon: <TagIcon />,         label: 'Plans'       },
+  { to: '/owner/members',     icon: <UsersIcon />,       label: 'Members'     },
+  { to: '/owner/trainers',    icon: <ActivityIcon />,    label: 'Trainers'    },
+  { to: '/owner/payments',    icon: <CreditCardIcon />,  label: 'Payments'    },
+]},
     { section: 'Reports', items: [
       { to: '/owner/reports/revenue',     icon: <BarChartIcon />,   label: 'Revenue'     },
       { to: '/owner/reports/utilization', icon: <BarChartIcon />,   label: 'Utilization' },
@@ -86,13 +87,15 @@ const Sidebar = ({ isOpen, onClose }) => {
       <aside className={'sidebar' + (isOpen ? ' open' : '')}>
 
         {/* Brand */}
-        <div className="sidebar-brand">
-          <div className="sidebar-brand-icon">🏋️</div>
-          <div className="sidebar-brand-info">
-            <span className="sidebar-brand-name">RecCenter</span>
-            <span className="sidebar-brand-role">{user?.role ?? 'user'}</span>
-          </div>
-        </div>
+<div className="sidebar-brand">
+  <div className="sidebar-brand-icon">🏋️</div>
+  <div className="sidebar-brand-info">
+    <span className="sidebar-brand-name">
+      {user?.companyName ?? user?.centerName ?? 'RecCenterOS'}
+    </span>
+    <span className="sidebar-brand-role">{user?.role ?? 'user'}</span>
+  </div>
+</div>
 
         {/* Navigation */}
         <nav className="sidebar-nav">

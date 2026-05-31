@@ -6,12 +6,6 @@ export const getFacilitiesApi = (params) =>
 export const getFacilityApi = (id) =>
   axiosInstance.get('/facilities/' + id)
 
-export const getSlotsApi = (id, date) =>
-  axiosInstance.get('/facilities/' + id + '/slots', { params: { date } })
-
-export const getSwimmingSessionsApi = (id, date) =>
-  axiosInstance.get('/facilities/' + id + '/swimming-sessions', { params: { date } })
-
 export const createFacilityApi = (data) =>
   axiosInstance.post('/facilities', data)
 
@@ -23,3 +17,11 @@ export const toggleFacilityApi = (id) =>
 
 export const deleteFacilityApi = (id) =>
   axiosInstance.delete('/facilities/' + id)
+
+export const getFacilitySlotsApi = (id, date) =>
+  axiosInstance.get('/facilities/' + id + '/slots', { params: { date } })
+
+export const uploadFacilityImagesApi = (id, formData) =>
+  axiosInstance.post('/facilities/' + id + '/images', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })

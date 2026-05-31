@@ -1,14 +1,10 @@
 import { Router }              from 'express'
-import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
-import { enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
+import { param }               from 'express-validator'
+import { verifyToken, verifyRole, enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
 import resolveTenant           from '../../middleware/tenant.middleware.js'
 import { validate }            from '../../middleware/validate.middleware.js'
-import { param }               from 'express-validator'
-import { upload, uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
-import * as userService        from './user.service.js'
+import { upload }              from '../../middleware/upload.middleware.js'
 import * as userController     from './user.controller.js'
-import asyncHandler            from '../../utils/asyncHandler.js'
-import ApiResponse             from '../../utils/ApiResponse.js'
 
 const router = Router()
 
@@ -16,31 +12,18 @@ router.use(resolveTenant)
 router.use(verifyToken)
 router.use(enforceFirstLoginChange)
 
-// ── Own profile ───────────────────────────────────────────────────────────────
-router.get('/me',   userController.getMyProfile)
-router.patch('/me', userController.updateMyProfile)
+// ─── Own profile ──────────────────────────────────────────────────────────────
+router.get('/me',         userController.getMyProfile)
+router.patch('/me',       userController.updateMyProfile)
+router.post('/me/photo',  upload.single('photo'), userController.uploadProfilePhoto)
 
-router.post(
-  '/me/photo',
-  upload.single('photo'),
-  asyncHandler(async (req, res) => {
-    if (!req.file) throw new ApiError(400, 'No image file provided')
-
-    const result = await uploadBufferToCloudinary(
-      req.file.buffer,
-      'profiles',
-      { public_id: `profile_${req.user._id}`, overwrite: true }
-    )
-
-    const user = await userService.updateMyProfile(req.user._id, {
-      profilePhoto: result.secure_url,
-    })
-
-    res.status(200).json(new ApiResponse(200, 'Profile photo updated', { profilePhoto: user.profilePhoto }))
-  })
+// ─── Pending approvals (owner/admin) ──────────────────────────────────────────
+router.get('/pending-approvals',
+  verifyRole('owner', 'staff', 'superadmin'),
+  userController.getPendingApprovals
 )
 
-// ── Owner / Staff / Admin ─────────────────────────────────────────────────────
+// ─── Owner / Staff / Admin ────────────────────────────────────────────────────
 router.get('/',
   verifyRole('owner', 'staff', 'superadmin'),
   userController.getAllUsers
@@ -62,6 +45,12 @@ router.patch('/:id/deactivate',
   verifyRole('owner', 'superadmin'),
   param('id').isMongoId(), validate,
   userController.deactivateUser
+)
+
+router.patch('/:id/reactivate',
+  verifyRole('owner', 'superadmin'),
+  param('id').isMongoId(), validate,
+  userController.reactivateUser
 )
 
 export default router

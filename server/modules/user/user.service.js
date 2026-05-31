@@ -15,10 +15,9 @@ export const getMe = async (userId) => {
 
 // ─── Get all members of a center ─────────────────────────────────────────────
 export const getCenterMembers = async (centerId, query) => {
-  const { page = 1, limit = 20, search, approvalStatus, isActive } = query
+  const { search, approvalStatus, isActive } = query
 
   const filter = { centerId, role: ROLES.MEMBER }
-
   if (approvalStatus) filter.approvalStatus = approvalStatus
   if (isActive !== undefined) filter.isActive = isActive === 'true'
   if (search) {
@@ -30,9 +29,18 @@ export const getCenterMembers = async (centerId, query) => {
     ]
   }
 
-  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
-}
+  const totalCount = await User.countDocuments(filter)
+  const { skip, limit, meta } = paginate(query, totalCount)
 
+  const data = await User.find(filter)
+    .select('-password -refreshTokenHash')
+    .skip(skip)
+    .limit(limit)
+    .sort({ createdAt: -1 })
+    .lean()
+
+  return { data, meta }
+}
 // ─── Get all staff of a center ────────────────────────────────────────────────
 export const getCenterStaff = async (centerId, query) => {
   const { page = 1, limit = 20, search } = query
@@ -113,14 +121,24 @@ export const reactivateUser = async (userId, centerId) => {
 
 // ─── Get pending member approvals ─────────────────────────────────────────────
 export const getPendingApprovals = async (centerId, query) => {
-  const { page = 1, limit = 20 } = query
   const filter = {
     centerId,
     role           : ROLES.MEMBER,
     isEmailVerified: true,
     approvalStatus : 'pending',
   }
-  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
+
+  const totalCount = await User.countDocuments(filter)
+  const { skip, limit, meta } = paginate(query, totalCount)
+
+  const data = await User.find(filter)
+    .select('-password -refreshTokenHash')
+    .skip(skip)
+    .limit(limit)
+    .sort({ createdAt: -1 })
+    .lean()
+
+  return { data, meta }
 }
 
 // ─── Update notification preferences ─────────────────────────────────────────

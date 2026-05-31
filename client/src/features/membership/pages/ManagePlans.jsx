@@ -1,18 +1,29 @@
 ﻿import { useState, useEffect } from 'react'
 import DashboardShell          from '../../../components/layout/DashboardShell'
-import axiosInstance            from '../../../services/axiosInstance'
+import PlanFormModal           from '../components/PlanFormModal.jsx'
 import toast                   from 'react-hot-toast'
+import {
+  getPlansApi,
+  deactivatePlanApi,
+} from '../services/membership.api'
 import '../membership.styles.css'
 
 const ManagePlans = () => {
   const [plans, setPlans]         = useState([])
   const [isLoading, setIsLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState(null)
 
   const fetchPlans = async () => {
     try {
-      const response = await axiosInstance.get('/memberships/plans?includeInactive=true')
-      setPlans(response.data?.data?.plans ?? [])
-    } catch {
+      const res  = await getPlansApi({ includeInactive: true })
+      const list = res.data?.data?.data
+                ?? res.data?.data?.plans
+                ?? res.data?.data
+                ?? []
+      setPlans(Array.isArray(list) ? list : [])
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to load plans')
       setPlans([])
     } finally {
       setIsLoading(false)
@@ -21,21 +32,44 @@ const ManagePlans = () => {
 
   useEffect(() => { fetchPlans() }, [])
 
-  const handleDeactivate = async (id) => {
+  const handleDeactivate = async (id, name) => {
+    if (!confirm('Deactivate "' + name + '"?')) return
     try {
-      await axiosInstance.patch('/memberships/plans/' + id + '/deactivate')
+      await deactivatePlanApi(id)
       toast.success('Plan deactivated')
       fetchPlans()
-    } catch (error) {
-      toast.error(error.response?.data?.message ?? 'Failed to deactivate')
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to deactivate')
     }
+  }
+
+  const openCreate = () => {
+    setEditTarget(null)
+    setModalOpen(true)
+  }
+
+  const openEdit = (plan) => {
+    setEditTarget(plan)
+    setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    setModalOpen(false)
+    setEditTarget(null)
+  }
+
+  const handleSaved = () => {
+    closeModal()
+    fetchPlans()
   }
 
   return (
     <DashboardShell>
       <div className="page-header">
         <h1 className="page-title">Manage Plans</h1>
-        <button className="btn btn-primary">+ Create Plan</button>
+        <button className="btn btn-primary" onClick={openCreate}>
+          + Create Plan
+        </button>
       </div>
 
       {isLoading ? (
@@ -59,7 +93,12 @@ const ManagePlans = () => {
               <tbody>
                 {plans.map((plan) => (
                   <tr key={plan._id}>
-                    <td><strong>{plan.name}</strong></td>
+                    <td>
+                      <strong>{plan.name}</strong>
+                      {plan.description && (
+                        <div className="text-xs text-muted">{plan.description}</div>
+                      )}
+                    </td>
                     <td style={{ textTransform: 'capitalize' }}>{plan.planType}</td>
                     <td>Rs. {plan.price?.toLocaleString()}</td>
                     <td>
@@ -76,11 +115,16 @@ const ManagePlans = () => {
                     </td>
                     <td>
                       <div className="flex flex-gap-2">
-                        <button className="btn btn-ghost btn-sm">Edit</button>
+                        <button
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => openEdit(plan)}
+                        >
+                          Edit
+                        </button>
                         {plan.isActive && (
                           <button
                             className="btn btn-danger btn-sm"
-                            onClick={() => handleDeactivate(plan._id)}
+                            onClick={() => handleDeactivate(plan._id, plan.name)}
                           >
                             Deactivate
                           </button>
@@ -97,8 +141,21 @@ const ManagePlans = () => {
         <div className="empty-state card">
           <div className="empty-state-icon">🏷️</div>
           <h3 style={{ color: 'var(--color-text)' }}>No plans created</h3>
-          <p className="text-muted text-sm">Create your first membership plan.</p>
+          <p className="text-muted text-sm">
+            Create your first membership plan to start selling memberships.
+          </p>
+          <button className="btn btn-primary mt-4" onClick={openCreate}>
+            + Create Your First Plan
+          </button>
         </div>
+      )}
+
+      {modalOpen && (
+        <PlanFormModal
+          plan={editTarget}
+          onClose={closeModal}
+          onSaved={handleSaved}
+        />
       )}
     </DashboardShell>
   )

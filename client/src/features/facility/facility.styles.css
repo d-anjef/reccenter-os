@@ -279,3 +279,60 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ─── Facility Type Selector ───────────────────────────────────────────────── */
+.facility-type-grid {
+  display              : grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap                  : 10px;
+  margin-top           : 8px;
+}
+
+.facility-type-option {
+  cursor: pointer;
+}
+
+.facility-type-option input {
+  position: absolute;
+  opacity : 0;
+}
+
+.facility-type-card {
+  padding      : 16px;
+  border       : 2px solid var(--color-surface-2);
+  border-radius: 10px;
+  text-align   : center;
+  transition   : all 0.2s;
+  background   : var(--color-surface);
+}
+
+.facility-type-option input:checked + .facility-type-card {
+  border-color: var(--color-primary);
+  background  : rgba(15, 118, 110, 0.1);
+}
+
+.facility-type-icon {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.facility-type-label {
+  font-size  : 0.85rem;
+  color      : var(--color-text);
+  font-weight: 600;
+}
+
+/* ─── Pricing Tier Row ─────────────────────────────────────────────────────── */
+.pricing-tier-row {
+  display              : grid;
+  grid-template-columns: 1fr 100px 100px 100px 40px;
+  gap                  : 8px;
+  margin-bottom        : 8px;
+  align-items          : center;
+}
+
+@media (max-width: 600px) {
+  .pricing-tier-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}

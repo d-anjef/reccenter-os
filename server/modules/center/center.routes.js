@@ -41,4 +41,7 @@ router.patch('/current/facilities/:facilityType',
   centerController.toggleFacility
 )
 
+router.get('/public/:slug', centerController.getPublicCenter)
+router.get('/public/resolve', centerController.resolvePublicCenter)
+
 export default router

@@ -1,24 +1,47 @@
 ﻿import { useState, useEffect } from 'react'
+import { Link }                from 'react-router-dom'
 import DashboardShell          from '../../../components/layout/DashboardShell'
-import axiosInstance            from '../../../services/axiosInstance'
 import toast                   from 'react-hot-toast'
+import {
+  getAllUsersApi,
+  deactivateUserApi,
+  reactivateUserApi,
+} from '../services/user.api'
 import '../user.styles.css'
 
+const ROLE_TABS = [
+  { value: '',       label: 'All Members' },
+  { value: 'staff',  label: 'Staff'       },
+]
+
+const STATUS_TABS = [
+  { value: '',         label: 'All'      },
+  { value: 'approved', label: 'Approved' },
+  { value: 'pending',  label: 'Pending'  },
+  { value: 'rejected', label: 'Rejected' },
+]
+
 const ManageUsers = () => {
-  const [users, setUsers]         = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [search, setSearch]       = useState('')
-  const [roleFilter, setRoleFilter] = useState('')
+  const [users, setUsers]               = useState([])
+  const [isLoading, setIsLoading]       = useState(true)
+  const [search, setSearch]             = useState('')
+  const [roleFilter, setRoleFilter]     = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
 
   const fetchUsers = async () => {
     setIsLoading(true)
     try {
       const params = { limit: 50 }
-      if (search)     params.search = search
-      if (roleFilter) params.role   = roleFilter
+      if (search)       params.search         = search
+      if (roleFilter)   params.role           = roleFilter
+      if (statusFilter) params.approvalStatus = statusFilter
 
-      const response = await axiosInstance.get('/users', { params })
-      setUsers(response.data?.data?.users ?? [])
+      const res  = await getAllUsersApi(params)
+      const list = res.data?.data?.data
+                ?? res.data?.data?.users
+                ?? res.data?.data
+                ?? []
+      setUsers(Array.isArray(list) ? list : [])
     } catch {
       setUsers([])
     } finally {
@@ -26,22 +49,31 @@ const ManageUsers = () => {
     }
   }
 
-  useEffect(() => { fetchUsers() }, [roleFilter])
+  useEffect(() => { fetchUsers() }, [roleFilter, statusFilter])
 
   const handleSearch = (e) => {
     e.preventDefault()
     fetchUsers()
   }
 
-  const handleDeactivate = async (id) => {
-    if (!confirm('Are you sure you want to deactivate this user?')) return
-
+  const handleDeactivate = async (id, name) => {
+    if (!confirm('Deactivate ' + name + '?')) return
     try {
-      await axiosInstance.patch('/users/' + id + '/deactivate')
+      await deactivateUserApi(id)
       toast.success('User deactivated')
       fetchUsers()
-    } catch (error) {
-      toast.error(error.response?.data?.message ?? 'Failed to deactivate')
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to deactivate')
+    }
+  }
+
+  const handleReactivate = async (id) => {
+    try {
+      await reactivateUserApi(id)
+      toast.success('User reactivated')
+      fetchUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to reactivate')
     }
   }
 
@@ -52,37 +84,53 @@ const ManageUsers = () => {
     })
   }
 
-  const roleFilters = ['', 'member', 'staff', 'owner']
-
   return (
     <DashboardShell>
       <div className="page-header">
-        <h1 className="page-title">Manage Members</h1>
+        <h1 className="page-title">Manage Users</h1>
+        <Link to="/owner/approvals" className="btn btn-warning btn-sm">
+          View Pending Approvals
+        </Link>
       </div>
 
-      {/* Search + Filter */}
+      {/* Search */}
       <form onSubmit={handleSearch} className="user-search-bar">
         <input
           type="text"
           className="form-input"
-          placeholder="Search by name, email, or phone..."
+          placeholder="Search by name, email, username, phone..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <button type="submit" className="btn btn-primary">Search</button>
       </form>
 
+      {/* Tabs */}
       <div className="flex flex-gap-2 mb-4">
-        {roleFilters.map((r) => (
+        {ROLE_TABS.map((tab) => (
           <button
-            key={r}
-            className={'btn btn-sm ' + (roleFilter === r ? 'btn-primary' : 'btn-ghost')}
-            onClick={() => setRoleFilter(r)}
+            key={tab.value}
+            className={'btn btn-sm ' + (roleFilter === tab.value ? 'btn-primary' : 'btn-ghost')}
+            onClick={() => setRoleFilter(tab.value)}
           >
-            {r ? r.charAt(0).toUpperCase() + r.slice(1) + 's' : 'All Roles'}
+            {tab.label}
           </button>
         ))}
       </div>
+
+      {roleFilter !== 'staff' && (
+        <div className="flex flex-gap-2 mb-4">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              className={'btn btn-sm ' + (statusFilter === tab.value ? 'btn-primary' : 'btn-ghost')}
+              onClick={() => setStatusFilter(tab.value)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Table */}
       {isLoading ? (
@@ -96,6 +144,7 @@ const ManageUsers = () => {
               <thead>
                 <tr>
                   <th>Name</th>
+                  <th>Username</th>
                   <th>Email</th>
                   <th>Phone</th>
                   <th>Role</th>
@@ -108,7 +157,8 @@ const ManageUsers = () => {
                 {users.map((u) => (
                   <tr key={u._id}>
                     <td><strong>{u.name}</strong></td>
-                    <td className="text-sm">{u.email}</td>
+                    <td className="text-sm">{u.username ?? '—'}</td>
+                    <td className="text-sm">{u.email ?? '—'}</td>
                     <td className="text-sm">{u.phone ?? '—'}</td>
                     <td>
                       <span className="badge badge-info" style={{ textTransform: 'capitalize' }}>
@@ -116,18 +166,37 @@ const ManageUsers = () => {
                       </span>
                     </td>
                     <td>
-                      <span className={'badge ' + (u.isActive ? 'badge-success' : 'badge-danger')}>
-                        {u.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                      {u.role === 'member' && u.approvalStatus && (
+                        <span className={
+                          'badge ' +
+                          (u.approvalStatus === 'approved' ? 'badge-success' :
+                           u.approvalStatus === 'pending'  ? 'badge-warning' :
+                           'badge-danger')
+                        }>
+                          {u.approvalStatus}
+                        </span>
+                      )}
+                      {(!u.approvalStatus || u.role !== 'member') && (
+                        <span className={'badge ' + (u.isActive ? 'badge-success' : 'badge-danger')}>
+                          {u.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      )}
                     </td>
                     <td className="text-sm text-muted">{formatDate(u.createdAt)}</td>
                     <td>
-                      {u.isActive && (
+                      {u.isActive ? (
                         <button
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => handleDeactivate(u._id)}
+                          className="btn btn-danger btn-sm"
+                          onClick={() => handleDeactivate(u._id, u.name)}
                         >
                           Deactivate
+                        </button>
+                      ) : (
+                        <button
+                          className="btn btn-primary btn-sm"
+                          onClick={() => handleReactivate(u._id)}
+                        >
+                          Reactivate
                         </button>
                       )}
                     </td>
@@ -142,7 +211,7 @@ const ManageUsers = () => {
           <div className="empty-state-icon">👥</div>
           <h3 style={{ color: 'var(--color-text)' }}>No users found</h3>
           <p className="text-muted text-sm">
-            {search ? 'No results for "' + search + '"' : 'No members registered yet.'}
+            {search ? 'No results for "' + search + '"' : 'No users in this category.'}
           </p>
         </div>
       )}

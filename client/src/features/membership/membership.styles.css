@@ -159,3 +159,40 @@
   font-weight: 600;
   color      : var(--color-text);
 }
+/* ─── Plan Facility Picker ─────────────────────────────────────────────────── */
+.plan-facility-grid {
+  display  : flex;
+  flex-wrap: wrap;
+  gap      : 8px;
+  margin-top: 8px;
+}
+
+.plan-facility-pick {
+  padding      : 8px 16px;
+  border       : 2px solid var(--color-surface-2);
+  border-radius: 20px;
+  cursor       : pointer;
+  font-size    : 0.85rem;
+  color        : var(--color-text);
+  transition   : all 0.2s;
+  user-select  : none;
+}
+
+.plan-facility-pick:hover {
+  border-color: var(--color-primary);
+}
+
+.plan-facility-pick.selected {
+  background  : var(--color-primary);
+  color       : #fff;
+  border-color: var(--color-primary);
+}
+
+.plan-facility-tag {
+  padding      : 4px 10px;
+  background   : var(--color-surface-2);
+  border-radius: 12px;
+  font-size    : 0.75rem;
+  color        : var(--color-text);
+  text-transform: capitalize;
+}
