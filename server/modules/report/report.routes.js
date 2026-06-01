@@ -13,5 +13,7 @@ router.get('/revenue',     reportController.getRevenueReport)
 router.get('/utilization', reportController.getUtilizationReport)
 router.get('/members',     reportController.getMemberReport)
 router.get('/attendance',  reportController.getAttendanceReport)
+router.get('/dashboard-stats', reportController.getDashboardStats)
+router.get('/recent-activity', reportController.getRecentActivity)
 
 export default router

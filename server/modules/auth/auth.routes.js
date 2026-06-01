@@ -88,4 +88,12 @@ router.patch(
   authController.rejectMember
 )
 
+// ─── Regenerate Staff (owner only) ────────────────────────────────────────────
+router.post(
+  '/regenerate-staff',
+  verifyToken,
+  verifyRole(ROLES.OWNER),
+  authController.regenerateStaff
+)
+
 export default router

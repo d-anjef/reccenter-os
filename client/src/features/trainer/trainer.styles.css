@@ -1,0 +1,174 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TRAINER MANAGEMENT
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Grid ─────────────────────────────────────────────────────────────────── */
+.trainer-grid {
+  display              : grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap                  : 16px;
+}
+
+/* ─── Card ─────────────────────────────────────────────────────────────────── */
+.trainer-card {
+  background    : var(--color-surface);
+  border        : 1px solid var(--color-border);
+  border-radius : var(--radius-lg);
+  padding       : 20px;
+  transition    : all 0.2s;
+}
+
+.trainer-card:hover {
+  border-color: var(--color-primary);
+  transform   : translateY(-2px);
+  box-shadow  : 0 4px 20px rgba(15, 118, 110, 0.08);
+}
+
+.trainer-card-header {
+  display      : flex;
+  align-items  : center;
+  gap          : 12px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.trainer-avatar {
+  width          : 48px;
+  height         : 48px;
+  border-radius  : 50%;
+  background     : var(--color-primary);
+  color          : #fff;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  font-weight    : 600;
+  font-size      : 1.1rem;
+  overflow       : hidden;
+  flex-shrink    : 0;
+}
+
+.trainer-avatar img {
+  width     : 100%;
+  height    : 100%;
+  object-fit: cover;
+}
+
+.trainer-info {
+  flex     : 1;
+  min-width: 0;
+}
+
+.trainer-name {
+  margin       : 0 0 4px;
+  font-size    : 1rem;
+  color        : var(--color-text);
+  white-space  : nowrap;
+  overflow     : hidden;
+  text-overflow: ellipsis;
+}
+
+.trainer-role {
+  font-size  : 0.75rem;
+  color      : var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+/* ─── Details ──────────────────────────────────────────────────────────────── */
+.trainer-details {
+  display       : flex;
+  flex-direction: column;
+  gap           : 8px;
+  margin-bottom : 16px;
+}
+
+.trainer-detail {
+  display    : flex;
+  align-items: center;
+  gap        : 8px;
+  font-size  : 0.85rem;
+  color      : var(--color-text-muted);
+}
+
+.trainer-detail-icon {
+  flex-shrink: 0;
+  width      : 18px;
+  text-align : center;
+}
+
+.trainer-detail-value {
+  color    : var(--color-text);
+  overflow : hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Scope ────────────────────────────────────────────────────────────────── */
+.trainer-scope {
+  margin-bottom: 16px;
+}
+
+.trainer-scope-label {
+  font-size     : 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color         : var(--color-text-faint);
+  font-weight   : 700;
+  margin-bottom : 6px;
+}
+
+.trainer-scope-tags {
+  display  : flex;
+  flex-wrap: wrap;
+  gap      : 6px;
+}
+
+.trainer-scope-tag {
+  padding      : 3px 10px;
+  background   : var(--color-surface-2);
+  border       : 1px solid var(--color-border);
+  border-radius: 12px;
+  font-size    : 0.75rem;
+  color        : var(--color-primary-light);
+  text-transform: capitalize;
+  font-weight  : 600;
+}
+
+/* ─── Actions ──────────────────────────────────────────────────────────────── */
+.trainer-actions {
+  display: flex;
+  gap    : 8px;
+}
+
+/* ─── Edit Modal Facility Picker ───────────────────────────────────────────── */
+.trainer-facility-grid {
+  display              : grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap                  : 8px;
+  margin-top           : 8px;
+}
+
+.trainer-facility-pick {
+  display      : flex;
+  align-items  : center;
+  gap          : 10px;
+  padding      : 12px;
+  border       : 2px solid var(--color-surface-2);
+  border-radius: 8px;
+  cursor       : pointer;
+  font-size    : 0.85rem;
+  color        : var(--color-text);
+  transition   : all 0.2s;
+  user-select  : none;
+}
+
+.trainer-facility-pick:hover {
+  border-color: var(--color-primary);
+}
+
+.trainer-facility-pick.selected {
+  background  : rgba(15, 118, 110, 0.12);
+  border-color: var(--color-primary);
+}

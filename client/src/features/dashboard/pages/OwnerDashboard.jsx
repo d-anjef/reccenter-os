@@ -1,40 +1,73 @@
-﻿import { useState, useEffect }  from 'react'
-import { Link }                 from 'react-router-dom'
-import { useAuth }              from '../../../context/AuthContext'
-import DashboardShell           from '../../../components/layout/DashboardShell'
-import axiosInstance             from '../../../services/axiosInstance'
+﻿import { useState, useEffect } from 'react'
+import { Link }                from 'react-router-dom'
+import DashboardShell          from '../../../components/layout/DashboardShell'
+import {
+  getDashboardStatsApi,
+  getRecentActivityApi,
+} from '../../reports/services/reports.api'
 
 const OwnerDashboard = () => {
-  const { user }                  = useAuth()
   const [isLoading, setIsLoading] = useState(true)
-  const [stats, setStats]         = useState({
-    totalRevenue  : 0,
-    totalBookings : 0,
-    activeMembers : 0,
-    pendingCash   : 0,
+  const [stats, setStats] = useState({
+    monthlyRevenue     : 0,
+    revenueChangePct   : 0,
+    totalBookings      : 0,
+    bookingsChangePct  : 0,
+    activeMembers      : 0,
+    newMembersThisMonth: 0,
+    pendingCash        : 0,
+    pendingApprovals   : 0,
+    activeMemberships  : 0,
   })
+  const [activity, setActivity] = useState([])
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [bookingsRes] = await Promise.allSettled([
-          axiosInstance.get('/bookings?limit=1'),
+        const [statsRes, activityRes] = await Promise.allSettled([
+          getDashboardStatsApi(),
+          getRecentActivityApi(8),
         ])
 
-        setStats({
-          totalRevenue : 125000,
-          totalBookings: bookingsRes.value?.data?.data?.meta?.totalCount ?? 0,
-          activeMembers: 48,
-          pendingCash  : 5,
-        })
-      } catch {
-        // use defaults
+        if (statsRes.status === 'fulfilled') {
+          setStats(statsRes.value.data?.data ?? stats)
+        }
+
+        if (activityRes.status === 'fulfilled') {
+          setActivity(activityRes.value.data?.data ?? [])
+        }
+      } catch (err) {
+        console.error('Dashboard fetch failed', err)
       } finally {
         setIsLoading(false)
       }
     }
     fetchData()
   }, [])
+
+  const formatTime = (timestamp) => {
+    const date = new Date(timestamp)
+    const diff = Date.now() - date.getTime()
+    const minutes = Math.floor(diff / 60000)
+    const hours   = Math.floor(diff / 3600000)
+    const days    = Math.floor(diff / 86400000)
+
+    if (minutes < 1)  return 'Just now'
+    if (minutes < 60) return minutes + ' min ago'
+    if (hours   < 24) return hours   + ' hr ago'
+    if (days    < 7)  return days    + ' day' + (days > 1 ? 's' : '') + ' ago'
+    return date.toLocaleDateString()
+  }
+
+  const renderChange = (pct) => {
+    if (pct === 0) return null
+    const isPositive = pct > 0
+    return (
+      <span className={'stat-change ' + (isPositive ? 'positive' : 'negative')}>
+        {isPositive ? '↑' : '↓'} {Math.abs(pct)}%
+      </span>
+    )
+  }
 
   return (
     <DashboardShell>
@@ -50,26 +83,26 @@ const OwnerDashboard = () => {
         </div>
       </div>
 
-      {/* Stats */}
+      {/* Stats Grid */}
       <div className="grid-4 mb-8">
         <div className="stat-card">
           <div className="stat-info">
             <span className="stat-label">Monthly Revenue</span>
             <span className="stat-value">
-              {isLoading ? '—' : 'Rs. ' + stats.totalRevenue.toLocaleString()}
+              {isLoading ? '—' : 'Rs. ' + (stats.monthlyRevenue ?? 0).toLocaleString()}
             </span>
-            <span className="stat-change positive">↑ 12.5%</span>
+            {!isLoading && renderChange(stats.revenueChangePct)}
           </div>
           <div className="stat-icon primary">💰</div>
         </div>
 
         <div className="stat-card">
           <div className="stat-info">
-            <span className="stat-label">Total Bookings</span>
+            <span className="stat-label">Bookings This Month</span>
             <span className="stat-value">
               {isLoading ? '—' : stats.totalBookings}
             </span>
-            <span className="stat-change positive">↑ 8.2%</span>
+            {!isLoading && renderChange(stats.bookingsChangePct)}
           </div>
           <div className="stat-icon info">📅</div>
         </div>
@@ -80,19 +113,66 @@ const OwnerDashboard = () => {
             <span className="stat-value">
               {isLoading ? '—' : stats.activeMembers}
             </span>
-            <span className="stat-change positive">↑ 5</span>
+            {!isLoading && stats.newMembersThisMonth > 0 && (
+              <span className="stat-change positive">
+                ↑ {stats.newMembersThisMonth} new
+              </span>
+            )}
           </div>
           <div className="stat-icon success">👥</div>
         </div>
 
         <div className="stat-card">
           <div className="stat-info">
-            <span className="stat-label">Pending Cash</span>
+            <span className="stat-label">Pending Approvals</span>
+            <span className="stat-value">
+              {isLoading ? '—' : stats.pendingApprovals}
+            </span>
+            {!isLoading && stats.pendingApprovals > 0 && (
+              <Link to="/owner/approvals" className="stat-change" style={{ color: 'var(--color-warning)' }}>
+                Review →
+              </Link>
+            )}
+          </div>
+          <div className="stat-icon warning">⏳</div>
+        </div>
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid-3 mb-8">
+        <div className="stat-card">
+          <div className="stat-info">
+            <span className="stat-label">Pending Cash Bookings</span>
             <span className="stat-value">
               {isLoading ? '—' : stats.pendingCash}
             </span>
+            {!isLoading && stats.pendingCash > 0 && (
+              <Link to="/owner/payments" className="stat-change" style={{ color: 'var(--color-warning)' }}>
+                Review →
+              </Link>
+            )}
           </div>
           <div className="stat-icon warning">💵</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-info">
+            <span className="stat-label">Active Memberships</span>
+            <span className="stat-value">
+              {isLoading ? '—' : stats.activeMemberships}
+            </span>
+          </div>
+          <div className="stat-icon primary">🎟️</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-info">
+            <span className="stat-label">New Members This Month</span>
+            <span className="stat-value">
+              {isLoading ? '—' : stats.newMembersThisMonth}
+            </span>
+          </div>
+          <div className="stat-icon info">✨</div>
         </div>
       </div>
 
@@ -137,38 +217,39 @@ const OwnerDashboard = () => {
       <div className="dash-section">
         <div className="dash-section-header">
           <h2 className="dash-section-title">Recent Activity</h2>
+          <Link to="/owner/reports/revenue" className="dash-section-action">
+            View all →
+          </Link>
         </div>
+
         <div className="card">
-          <div className="activity-list">
-            <div className="activity-item">
-              <div className="activity-dot success" />
-              <div>
-                <div className="activity-text">New member registered — <strong>Sita Thapa</strong></div>
-                <div className="activity-time">2 hours ago</div>
-              </div>
+          {isLoading ? (
+            <div className="flex-center p-8">
+              <div className="spinner spinner-primary" style={{ width: 24, height: 24 }} />
             </div>
-            <div className="activity-item">
-              <div className="activity-dot info" />
-              <div>
-                <div className="activity-text">Futsal Court A booked — 6PM slot</div>
-                <div className="activity-time">3 hours ago</div>
-              </div>
+          ) : activity.length > 0 ? (
+            <div className="activity-list">
+              {activity.map((item, i) => (
+                <div className="activity-item" key={i}>
+                  <div className={'activity-dot ' + item.dotColor} />
+                  <div>
+                    <div
+                      className="activity-text"
+                      dangerouslySetInnerHTML={{
+                        __html: item.message.replace(/—\s(.+?)(\s\(|$)/, '— <strong>$1</strong>$2'),
+                      }}
+                    />
+                    <div className="activity-time">{formatTime(item.timestamp)}</div>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="activity-item">
-              <div className="activity-dot warning" />
-              <div>
-                <div className="activity-text">Cash payment pending — <strong>Ram Sharma</strong> (Rs. 1400)</div>
-                <div className="activity-time">4 hours ago</div>
-              </div>
+          ) : (
+            <div className="p-8" style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: '32px', marginBottom: '8px' }}>📋</div>
+              <p className="text-muted">No recent activity yet</p>
             </div>
-            <div className="activity-item">
-              <div className="activity-dot success" />
-              <div>
-                <div className="activity-text">Membership renewed — <strong>Anjef Dangol</strong> (Monthly Gym)</div>
-                <div className="activity-time">5 hours ago</div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       </div>
     </DashboardShell>

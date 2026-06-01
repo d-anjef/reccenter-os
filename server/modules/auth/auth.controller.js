@@ -125,3 +125,9 @@ export const rejectMember = asyncHandler(async (req, res) => {
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
 })
+
+export const regenerateStaff = asyncHandler(async (req, res) => {
+  const centerId = req.tenant?._id ?? req.user?.centerId
+  const result = await authService.regenerateStaffAccounts(centerId)
+  res.status(200).json(new ApiResponse(200, result.message, result))
+})

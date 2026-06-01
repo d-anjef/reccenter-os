@@ -682,3 +682,42 @@ export const rejectMember = async (memberId, reason, rejectedBy, centerId) => {
 
   return { message: 'Member rejected' }
 }
+
+// ─────────────────────────────────────────────────────────────
+// REGENERATE STAFF (fix missing staff accounts)
+// ─────────────────────────────────────────────────────────────
+
+export const regenerateStaffAccounts = async (centerId) => {
+  const center = await Center.findById(centerId)
+  if (!center) throw new ApiError(404, 'Center not found')
+
+  const owner = await User.findOne({
+    _id : center.ownerUserId,
+    role: ROLES.OWNER,
+  })
+  if (!owner) throw new ApiError(404, 'Owner not found')
+
+  // Use a default temp password — owner can reset later
+  const tempPassword = 'TempStaff' + Date.now()
+
+  const created = await generateStaffAccounts(center, center.slug, tempPassword)
+
+  if (created.length === 0) {
+    throw new ApiError(400, 'All staff accounts already exist')
+  }
+
+  // Email new credentials to owner
+  await sendStaffCredentialsEmail(owner.email, {
+    companyName    : center.name,
+    credentialsHtml: buildCredentialsHtml(created) +
+      '<p><strong>Temporary password for new staff:</strong> ' + tempPassword + '</p>' +
+      '<p>They must change this on first login.</p>',
+  })
+
+  return {
+    message      : created.length + ' staff account(s) created. Credentials sent to your email.',
+    createdCount : created.length,
+    accounts     : created,
+    tempPassword,
+  }
+}

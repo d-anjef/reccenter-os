@@ -288,3 +288,189 @@
   gap        : var(--space-2);
   font-size  : 13px;
 }
+/* ─── Report Filter Bar ────────────────────────────────────────────────────── */
+.report-filter {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  flex-wrap      : wrap;
+  gap            : 12px;
+  margin-bottom  : 24px;
+  padding        : 16px;
+  background     : var(--color-surface);
+  border         : 1px solid var(--color-border);
+  border-radius  : var(--radius-md);
+}
+
+.report-filter-dates {
+  display    : flex;
+  gap        : 12px;
+  flex-wrap  : wrap;
+  align-items: center;
+}
+
+/* ─── Summary Grid ─────────────────────────────────────────────────────────── */
+.report-summary-grid {
+  display              : grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap                  : 16px;
+  margin-bottom        : 24px;
+}
+
+@media (max-width: 1100px) {
+  .report-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .report-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-summary-item {
+  background   : var(--color-surface);
+  border       : 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding      : 18px 20px;
+}
+
+.report-summary-label {
+  font-size     : 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color         : var(--color-text-muted);
+  margin-bottom : 6px;
+  font-weight   : 600;
+}
+
+.report-summary-value {
+  font-size  : 24px;
+  font-weight: 800;
+  color      : var(--color-text);
+  font-family: var(--font-heading);
+}
+
+/* ─── Chart Card ───────────────────────────────────────────────────────────── */
+.report-chart-card {
+  background    : var(--color-surface);
+  border        : 1px solid var(--color-border);
+  border-radius : var(--radius-md);
+  padding       : 20px;
+  margin-bottom : 16px;
+}
+
+.report-chart-title {
+  font-size    : 14px;
+  font-weight  : 700;
+  color        : var(--color-text);
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.report-chart-wrapper {
+  width : 100%;
+  height: 300px;
+}
+
+.report-no-data {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  justify-content: center;
+  padding        : 40px;
+  color          : var(--color-text-muted);
+  font-size      : 13px;
+  gap            : 8px;
+}
+
+.report-no-data-icon {
+  font-size: 36px;
+}
+
+/* ─── Breakdown List ───────────────────────────────────────────────────────── */
+.report-breakdown-list {
+  display       : flex;
+  flex-direction: column;
+  gap           : 8px;
+  margin-top    : 16px;
+  padding-top   : 16px;
+  border-top    : 1px solid var(--color-border);
+}
+
+.report-breakdown-item {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  padding        : 8px 12px;
+  background     : var(--color-surface-2);
+  border-radius  : var(--radius-sm);
+  font-size      : 13px;
+}
+
+.report-breakdown-label {
+  color      : var(--color-text);
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.report-breakdown-value {
+  color      : var(--color-text);
+  font-weight: 700;
+}
+
+.report-breakdown-count {
+  color      : var(--color-text-faint);
+  font-size  : 11px;
+  margin-left: 6px;
+}
+
+/* ─── Heatmap (24-hour grid) ───────────────────────────────────────────────── */
+.heatmap-grid {
+  display              : grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap                  : 6px;
+}
+
+@media (max-width: 768px) {
+  .heatmap-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+.heatmap-cell {
+  position       : relative;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  padding        : 12px 8px;
+  border-radius  : 6px;
+  font-size      : 13px;
+  font-weight    : 700;
+  color          : #fff;
+  text-align     : center;
+  cursor         : help;
+  transition     : transform 0.2s;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.08);
+  z-index  : 1;
+}
+
+.heatmap-cell-label {
+  display    : block;
+  font-size  : 10px;
+  font-weight: 400;
+  opacity    : 0.85;
+  margin-bottom: 2px;
+}
+
+.heatmap-0 { background: var(--color-surface-2);   color: var(--color-text-faint); }
+.heatmap-1 { background: rgba(15, 118, 110, 0.18); }
+.heatmap-2 { background: rgba(15, 118, 110, 0.35); }
+.heatmap-3 { background: rgba(15, 118, 110, 0.55); }
+.heatmap-4 { background: rgba(15, 118, 110, 0.75); }
+.heatmap-5 { background: rgba(15, 118, 110, 0.95); }
