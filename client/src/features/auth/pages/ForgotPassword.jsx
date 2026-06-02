@@ -1,3 +1,5 @@
+// client/src/features/auth/pages/ForgotPassword.jsx
+
 import { useState }    from 'react'
 import { Link }        from 'react-router-dom'
 import { useForm }     from 'react-hook-form'
@@ -7,7 +9,7 @@ import toast           from 'react-hot-toast'
 import { forgotPasswordApi } from '../services/auth.api'
 import {
   MailIcon, AlertCircleIcon, CheckCircleIcon,
-  KeyIcon, ArrowLeftIcon,
+  ArrowLeftIcon,
 } from '../components/AuthIcons'
 import '../auth.styles.css'
 
@@ -16,15 +18,13 @@ const schema = yup.object({
 })
 
 const ForgotPassword = () => {
-  const [isLoading, setIsLoading]       = useState(false)
-  const [isSubmitted, setIsSubmitted]   = useState(false)
+  const [isLoading, setIsLoading]           = useState(false)
+  const [isSubmitted, setIsSubmitted]       = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState('')
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({ resolver: yupResolver(schema) })
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: yupResolver(schema),
+  })
 
   const onSubmit = async (data) => {
     setIsLoading(true)
@@ -42,20 +42,29 @@ const ForgotPassword = () => {
   // ── Success State ─────────────────────────────────────────────────────────
   if (isSubmitted) {
     return (
-      <div className="auth-page" style={{ display: 'flex' }}>
-
+      <div className="auth-page">
         <div className="auth-hero">
+          <div className="auth-hero-orb-mid" />
+
+          <div className="auth-hero-brand">
+            <div className="auth-hero-brand-icon">🏋️</div>
+            <div className="auth-hero-brand-name">RecCenterOS</div>
+          </div>
+
           <div className="auth-hero-content">
-            <div className="auth-hero-badge">📬 Check Your Inbox</div>
-            <h1>Reset link<br />on its way!</h1>
+            <div className="auth-hero-badge">
+              <div className="auth-hero-badge-dot" />
+              Check your inbox
+            </div>
+            <h1>Reset link<br /><span>on its way!</span></h1>
             <p>
-              If an account exists with the email you entered, you will receive
-              a password reset link in your inbox within a few minutes.
+              If an account exists with that email, a secure reset link
+              has been sent to your inbox within moments.
             </p>
             <div className="auth-hero-features">
               <div className="auth-hero-feature">
                 <div className="auth-hero-feature-icon">📧</div>
-                <span className="auth-hero-feature-text">Check your spam/junk folder</span>
+                <span className="auth-hero-feature-text">Check your spam / junk folder</span>
               </div>
               <div className="auth-hero-feature">
                 <div className="auth-hero-feature-icon">⏰</div>
@@ -67,12 +76,34 @@ const ForgotPassword = () => {
               </div>
             </div>
           </div>
+
+          <div className="auth-hero-stats">
+            <div className="auth-hero-stat">
+              <div className="auth-hero-stat-num">10 min</div>
+              <div className="auth-hero-stat-label">Link expires</div>
+            </div>
+            <div className="auth-hero-stat">
+              <div className="auth-hero-stat-num">TLS</div>
+              <div className="auth-hero-stat-label">Encrypted</div>
+            </div>
+            <div className="auth-hero-stat">
+              <div className="auth-hero-stat-num">1×</div>
+              <div className="auth-hero-stat-label">Use only</div>
+            </div>
+          </div>
         </div>
 
         <div className="auth-form-panel">
           <div className="auth-card" style={{ textAlign: 'center' }}>
 
-            <div className="auth-success-icon">📬</div>
+            <div className="auth-brand" style={{ justifyContent: 'center' }}>
+              <div className="auth-brand-icon">🏋️</div>
+              <div className="auth-brand-name">RecCenterOS</div>
+            </div>
+
+            <div className="auth-success-icon" style={{ marginBottom: '20px' }}>
+              📬
+            </div>
 
             <h1 className="auth-heading">Check your email</h1>
             <p className="auth-subheading">
@@ -86,16 +117,17 @@ const ForgotPassword = () => {
               </span>
             </div>
 
-            <div className="auth-alert auth-alert-success" style={{ textAlign: 'left' }}>
+            <div className="auth-alert auth-alert-success" style={{ textAlign: 'left', marginBottom: '24px' }}>
               <span className="auth-alert-icon"><CheckCircleIcon /></span>
-              If this email is registered, you will receive a reset link shortly. The link expires in 10 minutes.
+              If this email is registered, you&apos;ll receive a reset link shortly.
+              The link expires in 10 minutes and can only be used once.
             </div>
 
             <div className="auth-footer">
               <Link
                 to="/auth/login"
                 className="auth-footer-link"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
                 <ArrowLeftIcon /> Back to Login
               </Link>
@@ -109,16 +141,26 @@ const ForgotPassword = () => {
 
   // ── Form State ────────────────────────────────────────────────────────────
   return (
-    <div className="auth-page" style={{ display: 'flex' }}>
+    <div className="auth-page">
 
       {/* Hero */}
       <div className="auth-hero">
+        <div className="auth-hero-orb-mid" />
+
+        <div className="auth-hero-brand">
+          <div className="auth-hero-brand-icon">🏋️</div>
+          <div className="auth-hero-brand-name">RecCenterOS</div>
+        </div>
+
         <div className="auth-hero-content">
-          <div className="auth-hero-badge">🔑 Password Recovery</div>
-          <h1>Forgot your<br />password?</h1>
+          <div className="auth-hero-badge">
+            <div className="auth-hero-badge-dot" />
+            Password recovery
+          </div>
+          <h1>Forgot your<br /><span>password?</span></h1>
           <p>
             No worries — it happens to the best of us. Enter your email
-            and we&apos;ll send you a secure link to reset your password.
+            and we&apos;ll send a secure link to reset your password.
           </p>
           <div className="auth-hero-features">
             <div className="auth-hero-feature">
@@ -135,6 +177,21 @@ const ForgotPassword = () => {
             </div>
           </div>
         </div>
+
+        <div className="auth-hero-stats">
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">10 min</div>
+            <div className="auth-hero-stat-label">Link lifetime</div>
+          </div>
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">Safe</div>
+            <div className="auth-hero-stat-label">No enumeration</div>
+          </div>
+          <div className="auth-hero-stat">
+            <div className="auth-hero-stat-num">TLS</div>
+            <div className="auth-hero-stat-label">Encrypted</div>
+          </div>
+        </div>
       </div>
 
       {/* Form */}
@@ -143,13 +200,13 @@ const ForgotPassword = () => {
 
           <div className="auth-brand">
             <div className="auth-brand-icon">🏋️</div>
-            <div className="auth-brand-name">RecCenter</div>
+            <div className="auth-brand-name">RecCenterOS</div>
           </div>
 
           <h1 className="auth-heading">Reset password</h1>
           <p className="auth-subheading">
-            Enter the email address associated with your account and we&apos;ll
-            send you a link to reset your password.
+            Enter the email associated with your account and we&apos;ll
+            send you a reset link.
           </p>
 
           <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
@@ -189,7 +246,7 @@ const ForgotPassword = () => {
             <Link
               to="/auth/login"
               className="auth-footer-link"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <ArrowLeftIcon /> Back to Login
             </Link>

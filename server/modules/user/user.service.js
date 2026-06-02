@@ -43,12 +43,15 @@ export const getCenterMembers = async (centerId, query) => {
 }
 // ─── Get all staff of a center ────────────────────────────────────────────────
 export const getCenterStaff = async (centerId, query) => {
-  const { page = 1, limit = 20, search } = query
+  const { search, isActive, facilityType } = query
 
   const filter = {
     centerId,
     role: { $in: [ROLES.STAFF, ROLES.OWNER] },
   }
+
+  if (isActive !== undefined)  filter.isActive      = isActive === 'true'
+  if (facilityType)            filter.facilityScope = facilityType
 
   if (search) {
     filter.$or = [
@@ -57,7 +60,17 @@ export const getCenterStaff = async (centerId, query) => {
     ]
   }
 
-  return paginate(User, filter, { page, limit, select: '-password -refreshTokenHash' })
+  const totalCount = await User.countDocuments(filter)
+  const { skip, limit, meta } = paginate(query, totalCount)
+
+  const data = await User.find(filter)
+    .select('-password -refreshTokenHash')
+    .skip(skip)
+    .limit(limit)
+    .sort({ createdAt: 1 })
+    .lean()
+
+  return { data, meta }
 }
 
 // ─── Get user by ID (scoped to center) ────────────────────────────────────────

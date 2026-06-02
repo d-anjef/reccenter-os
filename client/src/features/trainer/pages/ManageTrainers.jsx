@@ -28,25 +28,25 @@ const ManageTrainers = () => {
   const [assignTarget, setAssignTarget]       = useState(null)
 
   const fetchTrainers = async () => {
-    setIsLoading(true)
-    try {
-      const params = { limit: 50 }
-      if (search)         params.search       = search
-      if (facilityFilter) params.facilityType = facilityFilter
+  setIsLoading(true)
+  try {
+    const params = {}
+    if (search)         params.search       = search
+    if (facilityFilter) params.facilityType = facilityFilter
 
-      const res  = await getTrainersApi(params)
-      const list = res.data?.data?.trainers
-                ?? res.data?.data?.data
-                ?? res.data?.data
-                ?? []
-      setTrainers(Array.isArray(list) ? list : [])
-    } catch (err) {
-      toast.error(err.response?.data?.message ?? 'Failed to load')
-      setTrainers([])
-    } finally {
-      setIsLoading(false)
-    }
+    const res = await getTrainersApi(params)
+
+    const list = res.data?.data?.data ?? []
+
+    setTrainers(Array.isArray(list) ? list : [])
+
+  } catch (err) {
+    toast.error(err.response?.data?.message ?? 'Failed to load staff')
+    setTrainers([])
+  } finally {
+    setIsLoading(false)
   }
+}
 
   useEffect(() => { fetchTrainers() }, [facilityFilter])
 

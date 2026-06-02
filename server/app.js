@@ -33,10 +33,41 @@ const app = express()
 
 // ─── Security ─────────────────────────────────────────────────────────────────
 app.use(helmet())
+
 app.use(cors({
-  origin     : process.env.CLIENT_URL,
-  credentials: true,
+  origin: (origin, callback) => {
+    // Allow requests with no origin (Postman, mobile apps, server-to-server)
+    if (!origin) return callback(null, true)
+
+    const allowedOrigins = [
+      process.env.CLIENT_URL,
+      'http://localhost:3000',
+      'http://localhost:5173',
+    ]
+
+    // Allow exact matches
+    if (allowedOrigins.includes(origin)) return callback(null, true)
+
+    // Allow any *.reccenteros.com subdomain
+    if (/^https?:\/\/[\w-]+\.reccenteros\.com$/.test(origin)) {
+      return callback(null, true)
+    }
+
+    callback(new Error('Not allowed by CORS: ' + origin))
+  },
+  credentials   : true,
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Center-ID',
+    'X-Tenant-Slug',
+    'X-Custom-Domain',
+  ],
+  exposedHeaders: ['Authorization'],
+  methods       : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 }))
+
+
 
 // ─── Body Parsing ─────────────────────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }))

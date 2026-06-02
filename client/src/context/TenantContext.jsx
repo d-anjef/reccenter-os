@@ -6,28 +6,32 @@ import axiosInstance from '../services/axiosInstance'
 const TenantContext = createContext(null)
 
 // ─── Helper: resolve slug from current hostname ───────────────────────────────
+
 const resolveSlug = () => {
   const host = window.location.hostname
 
-  // localhost dev — check ?tenant=taukhel query param
   if (host === 'localhost' || host === '127.0.0.1') {
-    const params = new URLSearchParams(window.location.search)
-    return params.get('tenant') ?? null
+    const params      = new URLSearchParams(window.location.search)
+    const fromQuery   = params.get('tenant')
+    const fromStorage = sessionStorage.getItem('tenantSlug')
+
+    //  Persist if found in query
+    if (fromQuery) {
+      sessionStorage.setItem('tenantSlug', fromQuery)
+      return fromQuery
+    }
+
+    return fromStorage ?? null
   }
 
-  // *.reccenteros.com → extract slug
   if (host.endsWith('.reccenteros.com')) {
     const slug = host.replace('.reccenteros.com', '')
-    // Ignore www
-    if (slug === 'www') return null
+    if (slug === 'www' || slug === 'app') return null
     return slug
   }
 
-  // Custom domain — slug resolved server-side via X-Custom-Domain header
-  // We return null here and let the API resolve it
   return null
 }
-
 const isMainDomain = () => {
   const host = window.location.hostname
   return (

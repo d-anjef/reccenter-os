@@ -1,0 +1,71 @@
+/* client/src/routes/TenantGate.css */
+
+.tenant-gate-loading,
+.tenant-gate-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #f1f5f9;
+  text-align: center;
+}
+
+.tenant-gate-loading .spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--color-tenant-primary, #0ea5e9);
+  border-radius: 50%;
+  animation: tenant-gate-spin 0.8s linear infinite;
+  margin-bottom: 20px;
+}
+
+@keyframes tenant-gate-spin {
+  to { transform: rotate(360deg); }
+}
+
+.tenant-gate-loading p {
+  font-size: 16px;
+  opacity: 0.7;
+  margin: 0;
+}
+
+.tenant-gate-error-icon {
+  font-size: 64px;
+  margin-bottom: 16px;
+}
+
+.tenant-gate-error h2 {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 12px 0;
+  color: #f1f5f9;
+}
+
+.tenant-gate-error p {
+  font-size: 16px;
+  color: #94a3b8;
+  margin: 0 0 24px 0;
+  max-width: 480px;
+}
+
+.tenant-gate-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 24px;
+  background: #0ea5e9;
+  color: white;
+  text-decoration: none;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: background 0.2s;
+}
+
+.tenant-gate-link:hover {
+  background: #0284c7;
+}

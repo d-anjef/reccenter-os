@@ -6,16 +6,19 @@ import bcrypt   from 'bcryptjs'
 const userSchema = new mongoose.Schema(
   {
     name            : { type: String, required: true, trim: true },
-    username        : { type: String, default: null, lowercase: true, trim: true },
-    email           : { type: String, default: null, lowercase: true, trim: true },
-    phone           : { type: String, default: null },
+
+    // ✅ FIX: default: undefined (not null) so sparse index skips absent fields
+    username        : { type: String, default: undefined, lowercase: true, trim: true },
+    email           : { type: String, default: undefined, lowercase: true, trim: true },
+    phone           : { type: String, default: undefined },
+    googleId        : { type: String, default: undefined },
+
     password        : { type: String, default: null },
     dateOfBirth     : { type: Date,   default: null },
     profilePhoto    : { type: String, default: null },
     role            : { type: String, enum: ['superadmin','owner','staff','member'], required: true },
     centerId        : { type: mongoose.Schema.Types.ObjectId, ref: 'Center', default: null },
     facilityScope   : { type: [String], default: [] },
-    googleId        : { type: String, default: null },
     qrCodeUrl       : { type: String, default: null },
     memberSince     : { type: Date,   default: null },
 
@@ -62,17 +65,16 @@ const userSchema = new mongoose.Schema(
 )
 
 // ─── Indexes ──────────────────────────────────────────────────────────────────
-// Email unique per center (members) — globally unique for owners/superadmin
-userSchema.index({ email: 1, centerId: 1 }, { unique: true, sparse: true })
-
-// Username unique per center
+// ✅ Compound sparse indexes — only fires when field is present (undefined = absent)
+userSchema.index({ email: 1, centerId: 1 },    { unique: true, sparse: true })
 userSchema.index({ username: 1, centerId: 1 }, { unique: true, sparse: true })
+userSchema.index({ phone: 1, centerId: 1 },    { sparse: true })
+userSchema.index({ googleId: 1 },              { sparse: true })
 
+// General lookup indexes
 userSchema.index({ centerId: 1 })
 userSchema.index({ centerId: 1, role: 1 })
 userSchema.index({ centerId: 1, approvalStatus: 1 })
-userSchema.index({ googleId: 1 }, { sparse: true })
-userSchema.index({ phone: 1, centerId: 1 }, { sparse: true })
 
 // ─── Hooks ────────────────────────────────────────────────────────────────────
 userSchema.pre('save', async function (next) {

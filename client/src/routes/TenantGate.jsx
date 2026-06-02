@@ -1,7 +1,6 @@
 // client/src/routes/TenantGate.jsx
-// Wraps tenant routes — shows loading/error if center not found
-
 import { useTenant } from '../context/TenantContext'
+import './TenantGate.css' 
 
 const TenantGate = ({ children }) => {
   const { tenant, isLoading, error } = useTenant()

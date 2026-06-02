@@ -1,3 +1,5 @@
+// client/src/services/axiosInstance.js
+
 import axios from 'axios'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api'
@@ -8,13 +10,40 @@ const axiosInstance = axios.create({
   headers        : { 'Content-Type': 'application/json' },
 })
 
-// ── Request interceptor — attach access token + centerId ──────────────────────
+// ─── Helper: resolve tenant slug from URL or sessionStorage ──────────────────
+const getTenantSlug = () => {
+  const host = window.location.hostname
+
+  // Production subdomain: taukhel.reccenteros.com
+  if (host.endsWith('.reccenteros.com') && !host.startsWith('www.')) {
+    return host.replace('.reccenteros.com', '')
+  }
+
+  // Dev mode: localhost — check query, then sessionStorage fallback
+  if (host === 'localhost' || host === '127.0.0.1') {
+    const params       = new URLSearchParams(window.location.search)
+    const fromQuery    = params.get('tenant')
+    const fromStorage  = sessionStorage.getItem('tenantSlug')
+
+    // Always prefer query (most recent), persist it
+    if (fromQuery) {
+      sessionStorage.setItem('tenantSlug', fromQuery)
+      return fromQuery
+    }
+
+    return fromStorage
+  }
+
+  return null
+}
+
+// ── Request interceptor — attach access token + tenant headers ───────────────
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken')
     if (token) config.headers.Authorization = 'Bearer ' + token
 
-    // Attach centerId from stored user
+    // ── X-Center-ID (logged-in users)
     const userStr = localStorage.getItem('user')
     if (userStr) {
       try {
@@ -23,6 +52,12 @@ axiosInstance.interceptors.request.use(
           config.headers['X-Center-ID'] = user.centerId
         }
       } catch { /* ignore */ }
+    }
+
+    // ── X-Tenant-Slug (subdomain or dev ?tenant=)
+    const tenantSlug = getTenantSlug()
+    if (tenantSlug) {
+      config.headers['X-Tenant-Slug'] = tenantSlug
     }
 
     return config
@@ -35,8 +70,13 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
+    const isAuthEndpoint  = originalRequest.url?.includes('/auth/')
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !isAuthEndpoint
+    ) {
       originalRequest._retry = true
 
       try {
@@ -54,7 +94,16 @@ axiosInstance.interceptors.response.use(
       } catch {
         localStorage.removeItem('accessToken')
         localStorage.removeItem('user')
-        window.location.href = '/auth/login'
+
+        // Preserve tenant slug on redirect
+        const tenantSlug   = sessionStorage.getItem('tenantSlug')
+        const redirectPath = tenantSlug
+          ? `/auth/login?tenant=${tenantSlug}`
+          : '/auth/login'
+
+        if (!window.location.pathname.startsWith('/auth/')) {
+          window.location.href = redirectPath
+        }
         return Promise.reject(error)
       }
     }

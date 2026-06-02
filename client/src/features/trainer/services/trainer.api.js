@@ -1,20 +1,39 @@
+// features/trainer/services/trainer.api.js
+
 import axiosInstance from '../../../services/axiosInstance'
 
-export const getTrainersApi = (params) =>
-  axiosInstance.get('/trainers', { params })
+// ─── Get all staff for this center ───────────────────────────────────────────
+// Backend route: GET /api/users?role=staff
+export const getTrainersApi = (params = {}) =>
+  axiosInstance.get('/users', {
+    params: {
+      role : 'staff',   
+      limit: 50,
+      ...params,       
+    },
+  })
 
+// ─── Get single staff member ──────────────────────────────────────────────────
 export const getTrainerApi = (id) =>
-  axiosInstance.get('/trainers/' + id)
+  axiosInstance.get(`/users/${id}`)
 
+// ─── Update staff profile / facilityScope ────────────────────────────────────
 export const updateTrainerApi = (id, data) =>
-  axiosInstance.patch('/trainers/' + id, data)
+  axiosInstance.patch(`/users/${id}`, data)
 
-export const assignTrainerApi = (id, facilityId) =>
-  axiosInstance.post('/trainers/' + id + '/assign', { facilityId })
+// ─── Assign facility scope ────────────────────────────────────────────────────
+// Backend: PATCH /api/users/:id  with body { facilityScope: [...] }
+export const assignTrainerApi = (id, facilityScope) =>
+  axiosInstance.patch(`/users/${id}`, { facilityScope })
 
+// ─── Deactivate staff ─────────────────────────────────────────────────────────
 export const deactivateTrainerApi = (id) =>
-  axiosInstance.patch('/trainers/' + id + '/deactivate')
+  axiosInstance.patch(`/users/${id}/deactivate`)
 
-// We use facility API to list facilities for assignment
+// ─── Reactivate staff ─────────────────────────────────────────────────────────
+export const reactivateTrainerApi = (id) =>
+  axiosInstance.patch(`/users/${id}/reactivate`)
+
+// ─── Get facilities for assignment dropdown ───────────────────────────────────
 export const getFacilitiesForAssignmentApi = () =>
   axiosInstance.get('/facilities', { params: { limit: 100 } })
