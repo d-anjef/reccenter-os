@@ -39,8 +39,11 @@ const centerSchema = new mongoose.Schema(
       logo        : { type: String, default: null },
       favicon     : { type: String, default: null },
       primaryColor: { type: String, default: '#0f766e' },
-      tagline     : String,
-      ga4Id       : String,
+      accentColor : { type: String, default: '#f59e0b' },
+      fontFamily  : { type: String, default: null }, 
+      heroImage   : { type: String, default: null },
+      tagline     : { type: String, default: 'Your community fitness destination.' },
+      ga4Id       : String, 
       metaPixelId : String,
     },
     customDomain        : { type: String, default: null },
@@ -51,11 +54,126 @@ const centerSchema = new mongoose.Schema(
       partialRefundPercent    : { type: Number, default: 50   },
       noRefundAfterStart      : { type: Boolean, default: true },
     },
+    landingPage: {
+      hero: {
+        headline        : { type: String, default: 'Train. Play. Belong.' },
+        headlineAccent  : { type: String, default: 'Belong.' },
+        subtext         : { type: String, default: 'Your journey to peak performance starts here. Professional facilities, expert trainers, and a community that pushes you forward.' },
+        primaryCta      : {
+          label: { type: String, default: 'Become a Member' },
+          link : { type: String, default: '/register' },
+        },
+        secondaryCta    : {
+          label: { type: String, default: 'Explore Facilities' },
+          link : { type: String, default: '#facilities' },
+        },
+        backgroundImage : { type: String, default: null },
+        showStats       : { type: Boolean, default: true },
+        stats           : {
+          type: [
+            {
+              value: { type: String, required: true },
+              label: { type: String, required: true },
+            }
+          ],
+          default: [
+            { value: '500+', label: 'Active Members' },
+            { value: '7 Days', label: 'Open Weekly' },
+            { value: '5 Star', label: 'Rated Service' },
+          ],
+        },
+      },
+      about: {
+        enabled: { type: Boolean, default: false },
+        heading: { type: String, default: 'About Us' },
+        content: { type: String, default: '' },
+        image  : { type: String, default: null },
+      },
+      gallery: {
+        enabled: { type: Boolean, default: false },
+        images : {
+          type: [
+            {
+              url    : { type: String, required: true },
+              caption: { type: String, default: '' },
+            }
+          ],
+          default: [],
+        },
+      },
+      testimonials: {
+        enabled: { type: Boolean, default: false },
+        items  : {
+          type: [
+            {
+              name  : { type: String, required: true },
+              role  : { type: String, default: '' },
+              quote : { type: String, required: true },
+              photo : { type: String, default: null },
+              rating: { type: Number, min: 1, max: 5, default: 5 },
+            }
+          ],
+          default: [],
+        },
+      },
+      faqs: {
+        enabled: { type: Boolean, default: false },
+        items  : {
+          type: [
+            {
+              question: { type: String, required: true },
+              answer  : { type: String, required: true },
+            }
+          ],
+          default: [],
+        },
+      },
+      sectionLabels: {
+        facilitiesEyebrow: { type: String, default: 'What we offer' },
+        facilitiesHeading: { type: String, default: 'Facilities built for performance' },
+        facilitiesIntro  : { type: String, default: '' },
+        plansEyebrow     : { type: String, default: 'Membership' },
+        plansHeading     : { type: String, default: 'Choose a plan that fits your goals' },
+        plansIntro       : { type: String, default: '' },
+        contactEyebrow   : { type: String, default: 'Visit us' },
+        contactHeading   : { type: String, default: 'Get in touch' },
+        contactIntro     : { type: String, default: '' },
+        aboutEyebrow     : { type: String, default: 'Our Story' },
+        aboutHeading     : { type: String, default: 'About Us' },
+        galleryEyebrow   : { type: String, default: 'Gallery' },
+        galleryHeading   : { type: String, default: 'See Our Space' },
+        testimonialsEyebrow: { type: String, default: 'Testimonials' },
+        testimonialsHeading: { type: String, default: 'What Our Members Say' },
+        faqsEyebrow      : { type: String, default: 'FAQs' },
+        faqsHeading      : { type: String, default: 'Frequently Asked Questions' },
+      },
+      sectionOrder: {
+        type: [String],
+        default: ['hero', 'facilities', 'plans', 'contact'],
+      },
+      visibleSections: {
+        facilities  : { type: Boolean, default: true },
+        plans       : { type: Boolean, default: true },
+        about       : { type: Boolean, default: false },
+        gallery     : { type: Boolean, default: false },
+        testimonials: { type: Boolean, default: false },
+        faqs        : { type: Boolean, default: false },
+        contact     : { type: Boolean, default: true },
+      },
+    },
+    socialLinks: {
+  facebook : { type: String, default: null },
+  instagram: { type: String, default: null },
+  twitter  : { type: String, default: null },
+  youtube  : { type: String, default: null },
+  tiktok   : { type: String, default: null },
+},
     subscriptionPlan  : { type: String, enum: ['basic','pro','enterprise'], default: 'basic'  },
     subscriptionStatus: { type: String, enum: ['active','grace','suspended','cancelled'], default: 'active' },
     nextBillingDate   : { type: Date, default: null },
     isActive          : { type: Boolean, default: true },
   },
+  
   { timestamps: true }
 )
 

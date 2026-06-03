@@ -1,8 +1,9 @@
 // client/src/features/tenant/components/FacilitiesShowcase.jsx
-// Grid of facilities pulled from public endpoint
+// Reads section labels from tenant.landingPage.sectionLabels
 
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useTenant } from '../../../context/TenantContext'
 import axiosInstance from '../../../services/axiosInstance'
 
 const FACILITY_META = {
@@ -21,15 +22,23 @@ const ArrowRightIcon = () => (
 )
 
 const FacilitiesShowcase = () => {
+  const { tenant }                = useTenant()
   const [facilities, setFacilities] = useState([])
   const [isLoading,  setIsLoading]  = useState(true)
+
+  const labels = tenant?.landingPage?.sectionLabels ?? {}
+  const eyebrow = labels.facilitiesEyebrow ?? 'What we offer'
+  const heading = labels.facilitiesHeading ?? 'Facilities built for performance'
+  const intro   = labels.facilitiesIntro ??
+    'From competitive futsal courts to a fully equipped gym, every space is ' +
+    'designed for comfort, safety, and results.'
 
   useEffect(() => {
     const load = async () => {
       try {
         const response = await axiosInstance.get('/facilities/public')
         setFacilities(response.data?.data?.facilities ?? [])
-      } catch (err) {
+      } catch {
         setFacilities([])
       } finally {
         setIsLoading(false)
@@ -38,12 +47,11 @@ const FacilitiesShowcase = () => {
     load()
   }, [])
 
-  // Compute starting price across all pricing models
   const getStartingPrice = (facility) => {
     const candidates = []
     if (facility.pricingTiers?.length) {
-      facility.pricingTiers.forEach((tier) => {
-        if (tier.price) candidates.push(tier.price)
+      facility.pricingTiers.forEach((t) => {
+        if (t.price) candidates.push(t.price)
       })
     }
     if (facility.dayPassPrice) candidates.push(facility.dayPassPrice)
@@ -60,12 +68,9 @@ const FacilitiesShowcase = () => {
       <div className="tp-container">
 
         <div className="section-header">
-          <p className="tp-eyebrow">What we offer</p>
-          <h2 className="tp-h2">Facilities built for performance</h2>
-          <p className="tp-lead tp-mt-3">
-            From competitive futsal courts to a fully equipped gym, every space is
-            designed for comfort, safety, and results.
-          </p>
+          <p className="tp-eyebrow">{eyebrow}</p>
+          <h2 className="tp-h2">{heading}</h2>
+          <p className="tp-lead tp-mt-3">{intro}</p>
         </div>
 
         {isLoading ? (
@@ -97,10 +102,7 @@ const FacilitiesShowcase = () => {
                         {meta.label.charAt(0)}
                       </div>
                     )}
-                    <span
-                      className="showcase-card-badge"
-                      style={{ color: meta.color }}
-                    >
+                    <span className="showcase-card-badge" style={{ color: meta.color }}>
                       {meta.label}
                     </span>
                   </div>

@@ -1,3 +1,5 @@
+// server/modules/center/center.routes.js
+
 import { Router }              from 'express'
 import { body, param }         from 'express-validator'
 import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
@@ -8,9 +10,10 @@ import * as centerController   from './center.controller.js'
 
 const router = Router()
 
-// ─── Public Routes (BEFORE auth middleware) ───────────────────────────────────
-router.get('/public/:slug',    centerController.getPublicCenter)
+// ─── Public Routes (BEFORE auth middleware) ──────────────────────────────────
+// Order matters: specific routes before parameterized
 router.get('/public/resolve',  centerController.resolvePublicCenter)
+router.get('/public/:slug',    centerController.getPublicCenter)
 
 // ─── Super Admin ──────────────────────────────────────────────────────────────
 router.get('/',
@@ -81,6 +84,55 @@ router.patch('/current/verify-domain',
   body('customDomain').notEmpty().isFQDN().withMessage('Invalid domain format'),
   validate,
   centerController.verifyDomain
+)
+
+// ─── Landing Page (owner editor) ──────────────────────────────────────────────
+router.patch('/current/landing-page',
+  verifyRole('owner', 'superadmin'),
+  centerController.patchLandingPage
+)
+
+router.patch('/current/landing-page/visibility',
+  verifyRole('owner', 'superadmin'),
+  centerController.patchLandingVisibility
+)
+
+router.patch('/current/landing-page/order',
+  verifyRole('owner', 'superadmin'),
+  body('sectionOrder').isArray().withMessage('sectionOrder must be an array'),
+  validate,
+  centerController.patchLandingOrder
+)
+
+router.patch('/current/landing-page/:section',
+  verifyRole('owner', 'superadmin'),
+  param('section').isIn(['hero', 'about', 'gallery', 'testimonials', 'faqs', 'sectionLabels']),
+  validate,
+  centerController.patchLandingSection
+)
+
+router.post('/current/landing-page/upload',
+  verifyRole('owner', 'superadmin'),
+  upload.single('image'),
+  centerController.uploadLandingImage
+)
+
+router.post('/current/landing-page/gallery',
+  verifyRole('owner', 'superadmin'),
+  upload.array('images', 10),
+  centerController.uploadGalleryImages
+)
+
+router.delete('/current/landing-page/gallery/:index',
+  verifyRole('owner', 'superadmin'),
+  param('index').isInt({ min: 0 }).withMessage('Index must be a non-negative integer'),
+  validate,
+  centerController.deleteGalleryImage
+)
+
+router.post('/current/landing-page/reset',
+  verifyRole('owner', 'superadmin'),
+  centerController.resetLanding
 )
 
 export default router

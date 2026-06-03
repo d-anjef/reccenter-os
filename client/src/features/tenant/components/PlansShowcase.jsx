@@ -1,8 +1,9 @@
 // client/src/features/tenant/components/PlansShowcase.jsx
-// Membership plans pricing cards
+// Reads section labels from tenant.landingPage.sectionLabels
 
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { useTenant } from '../../../context/TenantContext'
 import axiosInstance from '../../../services/axiosInstance'
 
 const CheckIcon = () => (
@@ -17,15 +18,22 @@ const formatPlanType = (type) => {
 }
 
 const PlansShowcase = () => {
-  const [plans,     setPlans]     = useState([])
+  const { tenant }     = useTenant()
+  const [plans, setPlans] = useState([])
   const [isLoading, setIsLoading] = useState(true)
+
+  const labels = tenant?.landingPage?.sectionLabels ?? {}
+  const eyebrow = labels.plansEyebrow ?? 'Membership'
+  const heading = labels.plansHeading ?? 'Choose a plan that fits your goals'
+  const intro   = labels.plansIntro ??
+    'Flexible options for casual visitors and serious athletes. Cancel or change anytime.'
 
   useEffect(() => {
     const load = async () => {
       try {
         const response = await axiosInstance.get('/memberships/plans/public')
         setPlans(response.data?.data?.plans ?? [])
-      } catch (err) {
+      } catch {
         setPlans([])
       } finally {
         setIsLoading(false)
@@ -34,7 +42,6 @@ const PlansShowcase = () => {
     load()
   }, [])
 
-  // Highlight middle plan if no isPopular flag set
   const popularIndex = (() => {
     const flagged = plans.findIndex((p) => p.isPopular)
     if (flagged !== -1) return flagged
@@ -47,12 +54,9 @@ const PlansShowcase = () => {
       <div className="tp-container">
 
         <div className="section-header">
-          <p className="tp-eyebrow">Membership</p>
-          <h2 className="tp-h2">Choose a plan that fits your goals</h2>
-          <p className="tp-lead tp-mt-3">
-            Flexible options for casual visitors and serious athletes.
-            Cancel or change anytime.
-          </p>
+          <p className="tp-eyebrow">{eyebrow}</p>
+          <h2 className="tp-h2">{heading}</h2>
+          <p className="tp-lead tp-mt-3">{intro}</p>
         </div>
 
         {isLoading ? (
@@ -95,9 +99,7 @@ const PlansShowcase = () => {
                   {plan.facilityTypes?.length > 0 && (
                     <div className="plan-card-public-facilities">
                       {plan.facilityTypes.map((type) => (
-                        <span key={type} className="plan-card-public-tag">
-                          {type}
-                        </span>
+                        <span key={type} className="plan-card-public-tag">{type}</span>
                       ))}
                     </div>
                   )}
@@ -106,9 +108,7 @@ const PlansShowcase = () => {
                     <ul className="plan-card-public-features">
                       {plan.features.map((feature, i) => (
                         <li key={i}>
-                          <span className="plan-card-public-check">
-                            <CheckIcon />
-                          </span>
+                          <span className="plan-card-public-check"><CheckIcon /></span>
                           {feature}
                         </li>
                       ))}
@@ -117,10 +117,7 @@ const PlansShowcase = () => {
 
                   <Link
                     to="/auth/register"
-                    className={
-                      'tp-btn tp-btn-lg ' +
-                      (isPopular ? 'tp-btn-primary' : 'tp-btn-secondary')
-                    }
+                    className={'tp-btn tp-btn-lg ' + (isPopular ? 'tp-btn-primary' : 'tp-btn-secondary')}
                     style={{ width: '100%' }}
                   >
                     Get Started

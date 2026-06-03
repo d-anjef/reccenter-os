@@ -1,10 +1,15 @@
-// client/src/features/tenant/components/OperatingHoursCard.jsx
-// Displays center operating hours with today highlighted
 
 import { useTenant } from '../../../context/TenantContext'
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const DAY_KEYS  = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+const DAY_DEFINITIONS = [
+  { key: 'SUN', index: 0, label: 'Sunday'    },
+  { key: 'MON', index: 1, label: 'Monday'    },
+  { key: 'TUE', index: 2, label: 'Tuesday'   },
+  { key: 'WED', index: 3, label: 'Wednesday' },
+  { key: 'THU', index: 4, label: 'Thursday'  },
+  { key: 'FRI', index: 5, label: 'Friday'    },
+  { key: 'SAT', index: 6, label: 'Saturday'  },
+]
 
 const formatTime = (time24) => {
   if (!time24) return ''
@@ -22,9 +27,24 @@ const ClockIcon = () => (
 )
 
 const OperatingHoursCard = () => {
-  const { tenant } = useTenant()
-  const todayIndex = new Date().getDay()
-  const hours      = tenant?.operatingHours ?? {}
+  const { tenant }  = useTenant()
+  const todayIndex  = new Date().getDay()
+  const opHours     = tenant?.operatingHours ?? {}
+
+  // Resolve effective hours for a given day key (e.g. 'MON')
+  // Priority: weeklySchedule[day] -> default
+  const resolveDayHours = (dayKey) => {
+    const weekly  = opHours.weeklySchedule?.[dayKey]
+    const fallback = opHours.default ?? {}
+
+    const open  = weekly?.open  ?? fallback.open  ?? null
+    const close = weekly?.close ?? fallback.close ?? null
+
+    if (!open || !close) {
+      return { isClosed: true, open: null, close: null }
+    }
+    return { isClosed: false, open, close }
+  }
 
   return (
     <div className="hours-card">
@@ -34,24 +54,23 @@ const OperatingHoursCard = () => {
       </div>
 
       <ul className="hours-list">
-        {DAY_KEYS.map((key, index) => {
-          const day      = hours[key]
-          const isToday  = index === todayIndex
-          const isClosed = !day || day.isClosed
+        {DAY_DEFINITIONS.map((day) => {
+          const hours    = resolveDayHours(day.key)
+          const isToday  = day.index === todayIndex
 
           return (
             <li
-              key={key}
+              key={day.key}
               className={'hours-row' + (isToday ? ' is-today' : '')}
             >
               <span className="hours-day">
-                {DAY_NAMES[index]}
+                {day.label}
                 {isToday && <span className="hours-today-tag">Today</span>}
               </span>
               <span className="hours-time">
-                {isClosed
+                {hours.isClosed
                   ? <span className="hours-closed">Closed</span>
-                  : `${formatTime(day.openTime)} – ${formatTime(day.closeTime)}`
+                  : `${formatTime(hours.open)} – ${formatTime(hours.close)}`
                 }
               </span>
             </li>

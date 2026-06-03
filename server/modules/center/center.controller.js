@@ -131,3 +131,76 @@ export const resolvePublicCenter = asyncHandler(async (req, res) => {
   const center = await centerService.getCenterByCustomDomain(host)
   res.status(200).json(new ApiResponse(200, 'Center retrieved', center))
 })
+
+// ═════════════════════════════════════════════════════════════════════════════
+// LANDING PAGE
+// ═════════════════════════════════════════════════════════════════════════════
+
+export const patchLandingPage = asyncHandler(async (req, res) => {
+  const result = await centerService.updateLandingPage(
+    resolveCenterId(req),
+    req.body
+  )
+  res.status(200).json(new ApiResponse(200, 'Landing page updated', result))
+})
+
+export const patchLandingSection = asyncHandler(async (req, res) => {
+  const { section } = req.params
+  const result = await centerService.updateLandingSection(
+    resolveCenterId(req),
+    section,
+    req.body
+  )
+  res.status(200).json(new ApiResponse(200, `Section ${section} updated`, result))
+})
+
+export const patchLandingVisibility = asyncHandler(async (req, res) => {
+  const result = await centerService.updateLandingVisibility(
+    resolveCenterId(req),
+    req.body
+  )
+  res.status(200).json(new ApiResponse(200, 'Visibility updated', result))
+})
+
+export const patchLandingOrder = asyncHandler(async (req, res) => {
+  const result = await centerService.updateLandingOrder(
+    resolveCenterId(req),
+    req.body.sectionOrder
+  )
+  res.status(200).json(new ApiResponse(200, 'Section order updated', result))
+})
+
+export const uploadLandingImage = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, 'No image file provided')
+
+  const folder = req.body.folder ?? req.params.folder
+  const result = await centerService.uploadLandingImage(
+    resolveCenterId(req),
+    folder,
+    req.file.buffer
+  )
+  res.status(200).json(new ApiResponse(200, 'Image uploaded', result))
+})
+
+export const uploadGalleryImages = asyncHandler(async (req, res) => {
+  if (!req.files?.length) throw new ApiError(400, 'No image files provided')
+
+  const result = await centerService.uploadGalleryImages(
+    resolveCenterId(req),
+    req.files
+  )
+  res.status(200).json(new ApiResponse(200, 'Gallery images uploaded', result))
+})
+
+export const deleteGalleryImage = asyncHandler(async (req, res) => {
+  const result = await centerService.removeGalleryImage(
+    resolveCenterId(req),
+    req.params.index
+  )
+  res.status(200).json(new ApiResponse(200, 'Gallery image removed', result))
+})
+
+export const resetLanding = asyncHandler(async (req, res) => {
+  const result = await centerService.resetLandingPage(resolveCenterId(req))
+  res.status(200).json(new ApiResponse(200, 'Landing page reset to defaults', result))
+})

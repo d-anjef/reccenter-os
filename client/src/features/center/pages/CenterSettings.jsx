@@ -13,6 +13,7 @@ import {
   verifyDomainApi,
 } from '../services/center.api'
 import '../center.styles.css'
+import LandingTab from '../components/Landing/LandingTab'
 
 const FACILITIES = [
   { id: 'futsal',   icon: '⚽', name: 'Futsal'   },
@@ -35,12 +36,12 @@ const DAYS = [
 const TABS = [
   { id: 'basic',     label: 'Basic Info',    icon: '🏢' },
   { id: 'branding',  label: 'Branding',      icon: '🎨' },
+  { id: 'landing',   label: 'Landing Page',  icon: '✨' },
   { id: 'hours',     label: 'Hours',         icon: '🕐' },
   { id: 'facilities',label: 'Facilities',    icon: '🏟️' },
   { id: 'refund',    label: 'Refund Policy', icon: '💸' },
   { id: 'domain',    label: 'Domain',        icon: '🌐' },
 ]
-
 const CenterSettings = () => {
   const [activeTab, setActiveTab] = useState('basic')
   const [center, setCenter]       = useState(null)
@@ -94,13 +95,14 @@ const CenterSettings = () => {
       </div>
 
       <div className="settings-tab-content">
-        {activeTab === 'basic'      && <BasicInfoTab    center={center} onUpdate={fetchCenter} />}
-        {activeTab === 'branding'   && <BrandingTab     center={center} onUpdate={fetchCenter} />}
-        {activeTab === 'hours'      && <HoursTab        center={center} onUpdate={fetchCenter} />}
-        {activeTab === 'facilities' && <FacilitiesTab   center={center} onUpdate={fetchCenter} />}
-        {activeTab === 'refund'     && <RefundTab       center={center} onUpdate={fetchCenter} />}
-        {activeTab === 'domain'     && <DomainTab       center={center} onUpdate={fetchCenter} />}
-      </div>
+  {activeTab === 'basic'      && <BasicInfoTab    center={center} onUpdate={fetchCenter} />}
+  {activeTab === 'branding'   && <BrandingTab     center={center} onUpdate={fetchCenter} />}
+  {activeTab === 'landing'    && <LandingTab />}
+  {activeTab === 'hours'      && <HoursTab        center={center} onUpdate={fetchCenter} />}
+  {activeTab === 'facilities' && <FacilitiesTab   center={center} onUpdate={fetchCenter} />}
+  {activeTab === 'refund'     && <RefundTab       center={center} onUpdate={fetchCenter} />}
+  {activeTab === 'domain'     && <DomainTab       center={center} onUpdate={fetchCenter} />}
+</div>
     </DashboardShell>
   )
 }

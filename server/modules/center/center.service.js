@@ -5,6 +5,7 @@ import User     from '../user/user.model.js'
 import ApiError from '../../utils/ApiError.js'
 import { paginate } from '../../utils/pagination.js'
 import dns          from 'dns/promises'
+import { uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
 
 const PLATFORM_CNAME = 'centers.anjef.com.np'
 
@@ -12,6 +13,7 @@ const PLATFORM_CNAME = 'centers.anjef.com.np'
 const PUBLIC_FIELDS =
   'name slug branding contactInfo address city country phone email ' +
   'operatingHours holidayOverrides enabledFacilities socialLinks ' +
+  'landingPage ' +
   'isActive subscriptionStatus'
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -325,4 +327,170 @@ export const getCenterStats = async (centerId) => {
     todayBookings,
     monthRevenue: monthRevenue[0]?.total ?? 0,
   }
+}
+
+const LANDING_SECTIONS = ['hero', 'about', 'gallery', 'testimonials', 'faqs', 'sectionLabels']
+
+// ─── Full landing page update ────────────────────────────────────────────────
+export const updateLandingPage = async (centerId, landingData) => {
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    { $set: { landingPage: landingData } },
+    { new: true, runValidators: true }
+  ).select('landingPage')
+
+  if (!center) throw new ApiError(404, 'Center not found')
+  return center.landingPage
+}
+
+// ─── Update a single section (hero, about, etc.) ─────────────────────────────
+export const updateLandingSection = async (centerId, sectionKey, sectionData) => {
+  if (!LANDING_SECTIONS.includes(sectionKey)) {
+    throw new ApiError(400, `Invalid section: ${sectionKey}. Allowed: ${LANDING_SECTIONS.join(', ')}`)
+  }
+
+  const update = { $set: { [`landingPage.${sectionKey}`]: sectionData } }
+
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    update,
+    { new: true, runValidators: true }
+  ).select('landingPage')
+
+  if (!center) throw new ApiError(404, 'Center not found')
+  return center.landingPage[sectionKey]
+}
+
+// ─── Update section visibility flags ─────────────────────────────────────────
+export const updateLandingVisibility = async (centerId, visibility) => {
+  const allowedKeys = ['facilities', 'plans', 'about', 'gallery', 'testimonials', 'faqs', 'contact']
+
+  const setObject = {}
+  for (const [key, value] of Object.entries(visibility)) {
+    if (allowedKeys.includes(key)) {
+      setObject[`landingPage.visibleSections.${key}`] = Boolean(value)
+    }
+  }
+
+  if (Object.keys(setObject).length === 0) {
+    throw new ApiError(400, 'No valid visibility keys provided')
+  }
+
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    { $set: setObject },
+    { new: true, runValidators: true }
+  ).select('landingPage.visibleSections')
+
+  if (!center) throw new ApiError(404, 'Center not found')
+  return center.landingPage.visibleSections
+}
+
+// ─── Update section order ────────────────────────────────────────────────────
+export const updateLandingOrder = async (centerId, sectionOrder) => {
+  const allowedSections = ['hero', 'facilities', 'plans', 'about', 'gallery', 'testimonials', 'faqs', 'contact']
+
+  if (!Array.isArray(sectionOrder)) {
+    throw new ApiError(400, 'sectionOrder must be an array')
+  }
+
+  const invalid = sectionOrder.filter((s) => !allowedSections.includes(s))
+  if (invalid.length > 0) {
+    throw new ApiError(400, `Invalid sections: ${invalid.join(', ')}`)
+  }
+
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    { $set: { 'landingPage.sectionOrder': sectionOrder } },
+    { new: true, runValidators: true }
+  ).select('landingPage.sectionOrder')
+
+  if (!center) throw new ApiError(404, 'Center not found')
+  return center.landingPage.sectionOrder
+}
+
+// ─── Upload single landing image (hero, about, testimonial photo) ────────────
+export const uploadLandingImage = async (centerId, folder, buffer) => {
+  const allowedFolders = ['hero', 'about', 'testimonial']
+
+  if (!allowedFolders.includes(folder)) {
+    throw new ApiError(400, `Invalid folder. Allowed: ${allowedFolders.join(', ')}`)
+  }
+
+  const result = await uploadBufferToCloudinary(
+    buffer,
+    `landing/${centerId}/${folder}`,
+    { public_id: `${folder}_${Date.now()}`, overwrite: false }
+  )
+
+  return { url: result.secure_url, publicId: result.public_id }
+}
+
+// ─── Upload multiple images to gallery ───────────────────────────────────────
+export const uploadGalleryImages = async (centerId, files) => {
+  if (!files?.length) {
+    throw new ApiError(400, 'No images provided')
+  }
+
+  const uploads = await Promise.all(
+    files.map((file, i) =>
+      uploadBufferToCloudinary(
+        file.buffer,
+        `landing/${centerId}/gallery`,
+        { public_id: `gallery_${Date.now()}_${i}`, overwrite: false }
+      )
+    )
+  )
+
+  const newImages = uploads.map((u) => ({
+    url    : u.secure_url,
+    caption: '',
+  }))
+
+  // Append to existing gallery
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    { $push: { 'landingPage.gallery.images': { $each: newImages } } },
+    { new: true, runValidators: true }
+  ).select('landingPage.gallery')
+
+  if (!center) throw new ApiError(404, 'Center not found')
+  return center.landingPage.gallery
+}
+
+// ─── Remove image from gallery by index ──────────────────────────────────────
+export const removeGalleryImage = async (centerId, imageIndex) => {
+  const center = await Center.findById(centerId).select('landingPage.gallery')
+  if (!center) throw new ApiError(404, 'Center not found')
+
+  const images = center.landingPage?.gallery?.images ?? []
+  const index  = Number(imageIndex)
+
+  if (Number.isNaN(index) || index < 0 || index >= images.length) {
+    throw new ApiError(400, 'Invalid image index')
+  }
+
+  images.splice(index, 1)
+  center.landingPage.gallery.images = images
+  await center.save()
+
+  return center.landingPage.gallery
+}
+
+// ─── Reset landing page to defaults ──────────────────────────────────────────
+export const resetLandingPage = async (centerId) => {
+  // Setting to undefined triggers schema defaults on next read
+  const center = await Center.findByIdAndUpdate(
+    centerId,
+    { $unset: { landingPage: '' } },
+    { new: true }
+  )
+
+  if (!center) throw new ApiError(404, 'Center not found')
+
+  // Now save with empty object to apply defaults
+  center.landingPage = {}
+  await center.save()
+
+  return center.landingPage
 }

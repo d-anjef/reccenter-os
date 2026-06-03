@@ -1,5 +1,5 @@
 // client/src/features/tenant/components/ContactSection.jsx
-// Contact info, operating hours, and call-to-action
+// Reads section labels from tenant.landingPage.sectionLabels
 
 import { Link } from 'react-router-dom'
 import { useTenant } from '../../../context/TenantContext'
@@ -28,6 +28,12 @@ const MailIcon = () => (
 const ContactSection = () => {
   const { tenant } = useTenant()
 
+  const labels = tenant?.landingPage?.sectionLabels ?? {}
+  const eyebrow = labels.contactEyebrow ?? 'Visit us'
+  const heading = labels.contactHeading ?? 'Get in touch'
+  const intro   = labels.contactIntro ??
+    'Have questions? Want a tour? We are here to help you get started.'
+
   const address = tenant?.address ?? null
   const city    = tenant?.city    ?? null
   const phone   = tenant?.phone   ?? null
@@ -42,27 +48,17 @@ const ContactSection = () => {
       <div className="tp-container">
 
         <div className="section-header">
-          <p className="tp-eyebrow">Visit us</p>
-          <h2 className="tp-h2">Get in touch</h2>
-          <p className="tp-lead tp-mt-3">
-            Have questions? Want a tour? We are here to help you get started.
-          </p>
+          <p className="tp-eyebrow">{eyebrow}</p>
+          <h2 className="tp-h2">{heading}</h2>
+          <p className="tp-lead tp-mt-3">{intro}</p>
         </div>
 
         <div className="contact-grid">
 
-          {/* Contact info cards */}
           <div className="contact-info">
             {fullAddress && (
-              <a
-                href={mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="contact-card"
-              >
-                <div className="contact-card-icon">
-                  <MapPinIcon />
-                </div>
+              <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="contact-card">
+                <div className="contact-card-icon"><MapPinIcon /></div>
                 <div className="contact-card-body">
                   <span className="contact-card-label">Address</span>
                   <span className="contact-card-value">{fullAddress}</span>
@@ -73,9 +69,7 @@ const ContactSection = () => {
 
             {phone && (
               <a href={`tel:${phone}`} className="contact-card">
-                <div className="contact-card-icon">
-                  <PhoneIcon />
-                </div>
+                <div className="contact-card-icon"><PhoneIcon /></div>
                 <div className="contact-card-body">
                   <span className="contact-card-label">Phone</span>
                   <span className="contact-card-value">{phone}</span>
@@ -86,9 +80,7 @@ const ContactSection = () => {
 
             {email && (
               <a href={`mailto:${email}`} className="contact-card">
-                <div className="contact-card-icon">
-                  <MailIcon />
-                </div>
+                <div className="contact-card-icon"><MailIcon /></div>
                 <div className="contact-card-body">
                   <span className="contact-card-label">Email</span>
                   <span className="contact-card-value">{email}</span>
@@ -102,7 +94,6 @@ const ContactSection = () => {
             </Link>
           </div>
 
-          {/* Operating hours */}
           <OperatingHoursCard />
 
         </div>
