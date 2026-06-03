@@ -1,8 +1,11 @@
-import { Router }              from 'express'
-import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
+import { Router } from 'express'
+import {
+  verifyToken,
+  verifyRole,
+} from '../../middleware/auth.middleware.js'
 import { enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
-import resolveTenant           from '../../middleware/tenant.middleware.js'
-import { validate }            from '../../middleware/validate.middleware.js'
+import resolveTenant from '../../middleware/tenant.middleware.js'
+import { validate } from '../../middleware/validate.middleware.js'
 import {
   validateCreateBooking,
   validateCancelBooking,
@@ -11,7 +14,7 @@ import {
   validateGetBookings,
   validateBlockSlot,
 } from './booking.validation.js'
-import * as bookingController  from './booking.controller.js'
+import * as bookingController from './booking.controller.js'
 
 const router = Router()
 
@@ -19,50 +22,74 @@ router.use(resolveTenant)
 router.use(verifyToken)
 router.use(enforceFirstLoginChange)
 
-// ── Member + Staff + Owner ────────────────────────────────────────────────────
-router.get('/',
+router.get('/available-slots', bookingController.getAvailableSlots)
+
+router.get(
+  '/',
   validateGetBookings,
   validate,
   bookingController.getBookings
 )
 
-router.get('/pending-cash',
+router.get(
+  '/pending-cash',
   verifyRole('staff', 'owner', 'superadmin'),
   bookingController.getPendingCashBookings
 )
 
-router.get('/:id',
+router.get(
+  '/loyalty',
+  verifyRole('member'),
+  bookingController.getLoyaltyStatus
+)
+
+router.get(
+  '/:id',
   validateBookingId,
   validate,
   bookingController.getBooking
 )
 
-// ── Member ────────────────────────────────────────────────────────────────────
-router.post('/',
+router.post(
+  '/',
   verifyRole('member'),
   validateCreateBooking,
   validate,
   bookingController.createBooking
 )
 
-router.patch('/:id/cancel',
+router.patch(
+  '/:id/cancel',
   validateCancelBooking,
   validate,
   bookingController.cancelBooking
 )
 
-router.patch('/:id/reschedule',
+router.patch(
+  '/:id/reschedule',
   validateRescheduleBooking,
   validate,
   bookingController.rescheduleBooking
 )
 
-// ── Staff / Owner ─────────────────────────────────────────────────────────────
-router.post('/block',
+router.post(
+  '/block',
   verifyRole('staff', 'owner', 'superadmin'),
   validateBlockSlot,
   validate,
   bookingController.blockSlot
+)
+
+router.post(
+  '/:id/confirm-payment',
+  verifyRole('staff', 'owner', 'superadmin'),
+  bookingController.confirmCashPayment
+)
+
+router.post(
+  '/:id/generate-slots',
+  verifyRole('staff', 'owner', 'superadmin'),
+  bookingController.generateRecurringSlots
 )
 
 export default router

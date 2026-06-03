@@ -17,3 +17,12 @@ export const rescheduleBookingApi = (id, data) =>
 
 export const getPendingCashApi = (params) =>
   axiosInstance.get('/bookings/pending-cash', { params })
+
+export const getAvailableSlotsApi = (facilityId, date) =>
+  axiosInstance.get('/bookings/available-slots', { params: { facilityId, date } })
+
+export const getLoyaltyStatusApi = () =>
+  axiosInstance.get('/bookings/loyalty')
+
+export const confirmCashPaymentApi = (bookingId) =>
+  axiosInstance.post(`/bookings/${bookingId}/confirm-payment`)

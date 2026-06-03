@@ -1,20 +1,15 @@
-﻿import asyncHandler        from '../../utils/asyncHandler.js'
-import ApiResponse         from '../../utils/ApiResponse.js'
+﻿import asyncHandler from '../../utils/asyncHandler.js'
+import ApiResponse from '../../utils/ApiResponse.js'
 import * as bookingService from './booking.service.js'
+import * as loyaltyService from '../loyalty/loyalty.service.js'
 
-// ─── Helper — resolves centerId from tenant or user ───────────────────────────
 const resolveCenterId = (req) => req.tenant?._id ?? req.user?.centerId
 
-// ─── Controllers ──────────────────────────────────────────────────────────────
-
 export const createBooking = asyncHandler(async (req, res) => {
-  const { facilityId, bookingType, date, startTime, paymentMethod, players, ticketCategory, studentIdNumber } = req.body
-
-  const result = await bookingService.createSlotBooking({
-    facilityId,
+  const result = await bookingService.createBooking({
+    ...req.body,
     centerId: resolveCenterId(req),
     memberId: req.user._id,
-    date, startTime, paymentMethod, players,
   })
 
   res.status(201).json(new ApiResponse(201, 'Booking created', result))
@@ -29,8 +24,22 @@ export const getBooking = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, 'Booking retrieved', booking))
 })
 
+export const getBookings = asyncHandler(async (req, res) => {
+  const result = await bookingService.getBookings(
+    req.user,
+    resolveCenterId(req),
+    req.query
+  )
+  res.status(200).json(new ApiResponse(200, 'Bookings retrieved', result))
+})
+
 export const cancelBooking = asyncHandler(async (req, res) => {
-  const booking = await bookingService.cancelBooking(req.params.id, resolveCenterId(req), req.user, req.body.reason)
+  const booking = await bookingService.cancelBooking(
+    req.params.id,
+    resolveCenterId(req),
+    req.user,
+    req.body.reason
+  )
   res.status(200).json(new ApiResponse(200, 'Booking cancelled', booking))
 })
 
@@ -38,8 +47,8 @@ export const rescheduleBooking = asyncHandler(async (req, res) => {
   const booking = await bookingService.rescheduleBooking(
     req.params.id,
     resolveCenterId(req),
-    { newDate: req.body.newDate, newStartTime: req.body.newStartTime },
-    req.user
+    req.user,
+    { newDate: req.body.newDate, newStartTime: req.body.newStartTime }
   )
   res.status(200).json(new ApiResponse(200, 'Booking rescheduled', booking))
 })
@@ -47,24 +56,54 @@ export const rescheduleBooking = asyncHandler(async (req, res) => {
 export const blockSlot = asyncHandler(async (req, res) => {
   const { facilityId, date, startTime, endTime, notes } = req.body
   const booking = await bookingService.blockSlot(
-    resolveCenterId(req),
-    facilityId,
-    { date, startTime, endTime, reason: notes },
+    {
+      facilityId,
+      centerId: resolveCenterId(req),
+      date,
+      startTime,
+      endTime,
+      notes,
+    },
     req.user._id
   )
   res.status(201).json(new ApiResponse(201, 'Slot blocked', booking))
 })
 
 export const getPendingCashBookings = asyncHandler(async (req, res) => {
-  const result = await bookingService.getPendingCashBookings(resolveCenterId(req), req.query)
-  res.status(200).json(new ApiResponse(200, 'Pending cash bookings retrieved', result))
+  const result = await bookingService.getPendingCashBookings(
+    resolveCenterId(req),
+    req.query
+  )
+  res
+    .status(200)
+    .json(new ApiResponse(200, 'Pending cash bookings retrieved', result))
 })
 
-export const getBookings = asyncHandler(async (req, res) => {
-  const result = await bookingService.getBookings(
-    req.user,                // 1st: requestingUser
-    resolveCenterId(req),    // 2nd: centerId
-    req.query                // 3rd: query
+export const confirmCashPayment = asyncHandler(async (req, res) => {
+  const result = await bookingService.confirmPayment(
+    req.params.id,
+    req.user._id
   )
-  res.status(200).json(new ApiResponse(200, 'Bookings retrieved', result))
+  res.status(200).json(new ApiResponse(200, 'Payment confirmed', result))
+})
+
+export const getAvailableSlots = asyncHandler(async (req, res) => {
+  const { facilityId, date } = req.query
+  const result = await bookingService.getAvailableSlots(facilityId, date)
+  res.status(200).json(new ApiResponse(200, 'Available slots retrieved', result))
+})
+
+export const getLoyaltyStatus = asyncHandler(async (req, res) => {
+  const result = await loyaltyService.getLoyaltyStatus(
+    resolveCenterId(req),
+    req.user._id
+  )
+  res.status(200).json(new ApiResponse(200, 'Loyalty status retrieved', result))
+})
+
+export const generateRecurringSlots = asyncHandler(async (req, res) => {
+  const result = await bookingService.generateRecurringSlots(req.params.id)
+  res
+    .status(200)
+    .json(new ApiResponse(200, 'Recurring slots generated', result))
 })

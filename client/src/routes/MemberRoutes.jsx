@@ -13,6 +13,8 @@ import FacilitiesPage      from '../features/facility/pages/FacilitiesPage'
 import FacilityDetail      from '../features/facility/pages/FacilityDetail'
 import PaymentSuccess      from '../features/payment/pages/PaymentSuccess'
 import PaymentFailed       from '../features/payment/pages/PaymentFailed'
+import LoyaltyRewards from '../features/booking/pages/LoyaltyRewards'
+import BookingDetails from '../features/booking/pages/BookingDetail'
 
 const MemberRoutes = () => (
   <Routes>
@@ -30,6 +32,8 @@ const MemberRoutes = () => (
         <Route path="profile"     element={<ProfilePage />} />
         <Route path="payment/success" element={<PaymentSuccess />} /> 
         <Route path="payment/failed"  element={<PaymentFailed />} />
+        <Route path="bookings/:id" element={<BookingDetail />} />
+        <Route path="loyalty" element={<LoyaltyRewards />} />
       </Route>
     </Route>
   </Routes>

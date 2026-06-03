@@ -1,0 +1,91 @@
+/* Pending Approvals Widget */
+.approval-widget-list {
+  display       : flex;
+  flex-direction: column;
+}
+
+.approval-widget-row {
+  display      : flex;
+  align-items  : center;
+  gap          : 16px;
+  padding      : 16px;
+  border-bottom: 1px solid var(--color-border, #2a3548);
+  transition   : background 150ms ease;
+}
+
+.approval-widget-row:last-child {
+  border-bottom: none;
+}
+
+.approval-widget-row:hover {
+  background: var(--color-hover, rgba(255, 255, 255, 0.03));
+}
+
+.approval-widget-avatar {
+  width          : 44px;
+  height         : 44px;
+  border-radius  : 50%;
+  background     : var(--color-primary, #0f766e);
+  color          : white;
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  font-weight    : 700;
+  font-size      : 16px;
+  flex-shrink    : 0;
+  overflow       : hidden;
+}
+
+.approval-widget-avatar img {
+  width     : 100%;
+  height    : 100%;
+  object-fit: cover;
+}
+
+.approval-widget-info {
+  flex     : 1;
+  min-width: 0;
+}
+
+.approval-widget-name {
+  font-size  : 14px;
+  font-weight: 600;
+  color      : var(--color-text, #f1f5f9);
+  display    : flex;
+  align-items: baseline;
+  gap        : 8px;
+  flex-wrap  : wrap;
+}
+
+.approval-widget-username {
+  font-size  : 12px;
+  font-weight: 400;
+  color      : var(--color-text-muted, #94a3b8);
+}
+
+.approval-widget-meta {
+  font-size  : 12px;
+  color      : var(--color-text-muted, #94a3b8);
+  margin-top : 4px;
+  display    : flex;
+  gap        : 6px;
+  flex-wrap  : wrap;
+}
+
+.approval-widget-actions {
+  display    : flex;
+  gap        : 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .approval-widget-row {
+    flex-direction: column;
+    align-items   : flex-start;
+  }
+
+  .approval-widget-actions {
+    width          : 100%;
+    justify-content: flex-end;
+  }
+}

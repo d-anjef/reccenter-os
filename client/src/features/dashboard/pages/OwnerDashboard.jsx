@@ -5,6 +5,7 @@ import {
   getDashboardStatsApi,
   getRecentActivityApi,
 } from '../../reports/services/reports.api'
+import PendingApprovalsWidget from '../components/PendingApprovalsWidgget'
 
 const OwnerDashboard = () => {
   const [isLoading, setIsLoading] = useState(true)
@@ -20,6 +21,12 @@ const OwnerDashboard = () => {
     activeMemberships  : 0,
   })
   const [activity, setActivity] = useState([])
+  
+  const [livePendingCount, setLivePendingCount] = useState(stats.pendingApprovals)
+
+useEffect(() => {
+  setLivePendingCount(stats.pendingApprovals)
+}, [stats.pendingApprovals])
 
   useEffect(() => {
     const fetchData = async () => {
@@ -122,20 +129,20 @@ const OwnerDashboard = () => {
           <div className="stat-icon success">👥</div>
         </div>
 
-        <div className="stat-card">
-          <div className="stat-info">
-            <span className="stat-label">Pending Approvals</span>
-            <span className="stat-value">
-              {isLoading ? '—' : stats.pendingApprovals}
-            </span>
-            {!isLoading && stats.pendingApprovals > 0 && (
-              <Link to="/owner/approvals" className="stat-change" style={{ color: 'var(--color-warning)' }}>
-                Review →
-              </Link>
-            )}
-          </div>
-          <div className="stat-icon warning">⏳</div>
-        </div>
+       <div className="stat-card">
+  <div className="stat-info">
+    <span className="stat-label">Pending Approvals</span>
+    <span className="stat-value">
+      {isLoading ? '—' : livePendingCount}
+    </span>
+    {!isLoading && livePendingCount > 0 && (
+      <Link to="/owner/approvals" className="stat-change" style={{ color: 'var(--color-warning)' }}>
+        Review →
+      </Link>
+    )}
+  </div>
+  <div className="stat-icon warning">⏳</div>
+</div>
       </div>
 
       {/* Secondary Stats */}
@@ -175,6 +182,8 @@ const OwnerDashboard = () => {
           <div className="stat-icon info">✨</div>
         </div>
       </div>
+
+      <PendingApprovalsWidget onCountChange={setLivePendingCount} />
 
       {/* Quick Actions */}
       <div className="dash-section">
