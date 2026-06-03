@@ -258,3 +258,16 @@ export const rejectFreeze = async (membershipId, centerId) => {
 
   return { message: 'Freeze request rejected' }
 }
+
+// ─── Public: List active plans for tenant landing page ───────────────────────
+export const getPublicPlans = async (centerId) => {
+  const plans = await MembershipPlan.find({
+    centerId,
+    isActive: true,
+  })
+    .select('name description planType price durationDays facilityTypes features displayOrder isPopular')
+    .sort({ price: 1 })
+    .lean()
+
+  return { plans, total: plans.length }
+}

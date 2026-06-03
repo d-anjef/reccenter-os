@@ -1,7 +1,7 @@
-import { Router }            from 'express'
-import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
-import resolveTenant         from '../../middleware/tenant.middleware.js'
-import { validate }          from '../../middleware/validate.middleware.js'
+import { Router }                          from 'express'
+import { verifyToken, verifyRole }         from '../../middleware/auth.middleware.js'
+import resolveTenant                       from '../../middleware/tenant.middleware.js'
+import { validate }                        from '../../middleware/validate.middleware.js'
 import { upload, uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
 import {
   validateCreateFacility,
@@ -10,20 +10,26 @@ import {
   validateGetSlots,
 } from './facility.validation.js'
 import * as facilityController from './facility.controller.js'
-import Facility               from './facility.model.js'
-import asyncHandler           from '../../utils/asyncHandler.js'
-import ApiResponse            from '../../utils/ApiResponse.js'
-import ApiError               from '../../utils/ApiError.js'
+import Facility                from './facility.model.js'
+import asyncHandler            from '../../utils/asyncHandler.js'
+import ApiResponse             from '../../utils/ApiResponse.js'
+import ApiError                from '../../utils/ApiError.js'
 
 const router = Router()
 
+// Tenant resolution runs on every request below
 router.use(resolveTenant)
 
-// ── Public (member-facing) ────────────────────────────────────────────────────
+// ─── Public (no auth required) ───────────────────────────────────────────────
+// Order matters: more specific routes before parameterized ones
+router.get('/public',     facilityController.getPublicFacilities)
+router.get('/public/:id', validateFacilityId, validate, facilityController.getPublicFacilityById)
+
+// ─── Authenticated (member-facing) ───────────────────────────────────────────
 router.get('/',    verifyToken, facilityController.getFacilities)
 router.get('/:id', verifyToken, validateFacilityId, validate, facilityController.getFacility)
 
-// ── Slot Availability ─────────────────────────────────────────────────────────
+// ─── Slot Availability ───────────────────────────────────────────────────────
 router.get('/:id/slots',
   verifyToken,
   validateGetSlots, validate,
@@ -36,7 +42,7 @@ router.get('/:id/swimming-sessions',
   facilityController.getSwimmingSessions
 )
 
-// ── Owner Management ──────────────────────────────────────────────────────────
+// ─── Owner Management ────────────────────────────────────────────────────────
 router.post('/',
   verifyToken,
   verifyRole('owner', 'superadmin'),
@@ -65,7 +71,7 @@ router.delete('/:id',
   facilityController.deleteFacility
 )
 
-// ── Image Upload ──────────────────────────────────────────────────────────────
+// ─── Image Upload ────────────────────────────────────────────────────────────
 router.post(
   '/:id/images',
   verifyToken,

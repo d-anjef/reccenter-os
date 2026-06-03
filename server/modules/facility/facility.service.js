@@ -318,3 +318,46 @@ export const getSwimmingSessionAvailability = async (facilityId, centerId, dateS
     sessions     : sessionsWithCapacity,
   }
 }
+
+
+// ─── Public: List facilities for tenant landing page ─────────────────────────
+export const getPublicFacilitiesByCenter = async (centerId) => {
+  const Facility = (await import('./facility.model.js')).default
+
+  const facilities = await Facility.find({
+    centerId,
+    isActive: true,
+  })
+    .select(
+      'name type description capacity images ' +
+      'slotDurationMinutes sessionDurationMinutes ' +
+      'pricingTiers dayPassPrice ticketPricing ' +
+      'amenities rules'
+    )
+    .sort({ type: 1, name: 1 })
+    .lean()
+
+  return { facilities, total: facilities.length }
+}
+
+// ─── Public: Single facility details ─────────────────────────────────────────
+export const getPublicFacility = async (facilityId, centerId) => {
+  const Facility = (await import('./facility.model.js')).default
+  const ApiError = (await import('../../utils/ApiError.js')).default
+
+  const facility = await Facility.findOne({
+    _id     : facilityId,
+    centerId,
+    isActive: true,
+  })
+    .select(
+      'name type description capacity images ' +
+      'slotDurationMinutes sessionDurationMinutes ' +
+      'pricingTiers dayPassPrice ticketPricing ' +
+      'amenities rules operatingHours'
+    )
+    .lean()
+
+  if (!facility) throw new ApiError(404, 'Facility not found')
+  return facility
+}

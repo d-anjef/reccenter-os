@@ -63,3 +63,13 @@ export const rejectFreeze = asyncHandler(async (req, res) => {
   const result = await membershipService.rejectFreeze(req.params.id, req.tenant._id)
   res.status(200).json(new ApiResponse(200, result.message, null))
 })
+
+
+export const getPublicPlans = asyncHandler(async (req, res) => {
+  if (!req.tenant) {
+    const ApiError = (await import('../../utils/ApiError.js')).default
+    throw new ApiError(400, 'Tenant context required')
+  }
+  const result = await membershipService.getPublicPlans(req.tenant._id)
+  res.status(200).json(new ApiResponse(200, 'Plans retrieved', result))
+})

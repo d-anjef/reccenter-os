@@ -61,3 +61,21 @@ export const uploadFacilityImages = asyncHandler(async (req, res) => {
   await Facility.findByIdAndUpdate(req.params.id, { $push: { images: { $each: imageUrls } } })
   res.status(200).json(new ApiResponse(200, 'Images uploaded', { imageUrls }))
 })
+
+
+// ─── Public endpoints ─────────────────────────────────────────────────────────
+export const getPublicFacilities = asyncHandler(async (req, res) => {
+  if (!req.tenant) {
+    throw new ApiError(400, 'Tenant context required')
+  }
+  const result = await facilityService.getPublicFacilitiesByCenter(req.tenant._id)
+  res.status(200).json(new ApiResponse(200, 'Facilities retrieved', result))
+})
+
+export const getPublicFacilityById = asyncHandler(async (req, res) => {
+  if (!req.tenant) {
+    throw new ApiError(400, 'Tenant context required')
+  }
+  const facility = await facilityService.getPublicFacility(req.params.id, req.tenant._id)
+  res.status(200).json(new ApiResponse(200, 'Facility retrieved', facility))
+})

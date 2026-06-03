@@ -1,8 +1,7 @@
-import { Router }              from 'express'
-import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
-import { enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
-import resolveTenant           from '../../middleware/tenant.middleware.js'
-import { validate }            from '../../middleware/validate.middleware.js'
+import { Router }                  from 'express'
+import { verifyToken, verifyRole, enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
+import resolveTenant               from '../../middleware/tenant.middleware.js'
+import { validate }                from '../../middleware/validate.middleware.js'
 import {
   validateCreatePlan,
   validatePurchaseMembership,
@@ -14,11 +13,17 @@ import * as membershipController from './membership.controller.js'
 
 const router = Router()
 
+// Tenant resolution runs on every request below
 router.use(resolveTenant)
+
+// ─── Public (no auth) ────────────────────────────────────────────────────────
+router.get('/plans/public', membershipController.getPublicPlans)
+
+// ─── Authenticated routes below ──────────────────────────────────────────────
 router.use(verifyToken)
 router.use(enforceFirstLoginChange)
 
-// ── Plans — public read, owner write ─────────────────────────────────────────
+// ─── Plans (read by any authenticated user, write by owner) ──────────────────
 router.get('/plans',
   membershipController.getPlans
 )
@@ -50,7 +55,7 @@ router.patch('/plans/:id/deactivate',
   membershipController.deactivatePlan
 )
 
-// ── Member Memberships ────────────────────────────────────────────────────────
+// ─── Member Memberships ──────────────────────────────────────────────────────
 router.post('/',
   verifyRole('member'),
   validatePurchaseMembership,
@@ -74,7 +79,7 @@ router.get('/:id',
   membershipController.getMembership
 )
 
-// ── Freeze ─────────────────────────────────────────────────────────────────
+// ─── Freeze ──────────────────────────────────────────────────────────────────
 router.post('/:id/freeze-request',
   verifyRole('member'),
   validateFreezeRequest,
