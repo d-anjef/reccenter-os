@@ -197,3 +197,28 @@ export const getMemberQr = async (memberId, centerId) => {
 
   return { qrCodeUrl: member.qrCodeUrl, name: member.name, username: member.username }
 }
+
+// ─── Lookup member by ID for check-in (returns minimal safe fields) ──────────
+export const lookupMember = async (memberId, centerId) => {
+  const member = await User.findOne({
+    _id     : memberId,
+    centerId,
+    role    : ROLES.MEMBER,
+  })
+    .select('name email phone profilePhoto approvalStatus isActive qrCodeUrl')
+    .lean()
+
+  if (!member) {
+    throw new ApiError(404, 'Member not found in this center')
+  }
+
+  if (!member.isActive) {
+    throw new ApiError(403, 'This member account is deactivated')
+  }
+
+  if (member.approvalStatus !== 'approved') {
+    throw new ApiError(403, `Member account is ${member.approvalStatus}. Cannot check in.`)
+  }
+
+  return member
+}

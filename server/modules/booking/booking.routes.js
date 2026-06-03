@@ -20,7 +20,6 @@ const router = Router()
 
 router.use(resolveTenant)
 router.use(verifyToken)
-router.use(enforceFirstLoginChange)
 
 router.get('/available-slots', bookingController.getAvailableSlots)
 
@@ -52,6 +51,7 @@ router.get(
 
 router.post(
   '/',
+  enforceFirstLoginChange,
   verifyRole('member'),
   validateCreateBooking,
   validate,
@@ -60,6 +60,7 @@ router.post(
 
 router.patch(
   '/:id/cancel',
+  enforceFirstLoginChange,
   validateCancelBooking,
   validate,
   bookingController.cancelBooking
@@ -67,6 +68,7 @@ router.patch(
 
 router.patch(
   '/:id/reschedule',
+  enforceFirstLoginChange,
   validateRescheduleBooking,
   validate,
   bookingController.rescheduleBooking

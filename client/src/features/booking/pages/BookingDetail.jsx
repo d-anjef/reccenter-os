@@ -2,7 +2,23 @@
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import DashboardShell from '../../../components/layout/DashboardShell'
 import { getBookingApi, cancelBookingApi } from '../services/booking.api'
-import '../../../components/layout/layout.styles.css'
+import './BookingDetails.css'
+
+const FACILITY_ICONS = {
+  futsal: '⚽',
+  swimming: '🏊',
+  gym: '💪',
+  cardio: '🏃',
+  zumba: '💃',
+}
+
+const STATUS_META = {
+  confirmed:    { label: '✓ Confirmed',     cls: 'st-confirmed' },
+  pending:      { label: '⏳ Pending',       cls: 'st-pending' },
+  pending_cash: { label: '💵 Pay at Counter', cls: 'st-pending_cash' },
+  cancelled:    { label: '✕ Cancelled',     cls: 'st-cancelled' },
+  completed:    { label: '✓ Completed',     cls: 'st-confirmed' },
+}
 
 const BookingDetails = () => {
   const { id } = useParams()
@@ -36,7 +52,6 @@ const BookingDetails = () => {
       alert('Please provide a cancellation reason')
       return
     }
-
     setCancelling(true)
     try {
       await cancelBookingApi(id, cancelReason)
@@ -53,8 +68,9 @@ const BookingDetails = () => {
   if (loading) {
     return (
       <DashboardShell>
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" />
+        <div className="bd-loading">
+          <div className="bd-spinner" />
+          <p>Loading booking details…</p>
         </div>
       </DashboardShell>
     )
@@ -63,9 +79,9 @@ const BookingDetails = () => {
   if (!booking) {
     return (
       <DashboardShell>
-        <div className="empty-state">
-          <p className="text-muted">Booking not found</p>
-          <Link to="/member/bookings" className="btn btn-primary mt-4">
+        <div className="bd-empty">
+          <p>Booking not found</p>
+          <Link to="/member/bookings" className="bd-btn bd-btn-primary">
             Back to Bookings
           </Link>
         </div>
@@ -73,258 +89,191 @@ const BookingDetails = () => {
     )
   }
 
-  const canCancel = ['confirmed', 'pending', 'pending_cash'].includes(
-    booking.status
-  )
+  const canCancel = ['confirmed', 'pending', 'pending_cash'].includes(booking.status)
+  const meta = STATUS_META[booking.status] || { label: booking.status, cls: '' }
+  const facilityType = booking.facilityId?.type
 
   return (
     <DashboardShell>
-      <div className="page-header">
-        <div>
-          <Link to="/member/bookings" className="text-muted mb-2" style={{ display: 'block' }}>
-            ← Back to Bookings
-          </Link>
-          <h1 className="page-title">Booking Details</h1>
+      <div className="booking-details">
+        {/* Back link */}
+        <Link to="/member/bookings" className="bd-back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          Back to Bookings
+        </Link>
+
+        {/* Hero header */}
+        <div className="bd-hero">
+          <div className="bd-hero-main">
+            <div className="bd-hero-icon">{FACILITY_ICONS[facilityType] || '🏟️'}</div>
+            <div>
+              <h1 className="bd-hero-title">{booking.facilityId?.name || 'Booking'}</h1>
+              <div className="bd-hero-meta">
+                <span className="bd-type-pill">{booking.bookingType?.replace('_', ' ')}</span>
+                <span className={`bd-status ${meta.cls}`}>{meta.label}</span>
+              </div>
+            </div>
+          </div>
+          {canCancel && (
+            <button onClick={() => setShowCancelModal(true)} className="bd-btn bd-btn-danger">
+              Cancel Booking
+            </button>
+          )}
         </div>
-        {canCancel && (
-          <button
-            onClick={() => setShowCancelModal(true)}
-            className="btn btn-danger"
-          >
-            Cancel Booking
-          </button>
+
+        {/* Two-column info */}
+        <div className="bd-grid">
+          {/* Booking Info */}
+          <section className="bd-card">
+            <header className="bd-card-head">
+              <span className="bd-accent" />
+              <h2>Booking Information</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row label="Booking ID" value={<code className="bd-code">{booking._id}</code>} />
+              <Row label="Facility" value={booking.facilityId?.name || 'N/A'} />
+              <Row label="Date" value={booking.date} />
+              <Row label="Time" value={`${booking.startTime}${booking.endTime ? ` - ${booking.endTime}` : ''}`} />
+              {booking.duration && <Row label="Duration" value={`${booking.duration} hr`} />}
+              {booking.numberOfPeople && <Row label="People" value={booking.numberOfPeople} />}
+              <Row label="Status" value={<span className={`bd-status ${meta.cls}`}>{meta.label}</span>} />
+            </div>
+          </section>
+
+          {/* Payment Info */}
+          <section className="bd-card">
+            <header className="bd-card-head">
+              <span className="bd-accent bd-accent-blue" />
+              <h2>Payment Information</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row label="Amount Paid" value={<strong>Rs {booking.amountPaid ?? 0}</strong>} />
+              {booking.advancePaid > 0 && (
+                <Row label="Advance Paid" value={`Rs ${booking.advancePaid}`} />
+              )}
+              {booking.remainingAmount > 0 && (
+                <Row
+                  label="Remaining"
+                  value={<span className="bd-text-danger">Rs {booking.remainingAmount}</span>}
+                />
+              )}
+              <Row label="Method" value={booking.paymentMethod?.toUpperCase() || 'N/A'} />
+              {booking.paymentId?._id && (
+                <Row label="Payment ID" value={<code className="bd-code">{booking.paymentId._id}</code>} />
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Swimming details */}
+        {booking.ticketCategory && (
+          <section className="bd-card bd-mt">
+            <header className="bd-card-head">
+              <span className="bd-accent bd-accent-orange" />
+              <h2>Swimming Details</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row label="Category" value={<span className="bd-cap">{booking.ticketCategory}</span>} />
+              {booking.studentIdNumber && <Row label="Student ID" value={booking.studentIdNumber} />}
+              {booking.groupBooking && (
+                <>
+                  <Row label="People" value={booking.groupBooking.numberOfPeople} />
+                  <Row
+                    label="Group Discount"
+                    value={
+                      <span className="bd-text-success">
+                        {booking.groupBooking.discountPercent}% (Rs {booking.groupBooking.discountAmount})
+                      </span>
+                    }
+                  />
+                </>
+              )}
+            </div>
+          </section>
         )}
-      </div>
 
-      <div className="grid-2" style={{ alignItems: 'start' }}>
-        <div className="card">
-          <div className="card-header">
-            <h2>Booking Information</h2>
-          </div>
-          <div className="card-body">
-            <div className="detail-row">
-              <span className="detail-label">Booking ID</span>
-              <span className="detail-value">{booking._id}</span>
+        {/* Training package */}
+        {booking.trainingPackage && (
+          <section className="bd-card bd-mt">
+            <header className="bd-card-head">
+              <span className="bd-accent bd-accent-green" />
+              <h2>Training Package</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row label="Duration" value={`${booking.trainingPackage.duration} days`} />
+              <Row label="Sessions/Week" value={booking.trainingPackage.sessionsPerWeek} />
+              <Row label="Expires" value={booking.trainingPackage.expiryDate} />
             </div>
-            <div className="detail-row">
-              <span className="detail-label">Facility</span>
-              <span className="detail-value">
-                {booking.facilityId?.name || 'N/A'}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Type</span>
-              <span className="detail-value">
-                <span className="badge badge-info">{booking.bookingType}</span>
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Date</span>
-              <span className="detail-value">{booking.date}</span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Time</span>
-              <span className="detail-value">
-                {booking.startTime} - {booking.endTime}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Status</span>
-              <span className="detail-value">
-                <span
-                  className={`badge ${
-                    booking.status === 'confirmed'
-                      ? 'badge-success'
-                      : booking.status === 'pending' ||
-                        booking.status === 'pending_cash'
-                      ? 'badge-warning'
-                      : booking.status === 'cancelled'
-                      ? 'badge-danger'
-                      : 'badge-muted'
-                  }`}
-                >
-                  {booking.status}
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
+          </section>
+        )}
 
-        <div className="card">
-          <div className="card-header">
-            <h2>Payment Information</h2>
-          </div>
-          <div className="card-body">
-            <div className="detail-row">
-              <span className="detail-label">Amount Paid</span>
-              <span className="detail-value">Rs {booking.amountPaid}</span>
+        {/* Cancellation details */}
+        {booking.status === 'cancelled' && (
+          <section className="bd-card bd-mt bd-card-danger">
+            <header className="bd-card-head">
+              <span className="bd-accent bd-accent-red" />
+              <h2>Cancellation Details</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row
+                label="Cancelled At"
+                value={booking.cancelledAt ? new Date(booking.cancelledAt).toLocaleString() : 'N/A'}
+              />
+              <Row label="Reason" value={booking.cancellationReason || 'No reason provided'} />
             </div>
-            {booking.advancePaid > 0 && (
-              <div className="detail-row">
-                <span className="detail-label">Advance Paid</span>
-                <span className="detail-value">Rs {booking.advancePaid}</span>
+          </section>
+        )}
+
+        {/* Cancel Modal */}
+        {showCancelModal && (
+          <div className="bd-modal-overlay" onClick={() => setShowCancelModal(false)}>
+            <div className="bd-modal" onClick={(e) => e.stopPropagation()}>
+              <div className="bd-modal-head">
+                <h2>Cancel Booking?</h2>
+                <button className="bd-modal-close" onClick={() => setShowCancelModal(false)}>
+                  ×
+                </button>
               </div>
-            )}
-            {booking.remainingAmount > 0 && (
-              <div className="detail-row">
-                <span className="detail-label">Remaining Amount</span>
-                <span className="detail-value text-danger">
-                  Rs {booking.remainingAmount}
-                </span>
-              </div>
-            )}
-            <div className="detail-row">
-              <span className="detail-label">Payment Method</span>
-              <span className="detail-value">
-                {booking.paymentMethod?.toUpperCase() || 'N/A'}
-              </span>
-            </div>
-            {booking.paymentId && (
-              <div className="detail-row">
-                <span className="detail-label">Payment ID</span>
-                <span className="detail-value">{booking.paymentId._id}</span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {booking.ticketCategory && (
-        <div className="card mt-6">
-          <div className="card-header">
-            <h2>Swimming Details</h2>
-          </div>
-          <div className="card-body">
-            <div className="detail-row">
-              <span className="detail-label">Category</span>
-              <span className="detail-value">{booking.ticketCategory}</span>
-            </div>
-            {booking.studentIdNumber && (
-              <div className="detail-row">
-                <span className="detail-label">Student ID</span>
-                <span className="detail-value">{booking.studentIdNumber}</span>
-              </div>
-            )}
-            {booking.groupBooking && (
-              <>
-                <div className="detail-row">
-                  <span className="detail-label">Number of People</span>
-                  <span className="detail-value">
-                    {booking.groupBooking.numberOfPeople}
-                  </span>
-                </div>
-                <div className="detail-row">
-                  <span className="detail-label">Group Discount</span>
-                  <span className="detail-value text-success">
-                    {booking.groupBooking.discountPercent}% (Rs{' '}
-                    {booking.groupBooking.discountAmount})
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {booking.trainingPackage && (
-        <div className="card mt-6">
-          <div className="card-header">
-            <h2>Training Package</h2>
-          </div>
-          <div className="card-body">
-            <div className="detail-row">
-              <span className="detail-label">Duration</span>
-              <span className="detail-value">
-                {booking.trainingPackage.duration} days
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Sessions Per Week</span>
-              <span className="detail-value">
-                {booking.trainingPackage.sessionsPerWeek}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Expires On</span>
-              <span className="detail-value">
-                {booking.trainingPackage.expiryDate}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {booking.status === 'cancelled' && (
-        <div className="card mt-6">
-          <div className="card-header">
-            <h2>Cancellation Details</h2>
-          </div>
-          <div className="card-body">
-            <div className="detail-row">
-              <span className="detail-label">Cancelled At</span>
-              <span className="detail-value">
-                {new Date(booking.cancelledAt).toLocaleString()}
-              </span>
-            </div>
-            <div className="detail-row">
-              <span className="detail-label">Reason</span>
-              <span className="detail-value">
-                {booking.cancellationReason || 'No reason provided'}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showCancelModal && (
-        <div className="modal-overlay" onClick={() => setShowCancelModal(false)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Cancel Booking</h2>
-              <button
-                onClick={() => setShowCancelModal(false)}
-                className="modal-close"
-              >
-                ×
-              </button>
-            </div>
-            <div className="modal-body">
-              <p className="text-muted mb-4">
-                Are you sure you want to cancel this booking? This action cannot be undone.
-              </p>
-              <div className="form-group">
-                <label className="form-label">Cancellation Reason *</label>
+              <div className="bd-modal-body">
+                <p className="bd-modal-text">
+                  Are you sure you want to cancel this booking? This action cannot be undone.
+                </p>
+                <label className="bd-modal-label">Reason for cancellation *</label>
                 <textarea
-                  className="form-control"
+                  className="bd-modal-textarea"
                   rows={4}
                   value={cancelReason}
                   onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="Please provide a reason for cancellation"
-                  required
+                  placeholder="Tell us why you're cancelling…"
                 />
               </div>
-            </div>
-            <div className="modal-footer">
-              <button
-                onClick={() => setShowCancelModal(false)}
-                className="btn btn-secondary"
-                disabled={cancelling}
-              >
-                Keep Booking
-              </button>
-              <button
-                onClick={handleCancel}
-                className="btn btn-danger"
-                disabled={cancelling}
-              >
-                {cancelling ? 'Cancelling...' : 'Yes, Cancel Booking'}
-              </button>
+              <div className="bd-modal-foot">
+                <button
+                  className="bd-btn bd-btn-ghost"
+                  onClick={() => setShowCancelModal(false)}
+                  disabled={cancelling}
+                >
+                  Keep Booking
+                </button>
+                <button className="bd-btn bd-btn-danger" onClick={handleCancel} disabled={cancelling}>
+                  {cancelling ? 'Cancelling…' : 'Yes, Cancel'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </DashboardShell>
   )
 }
+
+const Row = ({ label, value }) => (
+  <div className="bd-row">
+    <span className="bd-row-label">{label}</span>
+    <span className="bd-row-value">{value}</span>
+  </div>
+)
 
 export default BookingDetails

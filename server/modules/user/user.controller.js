@@ -69,3 +69,14 @@ export const getPendingApprovals = asyncHandler(async (req, res) => {
   const result = await userService.getPendingApprovals(resolveCenterId(req), req.query)
   res.status(200).json(new ApiResponse(200, 'Pending approvals retrieved', result))
 })
+
+// ─── Lookup member for check-in (staff/owner) ────────────────────────────────
+export const lookupMemberForCheckIn = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  if (!centerId) {
+    throw new ApiError(400, 'Center context required')
+  }
+
+  const member = await userService.lookupMember(req.params.memberId, centerId)
+  res.status(200).json(new ApiResponse(200, 'Member found', member))
+})

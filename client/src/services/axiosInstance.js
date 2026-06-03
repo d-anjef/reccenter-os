@@ -64,14 +64,29 @@ axiosInstance.interceptors.request.use(
   },
   (error) => Promise.reject(error)
 )
-
-// ── Response interceptor — handle 401, refresh token ─────────────────────────
+// ── Response interceptor — handle 401 refresh + FIRST_LOGIN redirect ─────────
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
     const isAuthEndpoint  = originalRequest.url?.includes('/auth/')
 
+    // ✅ NEW: 403 FIRST_LOGIN → force redirect to change-password
+    if (error.response?.status === 403) {
+      const errors = error.response?.data?.errors
+      const isFirstLogin = Array.isArray(errors) && errors.some((e) => e.code === 'FIRST_LOGIN')
+
+      if (isFirstLogin && !window.location.pathname.includes('/change-password')) {
+        const tenantSlug = sessionStorage.getItem('tenantSlug')
+        const target = tenantSlug
+          ? `/auth/change-password?forced=true&tenant=${tenantSlug}`
+          : '/auth/change-password?forced=true'
+        window.location.href = target
+        return Promise.reject(error)
+      }
+    }
+
+    // 401 → refresh token flow
     if (
       error.response?.status === 401 &&
       !originalRequest._retry &&
@@ -95,7 +110,6 @@ axiosInstance.interceptors.response.use(
         localStorage.removeItem('accessToken')
         localStorage.removeItem('user')
 
-        // Preserve tenant slug on redirect
         const tenantSlug   = sessionStorage.getItem('tenantSlug')
         const redirectPath = tenantSlug
           ? `/auth/login?tenant=${tenantSlug}`
@@ -111,5 +125,4 @@ axiosInstance.interceptors.response.use(
     return Promise.reject(error)
   }
 )
-
 export default axiosInstance

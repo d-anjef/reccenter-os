@@ -12,52 +12,64 @@ import './layout.styles.css'
 const ROLE_NAV = {
   member: [
     { section: 'Main', items: [
-      { to: '/member/dashboard',  icon: <HomeIcon />,       label: 'Dashboard'   },
-      { to: '/member/facilities', icon: <GridIcon />,       label: 'Facilities'  },
-      { to: '/member/book',       icon: <CalendarIcon />,   label: 'Book Now'    },
-      { to: '/member/bookings',   icon: <ListIcon />,       label: 'My Bookings' },
+      { to: '/member/dashboard',  icon: <HomeIcon />,        label: 'Dashboard'   },
+      { to: '/member/book',       icon: <CalendarIcon />,    label: 'Book Now'    },
+      { to: '/member/bookings',   icon: <ListIcon />,        label: 'My Bookings' },
+      { to: '/member/loyalty',    icon: <TagIcon />,         label: 'Rewards'     },
     ]},
     { section: 'Account', items: [
-      { to: '/member/membership', icon: <TagIcon />,        label: 'Membership'  },
-      { to: '/member/plans',      icon: <CreditCardIcon />, label: 'Plans'       },
-      { to: '/member/payments',   icon: <CreditCardIcon />, label: 'Payments'    },
-      { to: '/member/attendance', icon: <CheckSquareIcon />,label: 'Attendance'  },
-      { to: '/member/profile',    icon: <UserIcon />,       label: 'Profile'     },
+      { to: '/member/membership', icon: <TagIcon />,         label: 'Membership'  },
+      { to: '/member/plans',      icon: <CreditCardIcon />,  label: 'Plans'       },
+      { to: '/member/payments',   icon: <CreditCardIcon />,  label: 'Payments'    },
+      { to: '/member/attendance', icon: <CheckSquareIcon />, label: 'Attendance'  },
+      { to: '/member/profile',    icon: <UserIcon />,        label: 'Profile'     },
     ]},
   ],
+
   owner: [
     { section: 'Overview', items: [
-      { to: '/owner/dashboard',   icon: <HomeIcon />,       label: 'Dashboard'   },
+      { to: '/owner/dashboard',   icon: <HomeIcon />,        label: 'Dashboard'   },
     ]},
     { section: 'Management', items: [
-  { to: '/owner/approvals',   icon: <CheckSquareIcon />, label: 'Approvals'   },
-  { to: '/owner/facilities',  icon: <GridIcon />,        label: 'Facilities'  },
-  { to: '/owner/plans',       icon: <TagIcon />,         label: 'Plans'       },
-  { to: '/owner/members',     icon: <UsersIcon />,       label: 'Members'     },
-  { to: '/owner/trainers',    icon: <ActivityIcon />,    label: 'Trainers'    },
-  { to: '/owner/payments',    icon: <CreditCardIcon />,  label: 'Payments'    },
-]},
+      { to: '/owner/approvals',   icon: <CheckSquareIcon />, label: 'Approvals'   },
+      { to: '/owner/facilities',  icon: <GridIcon />,        label: 'Facilities'  },
+      { to: '/owner/plans',       icon: <TagIcon />,         label: 'Plans'       },
+      { to: '/owner/members',     icon: <UsersIcon />,       label: 'Members'     },
+      { to: '/owner/trainers',    icon: <ActivityIcon />,    label: 'Trainers'    },
+      { to: '/owner/payments',    icon: <CreditCardIcon />,  label: 'Payments'    },
+    ]},
     { section: 'Reports', items: [
-      { to: '/owner/reports/revenue',     icon: <BarChartIcon />,   label: 'Revenue'     },
-      { to: '/owner/reports/utilization', icon: <BarChartIcon />,   label: 'Utilization' },
-      { to: '/owner/reports/members',     icon: <ClipboardIcon />,  label: 'Members'     },
-      { to: '/owner/reports/attendance',  icon: <CheckSquareIcon />,label: 'Attendance'  },
+      { to: '/owner/reports/revenue',     icon: <BarChartIcon />,    label: 'Revenue'     },
+      { to: '/owner/reports/utilization', icon: <BarChartIcon />,    label: 'Utilization' },
+      { to: '/owner/reports/members',     icon: <ClipboardIcon />,   label: 'Members'     },
+      { to: '/owner/reports/attendance',  icon: <CheckSquareIcon />, label: 'Attendance'  },
     ]},
     { section: 'Settings', items: [
-      { to: '/owner/settings',    icon: <SettingsIcon />,   label: 'Center Settings' },
+      { to: '/owner/settings',    icon: <SettingsIcon />,    label: 'Center Settings' },
     ]},
   ],
+
   staff: [
     { section: 'Main', items: [
-      { to: '/staff/dashboard',   icon: <HomeIcon />,        label: 'Dashboard'  },
-      { to: '/staff/attendance',  icon: <CheckSquareIcon />, label: 'Attendance' },
-      { to: '/staff/profile',     icon: <UserIcon />,        label: 'Profile'    },
+      { to: '/staff/dashboard',    icon: <HomeIcon />,        label: 'Dashboard'        },
+      { to: '/staff/today',        icon: <CalendarIcon />,    label: "Today's Bookings" },
+      { to: '/staff/scanner',      icon: <GridIcon />,        label: 'QR Scanner'       },
+      { to: '/staff/check-in',     icon: <CheckSquareIcon />, label: 'Manual Check-in'  },
+    ]},
+    { section: 'Manage', items: [
+      { to: '/staff/pending-cash', icon: <CreditCardIcon />,  label: 'Pending Cash'  },
+      { to: '/staff/approvals',    icon: <ClipboardIcon />,   label: 'Approvals'     },
+      { to: '/staff/members',      icon: <UsersIcon />,       label: 'Members'       },
+    ]},
+    { section: 'Account', items: [
+      { to: '/staff/profile',      icon: <UserIcon />,        label: 'Profile'       },
     ]},
   ],
+
   superadmin: [
     { section: 'Admin', items: [
-      { to: '/admin/dashboard',   icon: <HomeIcon />,       label: 'Dashboard'  },
-      { to: '/admin/centers',     icon: <BuildingIcon />,   label: 'Centers'    },
+      { to: '/admin/dashboard',   icon: <HomeIcon />,         label: 'Dashboard'  },
+      { to: '/admin/centers',     icon: <BuildingIcon />,     label: 'Centers'    },
     ]},
   ],
 }
@@ -87,15 +99,15 @@ const Sidebar = ({ isOpen, onClose }) => {
       <aside className={'sidebar' + (isOpen ? ' open' : '')}>
 
         {/* Brand */}
-<div className="sidebar-brand">
-  <div className="sidebar-brand-icon">🏋️</div>
-  <div className="sidebar-brand-info">
-    <span className="sidebar-brand-name">
-      {user?.companyName ?? user?.centerName ?? 'RecCenterOS'}
-    </span>
-    <span className="sidebar-brand-role">{user?.role ?? 'user'}</span>
-  </div>
-</div>
+        <div className="sidebar-brand">
+          <div className="sidebar-brand-icon">🏋️</div>
+          <div className="sidebar-brand-info">
+            <span className="sidebar-brand-name">
+              {user?.companyName ?? user?.centerName ?? 'RecCenterOS'}
+            </span>
+            <span className="sidebar-brand-role">{user?.role ?? 'user'}</span>
+          </div>
+        </div>
 
         {/* Navigation */}
         <nav className="sidebar-nav">

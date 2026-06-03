@@ -1,38 +1,45 @@
-import './SlotPicker.css'
-
 const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
   if (!slots || slots.length === 0) {
     return (
-      <div className="empty-state" style={{ padding: '2rem' }}>
-        <p className="text-muted">No slots available for this date</p>
+      <div className="bk-empty-slots">
+        <p>No slots available for this date</p>
       </div>
     )
   }
 
   return (
-    <div className="slot-picker">
-      {slots.map((slot, index) => (
-        <button
-          key={index}
-          type="button"
-          className={`slot-btn ${
-            !slot.available
-              ? 'slot-booked'
-              : selectedSlot?.startTime === slot.startTime
-              ? 'slot-selected'
-              : 'slot-available'
-          }`}
-          onClick={() => slot.available && onSelectSlot(slot)}
-          disabled={!slot.available}
-        >
-          <div className="slot-time">
-            {slot.startTime} - {slot.endTime}
-          </div>
-          <div className="slot-price">
-            {slot.available ? `Rs ${slot.price}` : 'Booked'}
-          </div>
-        </button>
-      ))}
+    <div className="bk-slot-grid">
+      {slots.map((slot, idx) => {
+        const isSelected = selectedSlot?.startTime === slot.startTime
+        const isBooked = !slot.available && slot.reason !== 'closed'
+        const isClosed = !slot.available && slot.reason === 'closed'
+
+        let statusClass = 'bk-slot-open'
+        let statusLabel = 'Open'
+        if (isSelected) {
+          statusClass = 'bk-slot-selected'
+          statusLabel = 'Selected'
+        } else if (isBooked) {
+          statusClass = 'bk-slot-booked'
+          statusLabel = 'Booked'
+        } else if (isClosed) {
+          statusClass = 'bk-slot-closed'
+          statusLabel = 'Closed'
+        }
+
+        return (
+          <button
+            key={idx}
+            type="button"
+            className={`bk-slot ${statusClass}`}
+            onClick={() => slot.available && onSelectSlot(slot)}
+            disabled={!slot.available}
+          >
+            <span className="bk-slot-time">{slot.startTime}</span>
+            <span className="bk-slot-status">{statusLabel}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

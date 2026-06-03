@@ -23,6 +23,15 @@ router.get('/pending-approvals',
   userController.getPendingApprovals
 )
 
+// ─── Member lookup for staff check-ins ────────────────────────────────────────
+router.get(
+  '/lookup/:memberId',
+  verifyRole('owner', 'staff', 'superadmin'),
+  param('memberId').isMongoId().withMessage('Invalid member ID'),
+  validate,
+  userController.lookupMemberForCheckIn
+)
+
 // ─── Owner / Staff / Admin ────────────────────────────────────────────────────
 router.get('/',
   verifyRole('owner', 'staff', 'superadmin'),

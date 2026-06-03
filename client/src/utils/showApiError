@@ -1,0 +1,32 @@
+import toast from 'react-hot-toast'
+
+export const showApiError = (error, fallback = 'Something went wrong') => {
+  if (!error.response) {
+    toast.error('Network error — check your connection')
+    return
+  }
+
+  const { status, data } = error.response
+  const errors = data?.errors
+  const message = data?.message || fallback
+
+  if (Array.isArray(errors) && errors.length > 0) {
+    const lines = errors
+      .map((e) => {
+        const field = e.path || e.param || e.field
+        const msg = e.msg || e.message
+        return field ? `• ${field}: ${msg}` : `• ${msg}`
+      })
+      .slice(0, 5)
+      .join('\n')
+
+    toast.error(`${message}\n${lines}`, {
+      duration: 6000,
+      style: { whiteSpace: 'pre-line', maxWidth: '420px' },
+    })
+    return
+  }
+
+  if (status === 401) return
+  toast.error(message)
+}

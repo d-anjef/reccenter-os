@@ -2,7 +2,43 @@
 import { Link } from 'react-router-dom'
 import DashboardShell from '../../../components/layout/DashboardShell'
 import { getBookingsApi } from '../services/booking.api'
-import '../../../components/layout/layout.styles.css'
+import './MyBookings.css'
+
+const FACILITY_ICONS = {
+  futsal: '⚽',
+  swimming: '🏊',
+  gym: '💪',
+  cardio: '🏃',
+  zumba: '💃',
+}
+
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'confirmed', label: 'Confirmed' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'pending_cash', label: 'Pay at Counter' },
+  { value: 'cancelled', label: 'Cancelled' },
+]
+
+const TYPE_LABELS = {
+  futsal_slot: 'Futsal',
+  swimming_ticket: 'Swimming',
+  swimming_training: 'Training',
+  gym_daypass: 'Gym Day Pass',
+  cardio_daypass: 'Cardio Day Pass',
+  zumba_daypass: 'Zumba Day Pass',
+  gym_membership: 'Gym Membership',
+  cardio_membership: 'Cardio Membership',
+  zumba_membership: 'Zumba Membership',
+}
+
+const STATUS_META = {
+  confirmed:    { label: '✓ Confirmed',     cls: 'status-confirmed' },
+  pending:      { label: '⏳ Pending',       cls: 'status-pending' },
+  pending_cash: { label: '💵 Pay at Counter', cls: 'status-pending_cash' },
+  cancelled:    { label: '✕ Cancelled',     cls: 'status-cancelled' },
+  completed:    { label: '✓ Completed',     cls: 'status-confirmed' },
+}
 
 const MyBookings = () => {
   const [bookings, setBookings] = useState([])
@@ -18,87 +54,56 @@ const MyBookings = () => {
     try {
       const params = {}
       if (filter !== 'all') params.status = filter
-
       const response = await getBookingsApi(params)
       setBookings(response.data.data.bookings || [])
     } catch (error) {
       console.error('Failed to fetch bookings:', error)
+      setBookings([])
     } finally {
       setLoading(false)
     }
   }
 
-  const getBookingTypeBadge = (type) => {
-    const badges = {
-      futsal_slot: 'Futsal',
-      swimming_ticket: 'Swimming',
-      swimming_training: 'Training',
-      gym_daypass: 'Gym',
-      cardio_daypass: 'Cardio',
-      gym_membership: 'Membership',
-      cardio_membership: 'Membership',
-      zumba_membership: 'Membership',
-    }
-    return badges[type] || type
-  }
-
   return (
     <DashboardShell>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">My Bookings</h1>
-          <p className="text-muted">View and manage your bookings</p>
-        </div>
-        <Link to="/member/book" className="btn btn-primary">
-          + New Booking
-        </Link>
-      </div>
-
-      <div className="card mb-6">
-        <div className="card-body">
-          <div className="flex gap-4">
-            <button
-              className={`btn ${filter === 'all' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setFilter('all')}
-            >
-              All
-            </button>
-            <button
-              className={`btn ${filter === 'confirmed' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setFilter('confirmed')}
-            >
-              Confirmed
-            </button>
-            <button
-              className={`btn ${filter === 'pending' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setFilter('pending')}
-            >
-              Pending
-            </button>
-            <button
-              className={`btn ${filter === 'pending_cash' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setFilter('pending_cash')}
-            >
-              Pending Cash
-            </button>
-            <button
-              className={`btn ${filter === 'cancelled' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setFilter('cancelled')}
-            >
-              Cancelled
-            </button>
+      <div className="my-bookings">
+        {/* Header */}
+        <div className="mb-header">
+          <div>
+            <h1 className="mb-title">My Bookings</h1>
+            <p className="mb-subtitle">View and manage all your bookings</p>
           </div>
+          <Link to="/member/book" className="mb-new-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New Booking
+          </Link>
         </div>
-      </div>
 
-      {loading ? (
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" />
+        {/* Filter tabs */}
+        <div className="mb-filters">
+          {FILTERS.map((f) => (
+            <button
+              key={f.value}
+              className={`mb-filter ${filter === f.value ? 'is-active' : ''}`}
+              onClick={() => setFilter(f.value)}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
-      ) : bookings.length > 0 ? (
-        <div className="card">
-          <div className="table-wrapper">
-            <table className="table">
+
+        {/* Body */}
+        {loading ? (
+          <div className="mb-skeleton">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="mb-skel-row" />
+            ))}
+          </div>
+        ) : bookings.length > 0 ? (
+          <div className="mb-table-wrap">
+            <table className="mb-table">
               <thead>
                 <tr>
                   <th>Facility</th>
@@ -107,66 +112,61 @@ const MyBookings = () => {
                   <th>Time</th>
                   <th>Amount</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {bookings.map((booking) => (
-                  <tr key={booking._id}>
-                    <td>{booking.facilityId?.name || 'N/A'}</td>
-                    <td>
-                      <span className="badge badge-info">
-                        {getBookingTypeBadge(booking.bookingType)}
-                      </span>
-                    </td>
-                    <td>{booking.date}</td>
-                    <td>
-                      {booking.startTime} - {booking.endTime}
-                    </td>
-                    <td>Rs {booking.amountPaid}</td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          booking.status === 'confirmed'
-                            ? 'badge-success'
-                            : booking.status === 'pending' ||
-                              booking.status === 'pending_cash'
-                            ? 'badge-warning'
-                            : booking.status === 'cancelled'
-                            ? 'badge-danger'
-                            : 'badge-muted'
-                        }`}
-                      >
-                        {booking.status}
-                      </span>
-                    </td>
-                    <td>
-                      <Link
-                        to={`/member/bookings/${booking._id}`}
-                        className="btn btn-sm btn-secondary"
-                      >
-                        Details
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {bookings.map((b) => {
+                  const meta = STATUS_META[b.status] || { label: b.status, cls: '' }
+                  return (
+                    <tr key={b._id}>
+                      <td>
+                        <div className="mb-facility">
+                          <div className="mb-facility-icon">
+                            {FACILITY_ICONS[b.facilityId?.type] || '🏟️'}
+                          </div>
+                          <span className="mb-facility-name">
+                            {b.facilityId?.name || 'N/A'}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className="mb-type-pill">
+                          {TYPE_LABELS[b.bookingType] || b.bookingType}
+                        </span>
+                      </td>
+                      <td className="mb-date">{b.date}</td>
+                      <td>
+                        <span className="mb-time">
+                          {b.startTime}{b.endTime ? ` - ${b.endTime}` : ''}
+                        </span>
+                      </td>
+                      <td className="mb-amount">Rs {b.amountPaid ?? 0}</td>
+                      <td>
+                        <span className={`mb-status ${meta.cls}`}>{meta.label}</span>
+                      </td>
+                      <td>
+                        <Link to={`/member/bookings/${b._id}`} className="mb-view">
+                          View →
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
-        </div>
-      ) : (
-        <div className="card">
-          <div className="empty-state" style={{ padding: '60px' }}>
-            <div className="empty-state-icon">📅</div>
-            <p className="text-muted">
-              No {filter !== 'all' && filter} bookings found
-            </p>
-            <Link to="/member/book" className="btn btn-primary btn-sm mt-4">
-              Make your first booking
+        ) : (
+          <div className="mb-empty">
+            <div className="mb-empty-icon">📅</div>
+            <h3>No {filter !== 'all' ? filter.replace('_', ' ') : ''} bookings yet</h3>
+            <p>Start by booking your next facility session</p>
+            <Link to="/member/book" className="mb-new-btn">
+              Make a booking
             </Link>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </DashboardShell>
   )
 }
