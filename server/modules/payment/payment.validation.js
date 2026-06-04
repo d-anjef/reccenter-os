@@ -53,9 +53,33 @@ export const validatePaymentId = [
   param('id').isMongoId().withMessage('Invalid payment ID'),
 ]
 
+export const validateBankTransferUpload = [
+  param('id').isMongoId().withMessage('Invalid payment ID'),
+  body('bankName')
+    .trim()
+    .notEmpty().withMessage('Bank name is required')
+    .isLength({ max: 100 }),
+  body('referenceNumber')
+    .trim()
+    .notEmpty().withMessage('Bank reference number is required')
+    .isLength({ max: 100 }),
+  body('notes').optional().trim().isLength({ max: 500 }),
+]
+
+export const validateRejectBankTransfer = [
+  param('id').isMongoId().withMessage('Invalid payment ID'),
+  body('reason')
+    .trim()
+    .notEmpty().withMessage('Rejection reason is required')
+    .isLength({ min: 5, max: 500 }),
+]
+
 export const validatePaymentQuery = [
-  query('status').optional().isIn(['pending', 'pending_cash', 'completed', 'failed', 'refunded']),
-  query('method').optional().isIn(['esewa', 'khalti', 'cash']),
+  query('status').optional().isIn([
+    'pending', 'pending_cash', 'pending_bank_verification',
+    'completed', 'failed', 'rejected', 'refunded',
+  ]),
+  query('method').optional().isIn(['esewa', 'khalti', 'cash', 'bank_transfer']),
   query('from').optional().isISO8601(),
   query('to').optional().isISO8601(),
 ]

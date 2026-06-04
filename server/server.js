@@ -5,6 +5,7 @@ import { Server } from 'socket.io'
 import app from './app.js'
 import connectDB from './config/db.js'
 import User from './modules/user/user.model.js'
+import { closeBrowser } from './shared/pdf/pdf.service.js'
 
 const PORT = process.env.PORT || 5000
 const httpServer = http.createServer(app)
@@ -84,16 +85,16 @@ const boot = async () => {
   try {
     console.log('🚀 Starting server...')
 
-    // CONNECT TO MONGODB FIRST
+    // Connect to MongoDB
     await connectDB()
 
-    // ONLY AFTER DB CONNECTION
+    // Cleanup old indexes
     await cleanupOldIndexes()
 
-    // DEBUG USERS
+    // Debug users
     await debugDB()
 
-    // LOAD CRON JOBS
+    // Load cron jobs
     await import('./jobs/expireMemberships.job.js')
 
     httpServer.listen(PORT, () => {
@@ -104,5 +105,37 @@ const boot = async () => {
     process.exit(1)
   }
 }
+
+const gracefulShutdown = async (signal) => {
+  console.log(`\n🛑 ${signal} received. Shutting down gracefully...`)
+
+  try {
+    // Stop accepting new connections
+    await new Promise((resolve) => {
+      httpServer.close(() => {
+        console.log('✅ HTTP server closed')
+        resolve()
+      })
+    })
+
+    // Close Socket.IO
+    io.close(() => {
+      console.log('✅ Socket.IO closed')
+    })
+
+    // Close Puppeteer browser used by PDF service
+    await closeBrowser()
+    console.log('✅ PDF browser closed')
+
+    console.log('👋 Shutdown complete')
+    process.exit(0)
+  } catch (err) {
+    console.error('❌ Shutdown error:', err)
+    process.exit(1)
+  }
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
+process.on('SIGINT', () => gracefulShutdown('SIGINT'))
 
 boot()

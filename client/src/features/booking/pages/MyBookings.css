@@ -263,3 +263,19 @@
   .mb-table-wrap { overflow-x: auto; }
   .mb-table { min-width: 720px; }
 }
+
+/* New status pills */
+.mb-status.status-pending_bank {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.mb-status.status-completed {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.mb-status.status-refunded {
+  background: #f1f5f9;
+  color: #475569;
+}

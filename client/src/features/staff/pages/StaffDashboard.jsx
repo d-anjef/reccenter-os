@@ -7,6 +7,8 @@ import {
   getPendingCashApi,
   getPendingApprovalsApi,
 } from '../services/staff.api'
+import { getPendingBankTransfersApi } from '../../payment/services/payment.api'
+import { getEventsApi } from '../../event/services/event.api'
 import '../styles/staff.styles.css'
 
 const FACILITY_ICONS = {
@@ -19,27 +21,40 @@ const StaffDashboard = () => {
     todayBookings: 0,
     pendingCash: 0,
     pendingApprovals: 0,
+    pendingBankTransfers: 0,
     confirmed: 0,
   })
   const [todayList, setTodayList] = useState([])
+  const [todayEvents, setTodayEvents] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const load = async () => {
       const today = new Date().toISOString().split('T')[0]
       try {
-        const [bookingsRes, cashRes, approvalsRes] = await Promise.allSettled([
-          getTodayBookingsApi(today),
-          getPendingCashApi({ limit: 1 }),
-          getPendingApprovalsApi({ limit: 1 }),
-        ])
+        const [bookingsRes, cashRes, approvalsRes, bankRes, eventsRes] =
+          await Promise.allSettled([
+            getTodayBookingsApi(today),
+            getPendingCashApi({ limit: 1 }),
+            getPendingApprovalsApi({ limit: 1 }),
+            getPendingBankTransfersApi({ limit: 1 }),
+            getEventsApi({ from: today, to: today, includeAll: true }),
+          ])
 
         const bookings =
           bookingsRes.status === 'fulfilled'
             ? bookingsRes.value.data?.data?.bookings || []
             : []
 
+        const events =
+          eventsRes.status === 'fulfilled'
+            ? (eventsRes.value.data?.data?.events || []).filter(
+                (e) => e.status === 'ongoing' || e.status === 'scheduled'
+              )
+            : []
+
         setTodayList(bookings.slice(0, 5))
+        setTodayEvents(events)
         setStats({
           todayBookings: bookings.length,
           confirmed: bookings.filter((b) => b.status === 'confirmed').length,
@@ -50,6 +65,10 @@ const StaffDashboard = () => {
           pendingApprovals:
             approvalsRes.status === 'fulfilled'
               ? approvalsRes.value.data?.data?.meta?.totalCount || 0
+              : 0,
+          pendingBankTransfers:
+            bankRes.status === 'fulfilled'
+              ? bankRes.value.data?.data?.meta?.totalCount || 0
               : 0,
         })
       } catch (e) {
@@ -84,6 +103,41 @@ const StaffDashboard = () => {
           </Link>
         </div>
 
+        {/* ⭐ NEW: Today's Events Banner */}
+        {todayEvents.length > 0 && (
+          <div className="st-event-banner">
+            <div className="st-event-banner-icon">🎪</div>
+            <div className="st-event-banner-text">
+              <strong>
+                {todayEvents.length === 1
+                  ? `Event today: ${todayEvents[0].name}`
+                  : `${todayEvents.length} events scheduled today`}
+              </strong>
+              <p>
+                {todayEvents.length === 1 ? (
+                  <>
+                    {todayEvents[0].facilityId?.name || 'Facility'}
+                    {todayEvents[0].blockType === 'time_range'
+                      ? ` · ${todayEvents[0].startTime} – ${todayEvents[0].endTime}`
+                      : ' · All day'}
+                  </>
+                ) : (
+                  <>
+                    {todayEvents
+                      .map((e) => e.facilityId?.name)
+                      .filter(Boolean)
+                      .join(', ')}
+                    {' '}may be reserved
+                  </>
+                )}
+              </p>
+            </div>
+            <Link to="/staff/events" className="st-event-banner-link">
+              View →
+            </Link>
+          </div>
+        )}
+
         {/* Stats */}
         <div className="st-stats-grid">
           <StatCard
@@ -114,12 +168,12 @@ const StaffDashboard = () => {
           />
           <StatCard
             color="blue"
-            label="Pending Approvals"
-            value={stats.pendingApprovals}
-            hint="New member sign-ups"
+            label="Bank Transfers"
+            value={stats.pendingBankTransfers}
+            hint="Need verification"
             loading={loading}
-            icon="🆕"
-            to="/staff/approvals"
+            icon="🏦"
+            to="/staff/bank-transfers"
           />
         </div>
 
@@ -153,11 +207,30 @@ const StaffDashboard = () => {
               </svg>
             }
           />
-          <ActionCard to="/staff/approvals" color="blue" title="Approvals" desc="Review members"
+          <ActionCard to="/staff/bank-transfers" color="blue" title="Bank Transfers" desc="Verify proofs"
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3" />
+              </svg>
+            }
+          />
+          <ActionCard to="/staff/approvals" color="orange" title="Approvals" desc="Review members"
             icon={
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
+              </svg>
+            }
+          />
+          {/* ⭐ NEW: Events shortcut */}
+          <ActionCard to="/staff/events" color="purple" title="Events" desc="Tournaments & blocks"
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z" />
+                <line x1="16" y1="2" x2="16" y2="6" />
+                <line x1="8" y1="2" x2="8" y2="6" />
+                <line x1="3" y1="10" x2="21" y2="10" />
+                <circle cx="12" cy="16" r="2" />
               </svg>
             }
           />
@@ -193,8 +266,9 @@ const StaffDashboard = () => {
                 <span className={`st-status st-st-${b.status}`}>
                   {b.status === 'confirmed' && '✓ Confirmed'}
                   {b.status === 'pending_cash' && '💵 Pay at Counter'}
+                  {b.status === 'pending_bank_verification' && '🏦 Bank Pending'}
                   {b.status === 'pending' && '⏳ Pending'}
-                  {!['confirmed', 'pending', 'pending_cash'].includes(b.status) && b.status}
+                  {!['confirmed', 'pending', 'pending_cash', 'pending_bank_verification'].includes(b.status) && b.status}
                 </span>
               </div>
             ))}

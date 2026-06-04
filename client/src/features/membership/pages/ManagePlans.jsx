@@ -1,11 +1,11 @@
 ﻿import { useState, useEffect } from 'react'
-import DashboardShell          from '../../../components/layout/DashboardShell'
+import DashboardShell          from '../../../components/layout/DashboardShell.jsx'
 import PlanFormModal           from '../components/PlanFormModal.jsx'
 import toast                   from 'react-hot-toast'
 import {
   getPlansApi,
   deactivatePlanApi,
-} from '../services/membership.api'
+} from '../services/membership.api.js'
 import '../membership.styles.css'
 
 const ManagePlans = () => {

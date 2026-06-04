@@ -11,14 +11,23 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
     <div className="bk-slot-grid">
       {slots.map((slot, idx) => {
         const isSelected = selectedSlot?.startTime === slot.startTime
-        const isBooked = !slot.available && slot.reason !== 'closed'
+        const isBooked = !slot.available && slot.reason === 'booked'
         const isClosed = !slot.available && slot.reason === 'closed'
+        const isEvent = !slot.available && slot.reason === 'event'
+        const isPast = !slot.available && slot.reason === 'past'
 
         let statusClass = 'bk-slot-open'
         let statusLabel = 'Open'
+
         if (isSelected) {
           statusClass = 'bk-slot-selected'
           statusLabel = 'Selected'
+        } else if (isPast) {
+          statusClass = 'bk-slot-past'
+          statusLabel = 'Past'
+        } else if (isEvent) {
+          statusClass = 'bk-slot-event'
+          statusLabel = 'Event'
         } else if (isBooked) {
           statusClass = 'bk-slot-booked'
           statusLabel = 'Booked'

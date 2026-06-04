@@ -100,5 +100,5 @@ router.patch('/:id/freeze-reject',
   validate,
   membershipController.rejectFreeze
 )
-
+router.get('/me', membershipController.getMyMemberships)
 export default router

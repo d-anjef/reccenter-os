@@ -1,7 +1,9 @@
 ﻿import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import DashboardShell from '../../../components/layout/DashboardShell'
 import { getBookingApi, cancelBookingApi } from '../services/booking.api'
+import { showApiError } from '../../../utils/showApiError'
 import './BookingDetails.css'
 
 const FACILITY_ICONS = {
@@ -13,11 +15,13 @@ const FACILITY_ICONS = {
 }
 
 const STATUS_META = {
-  confirmed:    { label: '✓ Confirmed',     cls: 'st-confirmed' },
-  pending:      { label: '⏳ Pending',       cls: 'st-pending' },
-  pending_cash: { label: '💵 Pay at Counter', cls: 'st-pending_cash' },
-  cancelled:    { label: '✕ Cancelled',     cls: 'st-cancelled' },
-  completed:    { label: '✓ Completed',     cls: 'st-confirmed' },
+  confirmed:                 { label: '✓ Confirmed',         cls: 'st-confirmed' },
+  pending:                   { label: '⏳ Pending',           cls: 'st-pending' },
+  pending_cash:              { label: '💵 Pay at Counter',    cls: 'st-pending_cash' },
+  pending_bank_verification: { label: '🏦 Bank Verification', cls: 'st-pending_bank' },
+  completed:                 { label: '✓ Completed',         cls: 'st-confirmed' },
+  cancelled:                 { label: '✕ Cancelled',         cls: 'st-cancelled' },
+  refunded:                  { label: '↩ Refunded',          cls: 'st-refunded' },
 }
 
 const BookingDetails = () => {
@@ -39,8 +43,7 @@ const BookingDetails = () => {
       const response = await getBookingApi(id)
       setBooking(response.data.data)
     } catch (error) {
-      console.error('Failed to fetch booking:', error)
-      alert('Failed to load booking details')
+      toast.error('Failed to load booking details')
       navigate('/member/bookings')
     } finally {
       setLoading(false)
@@ -49,17 +52,17 @@ const BookingDetails = () => {
 
   const handleCancel = async () => {
     if (!cancelReason.trim()) {
-      alert('Please provide a cancellation reason')
+      toast.error('Please provide a cancellation reason')
       return
     }
     setCancelling(true)
     try {
       await cancelBookingApi(id, cancelReason)
-      alert('Booking cancelled successfully')
+      toast.success('Booking cancelled successfully')
       setShowCancelModal(false)
       fetchBooking()
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to cancel booking')
+      showApiError(error, 'Failed to cancel booking')
     } finally {
       setCancelling(false)
     }
@@ -89,9 +92,10 @@ const BookingDetails = () => {
     )
   }
 
-  const canCancel = ['confirmed', 'pending', 'pending_cash'].includes(booking.status)
+  const canCancel = ['confirmed', 'pending', 'pending_cash', 'pending_bank_verification'].includes(booking.status)
   const meta = STATUS_META[booking.status] || { label: booking.status, cls: '' }
   const facilityType = booking.facilityId?.type
+  const isMembership = booking.bookingType?.endsWith('_membership')
 
   return (
     <DashboardShell>
@@ -111,7 +115,7 @@ const BookingDetails = () => {
             <div>
               <h1 className="bd-hero-title">{booking.facilityId?.name || 'Booking'}</h1>
               <div className="bd-hero-meta">
-                <span className="bd-type-pill">{booking.bookingType?.replace('_', ' ')}</span>
+                <span className="bd-type-pill">{booking.bookingType?.replaceAll('_', ' ')}</span>
                 <span className={`bd-status ${meta.cls}`}>{meta.label}</span>
               </div>
             </div>
@@ -132,13 +136,25 @@ const BookingDetails = () => {
               <h2>Booking Information</h2>
             </header>
             <div className="bd-card-body">
-              <Row label="Booking ID" value={<code className="bd-code">{booking._id}</code>} />
+              <Row label="Booking ID" value={<code className="bd-code">{String(booking._id).slice(-12).toUpperCase()}</code>} />
               <Row label="Facility" value={booking.facilityId?.name || 'N/A'} />
-              <Row label="Date" value={booking.date} />
-              <Row label="Time" value={`${booking.startTime}${booking.endTime ? ` - ${booking.endTime}` : ''}`} />
-              {booking.duration && <Row label="Duration" value={`${booking.duration} hr`} />}
-              {booking.numberOfPeople && <Row label="People" value={booking.numberOfPeople} />}
+              {!isMembership && (
+                <>
+                  <Row label="Date" value={booking.date} />
+                  <Row label="Time" value={`${booking.startTime}${booking.endTime ? ` - ${booking.endTime}` : ''}`} />
+                </>
+              )}
+              {isMembership && (
+                <>
+                  <Row label="Start Date" value={booking.date} />
+                  <Row label="Duration" value={`${booking.membershipDuration || 30} days`} />
+                </>
+              )}
+              {booking.players && <Row label="Players" value={booking.players} />}
               <Row label="Status" value={<span className={`bd-status ${meta.cls}`}>{meta.label}</span>} />
+              {booking.isFreeReward && (
+                <Row label="Reward" value={<span className="bd-text-success">🎁 Free Game Used</span>} />
+              )}
             </div>
           </section>
 
@@ -149,7 +165,10 @@ const BookingDetails = () => {
               <h2>Payment Information</h2>
             </header>
             <div className="bd-card-body">
-              <Row label="Amount Paid" value={<strong>Rs {booking.amountPaid ?? 0}</strong>} />
+              <Row label="Total Amount" value={<strong>Rs {booking.totalAmount ?? booking.amountPaid ?? 0}</strong>} />
+              {booking.amountPaid > 0 && (
+                <Row label="Amount Paid" value={`Rs ${booking.amountPaid}`} />
+              )}
               {booking.advancePaid > 0 && (
                 <Row label="Advance Paid" value={`Rs ${booking.advancePaid}`} />
               )}
@@ -159,9 +178,9 @@ const BookingDetails = () => {
                   value={<span className="bd-text-danger">Rs {booking.remainingAmount}</span>}
                 />
               )}
-              <Row label="Method" value={booking.paymentMethod?.toUpperCase() || 'N/A'} />
+              <Row label="Method" value={booking.paymentMethod?.replaceAll('_', ' ').toUpperCase() || 'N/A'} />
               {booking.paymentId?._id && (
-                <Row label="Payment ID" value={<code className="bd-code">{booking.paymentId._id}</code>} />
+                <Row label="Payment ID" value={<code className="bd-code">{String(booking.paymentId._id).slice(-12).toUpperCase()}</code>} />
               )}
             </div>
           </section>
@@ -209,6 +228,24 @@ const BookingDetails = () => {
           </section>
         )}
 
+        {/* Recurring details */}
+        {booking.recurringConfig && (
+          <section className="bd-card bd-mt">
+            <header className="bd-card-head">
+              <span className="bd-accent bd-accent-blue" />
+              <h2>Recurring Schedule</h2>
+            </header>
+            <div className="bd-card-body">
+              <Row label="Days" value={(booking.recurringConfig.daysOfWeek || []).join(', ')} />
+              <Row label="From" value={booking.recurringConfig.startDate} />
+              <Row label="Until" value={booking.recurringConfig.endDate} />
+              <Row label="Total Sessions" value={booking.recurringConfig.totalSlots} />
+              <Row label="Generated" value={`${booking.recurringConfig.slotsGenerated} of ${booking.recurringConfig.totalSlots}`} />
+              <Row label="Discount" value={`${booking.recurringConfig.discountPercent}%`} />
+            </div>
+          </section>
+        )}
+
         {/* Cancellation details */}
         {booking.status === 'cancelled' && (
           <section className="bd-card bd-mt bd-card-danger">
@@ -232,9 +269,7 @@ const BookingDetails = () => {
             <div className="bd-modal" onClick={(e) => e.stopPropagation()}>
               <div className="bd-modal-head">
                 <h2>Cancel Booking?</h2>
-                <button className="bd-modal-close" onClick={() => setShowCancelModal(false)}>
-                  ×
-                </button>
+                <button className="bd-modal-close" onClick={() => setShowCancelModal(false)}>×</button>
               </div>
               <div className="bd-modal-body">
                 <p className="bd-modal-text">

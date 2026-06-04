@@ -13,6 +13,7 @@ import MemberReport         from '../features/reports/pages/MemberReport'
 import AttendanceReport     from '../features/reports/pages/AttendanceReport'
 import PaymentHistory       from '../features/payment/pages/PaymentHistory'
 import PendingApprovals     from '../features/user/pages/PendingApprovals'
+import OwnerEvents          from '../features/event/pages/OwnersEvents'
 
 const OwnerRoutes = () => (
   <Routes>
@@ -30,6 +31,7 @@ const OwnerRoutes = () => (
         <Route path="reports/attendance" element={<AttendanceReport />} />
         <Route path="payments"         element={<PaymentHistory />} />
         <Route path="approvals" element={<PendingApprovals />} />
+        <Route path="events" element={<OwnerEvents />} />
       </Route>
     </Route>
   </Routes>

@@ -17,27 +17,33 @@ const FILTERS = [
   { value: 'confirmed', label: 'Confirmed' },
   { value: 'pending', label: 'Pending' },
   { value: 'pending_cash', label: 'Pay at Counter' },
+  { value: 'pending_bank_verification', label: 'Bank Pending' },
+  { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
 ]
 
 const TYPE_LABELS = {
   futsal_slot: 'Futsal',
+  futsal_recurring: 'Futsal (Recurring)',
+  cardio_slot: 'Cardio',
   swimming_ticket: 'Swimming',
-  swimming_training: 'Training',
+  swimming_training: 'Swimming Training',
   gym_daypass: 'Gym Day Pass',
   cardio_daypass: 'Cardio Day Pass',
-  zumba_daypass: 'Zumba Day Pass',
+  zumba_enrollment: 'Zumba Class',
   gym_membership: 'Gym Membership',
   cardio_membership: 'Cardio Membership',
   zumba_membership: 'Zumba Membership',
 }
 
 const STATUS_META = {
-  confirmed:    { label: '✓ Confirmed',     cls: 'status-confirmed' },
-  pending:      { label: '⏳ Pending',       cls: 'status-pending' },
-  pending_cash: { label: '💵 Pay at Counter', cls: 'status-pending_cash' },
-  cancelled:    { label: '✕ Cancelled',     cls: 'status-cancelled' },
-  completed:    { label: '✓ Completed',     cls: 'status-confirmed' },
+  confirmed:                 { label: '✓ Confirmed',         cls: 'status-confirmed' },
+  pending:                   { label: '⏳ Pending',           cls: 'status-pending' },
+  pending_cash:              { label: '💵 Pay at Counter',    cls: 'status-pending_cash' },
+  pending_bank_verification: { label: '🏦 Bank Pending',      cls: 'status-pending_bank' },
+  completed:                 { label: '✓ Completed',         cls: 'status-completed' },
+  cancelled:                 { label: '✕ Cancelled',         cls: 'status-cancelled' },
+  refunded:                  { label: '↩ Refunded',          cls: 'status-refunded' },
 }
 
 const MyBookings = () => {
@@ -62,6 +68,13 @@ const MyBookings = () => {
     } finally {
       setLoading(false)
     }
+  }
+
+  // Helper: derive display time
+  const formatTime = (b) => {
+    if (b.bookingType?.endsWith('_membership')) return 'Full access'
+    if (b.bookingType?.endsWith('_daypass')) return 'All day'
+    return `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ''}`
   }
 
   return (
@@ -137,11 +150,9 @@ const MyBookings = () => {
                       </td>
                       <td className="mb-date">{b.date}</td>
                       <td>
-                        <span className="mb-time">
-                          {b.startTime}{b.endTime ? ` - ${b.endTime}` : ''}
-                        </span>
+                        <span className="mb-time">{formatTime(b)}</span>
                       </td>
-                      <td className="mb-amount">Rs {b.amountPaid ?? 0}</td>
+                      <td className="mb-amount">Rs {(b.totalAmount || b.amountPaid) ?? 0}</td>
                       <td>
                         <span className={`mb-status ${meta.cls}`}>{meta.label}</span>
                       </td>
@@ -159,7 +170,7 @@ const MyBookings = () => {
         ) : (
           <div className="mb-empty">
             <div className="mb-empty-icon">📅</div>
-            <h3>No {filter !== 'all' ? filter.replace('_', ' ') : ''} bookings yet</h3>
+            <h3>No {filter !== 'all' ? filter.replace(/_/g, ' ') : ''} bookings yet</h3>
             <p>Start by booking your next facility session</p>
             <Link to="/member/book" className="mb-new-btn">
               Make a booking

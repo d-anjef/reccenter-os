@@ -1,12 +1,12 @@
 ﻿import { useState, useEffect } from 'react'
-import DashboardShell          from '../../../components/layout/DashboardShell'
+import DashboardShell          from '../../../components/layout/DashboardShell.jsx'
 import FacilityFormModal       from '../components/FacilityFormModal.jsx'
 import toast                   from 'react-hot-toast'
 import {
   getFacilitiesApi,
   toggleFacilityApi,
   deleteFacilityApi,
-} from '../services/facility.api'
+} from '../services/facility.api.js'
 import '../facility.styles.css'
 
 const FACILITY_ICONS = {

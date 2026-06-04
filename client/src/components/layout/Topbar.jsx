@@ -1,6 +1,6 @@
 import { useAuth }          from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
-import { MenuIcon, BellIcon } from './LayoutIcons'
+import { MenuIcon, BellIcon } from '../layout/LayoutIcons'
 import './layout.styles.css'
 
 const Topbar = ({ onMenuClick }) => {

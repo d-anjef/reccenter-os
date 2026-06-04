@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { createBookingApi } from '../services/booking.api'
+import { showApiError } from '../../../utils/showApiError'
+import { initiateKhaltiApi, initiateEsewaApi } from '../../payment/services/payment.api'
+import PaymentMethodSelector from '../../payment/components/PaymentMethodSelector'
 
 const PRICING = { gym: 2000, cardio: 1000, zumba: 1000 }
 const FACILITY_LABELS = { gym: 'Gym', cardio: 'Cardio', zumba: 'Zumba' }
@@ -18,9 +22,11 @@ const GymMembershipForm = ({ facility }) => {
 
   const baseMonthly = formData.facilityTypes.reduce((s, t) => s + (PRICING[t] || 0), 0)
   const months = formData.duration / 30
-  const discount = formData.duration === 90 ? 0.1 : formData.duration === 180 ? 0.15 : 0
+  const discount = formData.duration === 90 ? 0.1 :
+                   formData.duration === 180 ? 0.15 :
+                   formData.duration === 365 ? 0.20 : 0
   const membershipTotal = Math.round(baseMonthly * months * (1 - discount))
-  const total = bookingType === 'daypass' ? facility.dayPassPrice || 500 : membershipTotal
+  const total = bookingType === 'daypass' ? (facility.dayPassPrice || 500) : membershipTotal
 
   const toggle = (type) => {
     setFormData((prev) => ({
@@ -33,31 +39,100 @@ const GymMembershipForm = ({ facility }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+
     if (bookingType === 'membership' && formData.facilityTypes.length === 0) {
-      alert('Please select at least one facility')
+      toast.error('Please select at least one facility')
       return
     }
+
     setLoading(true)
     try {
       const payload = {
         facilityId: facility._id,
-        bookingType:
-          bookingType === 'daypass' ? `${facility.type}_daypass` : `${facility.type}_membership`,
-        date: formData.date,
+        bookingType: bookingType === 'daypass'
+          ? `${facility.type}_daypass`
+          : `${facility.type}_membership`,
         paymentMethod: formData.paymentMethod,
       }
+
       if (bookingType === 'membership') {
         payload.facilityTypes = formData.facilityTypes
         payload.duration = formData.duration
+      } else {
+        payload.date = formData.date
       }
-      await createBookingApi(payload)
-      alert(bookingType === 'membership' ? 'Membership created!' : 'Day pass booked!')
-      navigate('/member/bookings')
-    } catch (error) {
-      alert(error.response?.data?.message || 'Booking failed')
+
+      const res = await createBookingApi(payload)
+      const result = res.data?.data
+      const booking = result?.booking
+      // For memberships, reference is the membership itself (or the booking that links to it)
+      const refType = bookingType === 'membership' ? 'membership' : 'booking'
+      const refId = bookingType === 'membership' ? result?.membership?._id : booking?._id
+      const finalAmount = result?.amount || total
+
+      // Cash → done
+      if (formData.paymentMethod === 'cash') {
+        toast.success(bookingType === 'membership' ? 'Membership created!' : 'Day pass booked!')
+        navigate('/member/bookings')
+        return
+      }
+
+      // Bank transfer → upload proof page
+      if (formData.paymentMethod === 'bank_transfer') {
+        navigate('/member/payment/bank-transfer', {
+          state: {
+            bookingId: refId,
+            referenceType: refType,
+            amount: finalAmount,
+          },
+        })
+        return
+      }
+
+      // Online gateway
+      await routePayment(formData.paymentMethod, refId, refType, finalAmount,
+        `${FACILITY_LABELS[facility.type]} ${bookingType}`)
+    } catch (err) {
+      showApiError(err, 'Booking failed')
     } finally {
       setLoading(false)
     }
+  }
+
+  const routePayment = async (method, refId, refType, amount, description) => {
+    if (method === 'khalti') {
+      const res = await initiateKhaltiApi({
+        referenceType: refType,
+        referenceId: refId,
+        amount,
+        description,
+      })
+      window.location.href = res.data.data.paymentUrl
+      return
+    }
+    if (method === 'esewa') {
+      const res = await initiateEsewaApi({
+        referenceType: refType,
+        referenceId: refId,
+        amount,
+      })
+      submitEsewaForm(res.data.data.gatewayUrl, res.data.data.formData)
+    }
+  }
+
+  const submitEsewaForm = (action, fields) => {
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = action
+    Object.entries(fields).forEach(([key, value]) => {
+      const input = document.createElement('input')
+      input.type = 'hidden'
+      input.name = key
+      input.value = value
+      form.appendChild(input)
+    })
+    document.body.appendChild(form)
+    form.submit()
   }
 
   const formattedDate = formData.date
@@ -130,6 +205,7 @@ const GymMembershipForm = ({ facility }) => {
                 <option value={30}>1 Month</option>
                 <option value={90}>3 Months (10% off)</option>
                 <option value={180}>6 Months (15% off)</option>
+                <option value={365}>1 Year (20% off)</option>
               </select>
             </div>
           </div>
@@ -159,18 +235,12 @@ const GymMembershipForm = ({ facility }) => {
       <div className="bk-divider" />
 
       <div className="bk-field">
-        <label className="bk-label">Payment method</label>
-        <div className="bk-input-wrap">
-          <select
-            className="bk-input bk-select"
-            value={formData.paymentMethod}
-            onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-          >
-            <option value="cash">Cash (Pay at counter)</option>
-            <option value="khalti">Khalti</option>
-            <option value="esewa">eSewa</option>
-          </select>
-        </div>
+        <label className="bk-label bk-label-lg">Choose payment method</label>
+        <PaymentMethodSelector
+          value={formData.paymentMethod}
+          onChange={(method) => setFormData({ ...formData, paymentMethod: method })}
+          dark
+        />
       </div>
 
       <div className="bk-summary">
@@ -185,7 +255,7 @@ const GymMembershipForm = ({ facility }) => {
               value={formData.facilityTypes.map((t) => FACILITY_LABELS[t]).join(', ') || '—'}
             />
             <SummaryRow label="Duration" value={`${formData.duration / 30} month(s)`} />
-            {discount > 0 && <SummaryRow label="Discount" value={`${discount * 100}%`} />}
+            {discount > 0 && <SummaryRow label="Discount" value={`${Math.round(discount * 100)}%`} />}
           </>
         )}
         {bookingType === 'daypass' && <SummaryRow label="Date" value={formattedDate} />}

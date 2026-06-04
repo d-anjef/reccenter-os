@@ -15,6 +15,10 @@ import PaymentFailed       from '../features/payment/pages/PaymentFailed'
 import LoyaltyRewards      from '../features/booking/pages/LoyaltyRewards'
 import BookingDetails      from '../features/booking/pages/BookingDetail'
 import MemberProfile       from '../features/member/pages/MemberProfile'
+import BankTransfer from '../features/payment/pages/BankTransfer'
+import BankTransferPage from '../features/staff/pages/BankTransferPage'
+import MyMemberships from '../features/membership/pages/MyMemberships'
+
 
 const MemberRoutes = () => (
   <Routes>
@@ -34,6 +38,9 @@ const MemberRoutes = () => (
         <Route path="profile"          element={<MemberProfile />} />  {/* ← only one */}
         <Route path="payment/success"  element={<PaymentSuccess />} />
         <Route path="payment/failed"   element={<PaymentFailed />} />
+        <Route path="payment/bank-transfer" element={<BankTransfer />} />
+        <Route path="payment/bank-transfer/:id" element={<BankTransferPage/>} />
+        <Route path="memberships" element={<MyMemberships />} />
       </Route>
     </Route>
   </Routes>

@@ -28,6 +28,7 @@ import walkinRoutes         from './modules/walkin/walkin.routes.js'
 import shiftRoutes          from './modules/shift/shift.routes.js'
 import promoRoutes          from './modules/promo/promo.routes.js'
 import ratingRoutes         from './modules/rating/rating.routes.js'
+import eventRoutes          from './modules/event/event.routes.js'
 
 
 const app = express()
@@ -99,6 +100,7 @@ app.use('/api/walkin',        walkinRoutes)
 app.use('/api/shifts',        shiftRoutes)
 app.use('/api/promos',        promoRoutes)
 app.use('/api/ratings',       ratingRoutes)
+app.use('/api/events',        eventRoutes)
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {

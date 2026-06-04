@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { createBookingApi } from '../services/booking.api'
+import { showApiError } from '../../../utils/showApiError'
+import { initiateKhaltiApi, initiateEsewaApi } from '../../payment/services/payment.api'
+import PaymentMethodSelector from '../../payment/components/PaymentMethodSelector'
+
+const TICKET_LABELS = { child: 'Child', student: 'Student', adult: 'Adult' }
+const DEFAULT_PRICES = { child: 150, student: 200, adult: 250 }
 
 const SwimmingBookingForm = ({ facility }) => {
   const navigate = useNavigate()
@@ -15,22 +22,22 @@ const SwimmingBookingForm = ({ facility }) => {
   })
   const [loading, setLoading] = useState(false)
 
-  const TICKET_LABELS = { child: 'Child', student: 'Student', adult: 'Adult' }
-  const DEFAULT_PRICES = { child: 150, student: 200, adult: 250 }
-
   const getPrice = (cat) => {
     const t = facility.ticketPricing?.find((x) => x.category === cat)
     return t?.price ?? DEFAULT_PRICES[cat]
   }
 
+  // ⭐ FIX: define `total` BEFORE handleSubmit uses it
   const calculatePrice = () => {
     if (bookingType === 'training') return 3500
     const base = getPrice(formData.ticketCategory) * formData.numberOfPeople
     let discount = 0
     if (formData.numberOfPeople >= 50) discount = 15
     else if (formData.numberOfPeople >= 10) discount = 10
-    return base - (base * discount) / 100
+    return Math.round(base - (base * discount) / 100)
   }
+
+  const total = calculatePrice()
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -43,6 +50,7 @@ const SwimmingBookingForm = ({ facility }) => {
         startTime: formData.startTime,
         paymentMethod: formData.paymentMethod,
       }
+
       if (bookingType === 'ticket') {
         payload.ticketCategory = formData.ticketCategory
         payload.numberOfPeople = formData.numberOfPeople
@@ -50,17 +58,74 @@ const SwimmingBookingForm = ({ facility }) => {
           payload.studentIdNumber = formData.studentIdNumber
         }
       }
-      await createBookingApi(payload)
-      alert('Booking created successfully!')
-      navigate('/member/bookings')
-    } catch (error) {
-      alert(error.response?.data?.message || 'Booking failed')
+
+      const res = await createBookingApi(payload)
+      const booking = res.data?.data?.booking
+      const finalAmount = res.data?.data?.amount || total
+
+      // ─── Route by payment method ─────────────────────
+      if (formData.paymentMethod === 'cash') {
+        toast.success(bookingType === 'training' ? 'Training package booked!' : 'Ticket booked!')
+        navigate('/member/bookings')
+        return
+      }
+
+      if (formData.paymentMethod === 'bank_transfer') {
+        navigate('/member/payment/bank-transfer', {
+          state: {
+            bookingId: booking._id,
+            referenceType: 'booking',
+            amount: finalAmount,
+          },
+        })
+        return
+      }
+
+      await routePayment(formData.paymentMethod, booking, finalAmount,
+        bookingType === 'training' ? 'Swimming training package' : 'Swimming ticket')
+    } catch (err) {
+      showApiError(err, 'Booking failed')
     } finally {
       setLoading(false)
     }
   }
 
-  const total = calculatePrice()
+  const routePayment = async (method, booking, amount, description) => {
+    if (method === 'khalti') {
+      const res = await initiateKhaltiApi({
+        referenceType: 'booking',
+        referenceId: booking._id,
+        amount,
+        description,
+      })
+      window.location.href = res.data.data.paymentUrl
+      return
+    }
+    if (method === 'esewa') {
+      const res = await initiateEsewaApi({
+        referenceType: 'booking',
+        referenceId: booking._id,
+        amount,
+      })
+      submitEsewaForm(res.data.data.gatewayUrl, res.data.data.formData)
+    }
+  }
+
+  const submitEsewaForm = (action, fields) => {
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = action
+    Object.entries(fields).forEach(([key, value]) => {
+      const input = document.createElement('input')
+      input.type = 'hidden'
+      input.name = key
+      input.value = value
+      form.appendChild(input)
+    })
+    document.body.appendChild(form)
+    form.submit()
+  }
+
   const formattedDate = formData.date
     ? new Date(formData.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : '—'
@@ -211,18 +276,12 @@ const SwimmingBookingForm = ({ facility }) => {
       <div className="bk-divider" />
 
       <div className="bk-field">
-        <label className="bk-label">Payment method</label>
-        <div className="bk-input-wrap">
-          <select
-            className="bk-input bk-select"
-            value={formData.paymentMethod}
-            onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-          >
-            <option value="cash">Cash (Pay at counter)</option>
-            <option value="khalti">Khalti</option>
-            <option value="esewa">eSewa</option>
-          </select>
-        </div>
+        <label className="bk-label bk-label-lg">Choose payment method</label>
+        <PaymentMethodSelector
+          value={formData.paymentMethod}
+          onChange={(method) => setFormData({ ...formData, paymentMethod: method })}
+          dark
+        />
       </div>
 
       <div className="bk-summary">

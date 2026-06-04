@@ -24,13 +24,23 @@ const buildFailureUrl = (centerId) =>
   (process.env.CLIENT_URL ?? 'http://localhost:3000') +
   '/member/payment/failed?centerId=' + centerId
 
-const confirmReferenceStatus = async (referenceType, referenceId) => {
-  if (['booking', 'ticket', 'daypass', 'enrollment'].includes(referenceType)) {
-    await Booking.findByIdAndUpdate(referenceId, { status: BOOKING_STATUS.CONFIRMED })
+const confirmReferenceStatus = async (referenceType, referenceId, paymentId) => {
+  const { handleOnlinePaymentSuccess } = await import('../booking/booking.service.js')
+
+  if (referenceType === 'booking' || referenceType === 'ticket' || referenceType === 'daypass') {
+    await handleOnlinePaymentSuccess(referenceId, paymentId)
   }
 
   if (referenceType === 'membership') {
-    await Membership.findByIdAndUpdate(referenceId, { status: 'active' })
+    // Find booking that owns this membership
+    const { default: Booking } = await import('../booking/booking.model.js')
+    const booking = await Booking.findOne({ membershipId: referenceId })
+    if (booking) {
+      await handleOnlinePaymentSuccess(booking._id, paymentId)
+    } else {
+      // Fallback: activate membership directly
+      await Membership.findByIdAndUpdate(referenceId, { status: 'active' })
+    }
   }
 }
 
@@ -100,7 +110,7 @@ export const verifyEsewa = async ({ encodedData, centerId }) => {
     gatewayResponse: result.gatewayResponse,
   })
 
-  await confirmReferenceStatus(payment.referenceType, payment.referenceId)
+  await confirmReferenceStatus(payment.referenceType, payment.referenceId, payment._id)
 
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
     await Booking.findByIdAndUpdate(payment.referenceId, {
@@ -190,7 +200,7 @@ export const verifyKhalti = async ({ pidx, centerId }) => {
     gatewayResponse: result.gatewayResponse,
   })
 
-  await confirmReferenceStatus(payment.referenceType, payment.referenceId)
+  await confirmReferenceStatus(payment.referenceType, payment.referenceId, payment._id)
 
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
     await Booking.findByIdAndUpdate(payment.referenceId, {
@@ -284,7 +294,284 @@ export const confirmCashPayment = async ({
 
   return payment
 }
+// ─────────────────────────────────────────────────────────────────────────────
+// BANK TRANSFER
+// ─────────────────────────────────────────────────────────────────────────────
 
+export const initiateBankTransfer = async ({
+  centerId, memberId, referenceType, referenceId, amount,
+}) => {
+  const vatAmount = calculateVat(amount)
+
+  const center = await Center.findById(centerId).lean()
+  const bankAccounts = (center?.paymentConfig?.bankAccounts || []).filter((b) => b.isActive)
+
+  if (bankAccounts.length === 0) {
+    throw new ApiError(400, 'This center has no bank accounts configured for bank transfer')
+  }
+
+  const payment = await Payment.create({
+    centerId,
+    memberId,
+    referenceType,
+    referenceId,
+    method   : PAYMENT_METHODS.BANK_TRANSFER,
+    amount,
+    vatAmount,
+    status   : PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+  })
+
+  // Update booking to pending_bank_verification too
+  if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+    await Booking.findByIdAndUpdate(referenceId, {
+      paymentId : payment._id,
+      status    : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+    })
+  }
+
+  return {
+    paymentId: payment._id,
+    bankAccounts,
+    amount,
+    referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
+  }
+}
+
+export const uploadBankTransferProof = async ({
+  paymentId, centerId, memberId, proofUrl, bankName, referenceNumber, notes,
+}) => {
+  const payment = await Payment.findOne({ _id: paymentId, centerId, memberId })
+  if (!payment) throw new ApiError(404, 'Payment not found')
+
+  if (payment.method !== PAYMENT_METHODS.BANK_TRANSFER) {
+    throw new ApiError(400, 'This payment is not a bank transfer')
+  }
+
+  if (payment.status === PAYMENT_STATUS.COMPLETED) {
+    throw new ApiError(400, 'Payment is already completed')
+  }
+
+  payment.bankTransferProof   = proofUrl
+  payment.bankName            = bankName
+  payment.bankReferenceNumber = referenceNumber
+  payment.bankTransferNotes   = notes ?? ''
+  payment.status              = PAYMENT_STATUS.PENDING_BANK_VERIFICATION
+  await payment.save()
+
+  return payment
+}
+
+export const getPendingBankTransfers = async (centerId, query) => {
+  const filter = {
+    centerId,
+    method: PAYMENT_METHODS.BANK_TRANSFER,
+    status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+    bankTransferProof: { $ne: null },
+  }
+
+  const totalCount = await Payment.countDocuments(filter)
+  const { skip, limit, meta } = paginate(query, totalCount)
+
+  const payments = await Payment.find(filter)
+    .populate('memberId', 'name email phone')
+    .skip(skip)
+    .limit(limit)
+    .sort({ createdAt: 1 })
+    .lean()
+
+  return { payments, meta }
+}
+
+export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
+  const payment = await Payment.findOne({ _id: paymentId, centerId })
+  if (!payment) throw new ApiError(404, 'Payment not found')
+
+  if (payment.method !== PAYMENT_METHODS.BANK_TRANSFER) {
+    throw new ApiError(400, 'This payment is not a bank transfer')
+  }
+
+  if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
+    throw new ApiError(400, 'Payment cannot be verified in current status: ' + payment.status)
+  }
+
+  if (!payment.bankTransferProof) {
+    throw new ApiError(400, 'No bank transfer proof uploaded yet')
+  }
+
+  // ─── Mark payment as completed ──────────────────────────
+  payment.status      = PAYMENT_STATUS.COMPLETED
+  payment.verifiedBy  = staffId
+  payment.verifiedAt  = new Date()
+  payment.confirmedBy = staffId
+  payment.confirmedAt = new Date()
+  await payment.save()
+
+  // ─── Confirm the linked booking/membership ──────────────
+  // Use the new unified hook that handles loyalty + recurring + membership activation
+  const { handleOnlinePaymentSuccess } = await import('../booking/booking.service.js')
+
+  if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
+    await handleOnlinePaymentSuccess(payment.referenceId, payment._id)
+  }
+
+  if (payment.referenceType === 'membership') {
+    // Find the Booking record that owns this membership
+    const booking = await Booking.findOne({ membershipId: payment.referenceId })
+    if (booking) {
+      await handleOnlinePaymentSuccess(booking._id, payment._id)
+    } else {
+      // Fallback: activate membership directly
+      await Membership.findByIdAndUpdate(payment.referenceId, {
+        status: 'active',
+        paymentId: payment._id,
+        amountPaid: payment.amount,
+      })
+    }
+  }
+
+  // ─── Send receipt email ─────────────────────────────────
+  const member = await User.findById(payment.memberId).select('name email').lean()
+  if (member?.email) {
+    try {
+      await sendPaymentReceiptEmail(member.email, member.name, payment)
+    } catch { /* non-critical */ }
+  }
+
+  // ─── Audit log ──────────────────────────────────────────
+  await auditLog({
+    centerId,
+    actorId   : staffId,
+    action    : 'BANK_TRANSFER_VERIFIED',
+    resource  : 'Payment',
+    resourceId: payment._id,
+    meta      : {
+      amount: payment.amount,
+      bankRef: payment.bankReferenceNumber,
+      memberId: payment.memberId,
+    },
+  })
+
+  return payment
+}
+
+export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason }) => {
+  const payment = await Payment.findOne({ _id: paymentId, centerId })
+  if (!payment) throw new ApiError(404, 'Payment not found')
+
+  if (payment.method !== PAYMENT_METHODS.BANK_TRANSFER) {
+    throw new ApiError(400, 'This payment is not a bank transfer')
+  }
+
+  if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
+    throw new ApiError(400, 'Payment cannot be rejected in current status: ' + payment.status)
+  }
+
+  // ─── Mark payment as rejected ───────────────────────────
+  payment.status          = PAYMENT_STATUS.REJECTED
+  payment.rejectionReason = reason
+  payment.verifiedBy      = staffId
+  payment.verifiedAt      = new Date()
+  await payment.save()
+
+  // ─── Reset booking/membership status so member can retry ─
+  if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
+    await Booking.findByIdAndUpdate(payment.referenceId, {
+      status: BOOKING_STATUS.PENDING,
+      paymentId: null,
+    })
+  }
+
+  if (payment.referenceType === 'membership') {
+    const booking = await Booking.findOne({ membershipId: payment.referenceId })
+    if (booking) {
+      await Booking.findByIdAndUpdate(booking._id, {
+        status: BOOKING_STATUS.PENDING,
+        paymentId: null,
+      })
+    }
+    await Membership.findByIdAndUpdate(payment.referenceId, {
+      status: 'pending',
+    })
+  }
+
+  // ─── Send rejection email ──────────────────────────────
+  const member = await User.findById(payment.memberId).select('name email').lean()
+  if (member?.email) {
+    try {
+      const { sendBankTransferRejectedEmail } = await import('../../shared/email/email.service.js')
+      if (sendBankTransferRejectedEmail) {
+        await sendBankTransferRejectedEmail(member.email, member.name, { reason, paymentId })
+      }
+    } catch { /* non-critical, template may not exist */ }
+  }
+
+  // ─── Audit log ──────────────────────────────────────────
+  await auditLog({
+    centerId,
+    actorId   : staffId,
+    action    : 'BANK_TRANSFER_REJECTED',
+    resource  : 'Payment',
+    resourceId: payment._id,
+    meta      : { reason, memberId: payment.memberId },
+  })
+
+  return payment
+}
+// ─────────────────────────────────────────────────────────────────────────────
+// CENTER PUBLIC PAYMENT INFO (for member-facing payment page)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const getCenterPaymentMethods = async (centerId) => {
+  const center = await Center.findById(centerId)
+    .select('paymentConfig name')
+    .lean()
+
+  if (!center) throw new ApiError(404, 'Center not found')
+
+  const config = center.paymentConfig || {}
+  const useEnvKhalti = !config.khalti?.enabled && !!process.env.KHALTI_SECRET_KEY
+  const useEnvEsewa  = !config.esewa?.enabled  && !!process.env.ESEWA_SECRET_KEY
+
+  return {
+    cash         : config.cashEnabled !== false,
+    bankTransfer : (config.bankTransferEnabled !== false) &&
+                   (config.bankAccounts || []).some((b) => b.isActive),
+    khalti       : config.khalti?.enabled || useEnvKhalti,
+    esewa        : config.esewa?.enabled  || useEnvEsewa,
+    bankAccounts : (config.bankAccounts || []).filter((b) => b.isActive),
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INVOICE GENERATION
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const generatePaymentInvoice = async (paymentId, centerId, requestingUser) => {
+  const filter = { _id: paymentId, centerId }
+  if (requestingUser.role === 'member') filter.memberId = requestingUser._id
+
+  const payment = await Payment.findOne(filter).lean()
+  if (!payment) throw new ApiError(404, 'Payment not found')
+
+  if (payment.status !== PAYMENT_STATUS.COMPLETED) {
+    throw new ApiError(400, 'Invoice only available for completed payments')
+  }
+
+  // If already generated, return existing URL
+  if (payment.invoiceUrl) return { invoiceUrl: payment.invoiceUrl }
+
+  const [member, center] = await Promise.all([
+    User.findById(payment.memberId).select('name email phone').lean(),
+    Center.findById(centerId).select('name email phone address branding').lean(),
+  ])
+
+  const { generateAndStoreInvoice } = await import('../../shared/pdf/pdf.service.js')
+  const invoiceUrl = await generateAndStoreInvoice({ payment, member, center })
+
+  await Payment.findByIdAndUpdate(paymentId, { invoiceUrl })
+
+  return { invoiceUrl }
+}
 // ─────────────────────────────────────────────────────────────────────────────
 // PROMO CODE
 // ─────────────────────────────────────────────────────────────────────────────

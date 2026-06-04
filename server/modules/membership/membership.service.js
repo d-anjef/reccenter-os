@@ -271,3 +271,38 @@ export const getPublicPlans = async (centerId) => {
 
   return { plans, total: plans.length }
 }
+
+// ─── Get member's own memberships ────────────────────────────
+export const getMyMemberships = async (memberId, centerId) => {
+  const today = new Date().toISOString().split('T')[0]
+
+  const memberships = await Membership.find({ memberId, centerId })
+    .sort({ createdAt: -1 })
+    .lean()
+
+  // Categorize
+  const active = []
+  const expired = []
+  const pending = []
+  const cancelled = []
+
+  for (const m of memberships) {
+    const isCurrentlyValid = m.startDate <= today && m.expiryDate >= today
+
+    if (m.status === 'cancelled') {
+      cancelled.push(m)
+    } else if (m.status === 'pending') {
+      pending.push(m)
+    } else if (isCurrentlyValid && m.status === 'active') {
+      // Add days remaining
+      const daysRemaining = Math.ceil(
+        (new Date(m.expiryDate) - new Date(today)) / (1000 * 60 * 60 * 24)
+      )
+      active.push({ ...m, daysRemaining })
+    } else {
+      expired.push(m)
+    }
+  }
+
+  return { active, pending, expired, cancelled }
+}

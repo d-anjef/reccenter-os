@@ -18,6 +18,7 @@ const ROLE_NAV = {
       { to: '/member/loyalty',    icon: <TagIcon />,         label: 'Rewards'     },
     ]},
     { section: 'Account', items: [
+       { to: '/member/memberships', icon: <TagIcon />,         label: 'Memberships' },
       { to: '/member/membership', icon: <TagIcon />,         label: 'Membership'  },
       { to: '/member/plans',      icon: <CreditCardIcon />,  label: 'Plans'       },
       { to: '/member/payments',   icon: <CreditCardIcon />,  label: 'Payments'    },
@@ -33,6 +34,7 @@ const ROLE_NAV = {
     { section: 'Management', items: [
       { to: '/owner/approvals',   icon: <CheckSquareIcon />, label: 'Approvals'   },
       { to: '/owner/facilities',  icon: <GridIcon />,        label: 'Facilities'  },
+      { to: '/owner/events',      icon: <CalendarIcon />,    label: 'Events'      }, 
       { to: '/owner/plans',       icon: <TagIcon />,         label: 'Plans'       },
       { to: '/owner/members',     icon: <UsersIcon />,       label: 'Members'     },
       { to: '/owner/trainers',    icon: <ActivityIcon />,    label: 'Trainers'    },
@@ -60,6 +62,8 @@ const ROLE_NAV = {
       { to: '/staff/pending-cash', icon: <CreditCardIcon />,  label: 'Pending Cash'  },
       { to: '/staff/approvals',    icon: <ClipboardIcon />,   label: 'Approvals'     },
       { to: '/staff/members',      icon: <UsersIcon />,       label: 'Members'       },
+      { to: '/staff/events',      icon: <CalendarIcon />,    label: 'Events'      }, 
+       { to: '/staff/bank-transfers',  icon: <CreditCardIcon />, label: 'Bank Transfers' },
     ]},
     { section: 'Account', items: [
       { to: '/staff/profile',      icon: <UserIcon />,        label: 'Profile'       },

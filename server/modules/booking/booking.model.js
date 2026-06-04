@@ -14,25 +14,27 @@ const rescheduleHistorySchema = new mongoose.Schema(
 
 const recurringConfigSchema = new mongoose.Schema(
   {
-    frequency    : { type: String, enum: ['weekly', 'monthly'], required: true },
-    dayOfWeek    : { type: String, enum: ['MON','TUE','WED','THU','FRI','SAT','SUN'] },
-    dayOfMonth   : { type: Number, min: 1, max: 31 },
-    startDate    : { type: String, required: true },
-    endDate      : { type: String, required: true },
-    totalSlots   : { type: Number, required: true },
+    frequency     : { type: String, enum: ['weekly', 'monthly'], required: true },
+    daysOfWeek    : { type: [String], default: [] }, // ⭐ multi-day support
+    dayOfWeek     : { type: String, default: null }, // legacy single-day (kept for compat)
+    dayOfMonth    : { type: Number, min: 1, max: 31 },
+    startDate     : { type: String, required: true },
+    endDate       : { type: String, required: true },
+    totalSlots    : { type: Number, required: true },
     slotsGenerated: { type: Number, default: 0 },
+    discountPercent: { type: Number, default: 10 },
   },
   { _id: false }
 )
 
 const groupBookingSchema = new mongoose.Schema(
   {
-    numberOfPeople: { type: Number, required: true, min: 1 },
-    basePrice     : { type: Number, required: true },
-    discountPercent: { type: Number, default: 0 },
-    discountAmount: { type: Number, default: 0 },
-    finalAmount   : { type: Number, required: true },
-    groupLeaderName: { type: String, trim: true },
+    numberOfPeople  : { type: Number, required: true, min: 1 },
+    basePrice       : { type: Number, required: true },
+    discountPercent : { type: Number, default: 0 },
+    discountAmount  : { type: Number, default: 0 },
+    finalAmount     : { type: Number, required: true },
+    groupLeaderName : { type: String, trim: true },
     groupLeaderPhone: { type: String, trim: true },
   },
   { _id: false }
@@ -45,16 +47,22 @@ const bookingSchema = new mongoose.Schema(
     memberId  : { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 
     bookingType: {
-      type    : String,
-      enum    : [
-        'futsal_slot',
-        'cardio_slot',
-        'swimming_ticket',
-        'swimming_training',
-        'gym_daypass',
-        'cardio_daypass',
+      type: String,
+      enum: [
+        // Slot-based
+        'futsal_slot', 'cardio_slot',
+        // Swimming
+        'swimming_ticket', 'swimming_training',
+        // Day passes
+        'gym_daypass', 'cardio_daypass',
+        // Memberships ⭐ NEW
+        'gym_membership', 'cardio_membership', 'zumba_membership',
+        // Enrollment
         'zumba_enrollment',
-        'blocked'
+        // Recurring parent ⭐ NEW
+        'futsal_recurring',
+        // System
+        'blocked',
       ],
       required: true,
     },
@@ -77,6 +85,10 @@ const bookingSchema = new mongoose.Schema(
       expiryDate     : { type: String, default: null },
     },
 
+    // ⭐ NEW: link to membership (so memberships appear in My Bookings)
+    membershipId: { type: mongoose.Schema.Types.ObjectId, ref: 'Membership', default: null },
+    membershipDuration: { type: Number, default: null }, // days
+
     scheduleId      : { type: mongoose.Schema.Types.ObjectId, ref: 'ClassSchedule', default: null },
     waitlistPosition: { type: Number, default: null },
 
@@ -91,10 +103,13 @@ const bookingSchema = new mongoose.Schema(
     amountPaid      : { type: Number, default: 0 },
     advancePaid     : { type: Number, default: 0 },
     remainingAmount : { type: Number, default: 0 },
+    totalAmount     : { type: Number, default: 0 }, // ⭐ NEW: full price (separate from amountPaid)
 
     isRecurring     : { type: Boolean, default: false },
     parentBookingId : { type: mongoose.Schema.Types.ObjectId, ref: 'Booking', default: null },
     recurringConfig : { type: recurringConfigSchema, default: null },
+
+    isFreeReward    : { type: Boolean, default: false }, // ⭐ NEW: marks free game bookings
 
     rescheduledFrom : { type: [rescheduleHistorySchema], default: [] },
     rescheduleCount : { type: Number, default: 0 },
@@ -118,12 +133,16 @@ bookingSchema.index({ status : 1 })
 bookingSchema.index({ centerId : 1, status: 1 })
 bookingSchema.index({ parentBookingId: 1 })
 
+// ⭐ Unique active slot includes pending_bank_verification
 bookingSchema.index(
   { facilityId: 1, date: 1, startTime: 1 },
   {
-    unique : true,
-    partialFilterExpression: { status: { $in: ['confirmed','pending','pending_cash'] } },
-    name : 'unique_active_slot',
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['confirmed','pending','pending_cash','pending_bank_verification'] },
+      bookingType: { $nin: ['gym_membership','cardio_membership','zumba_membership','futsal_recurring'] },
+    },
+    name: 'unique_active_slot',
   }
 )
 

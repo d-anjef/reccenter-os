@@ -43,6 +43,15 @@ const paymentSchema = new mongoose.Schema(
     failureReason  : { type: String, default: null },
     vatAmount      : { type: Number, default: 0 },
     vatPercent     : { type: Number, default: 13 },
+
+    // ─── Bank Transfer fields ──────────────────────────────
+    bankTransferProof  : { type: String, default: null },
+    bankReferenceNumber: { type: String, default: null },
+    bankName           : { type: String, default: null },
+    bankTransferNotes  : { type: String, default: null },
+    verifiedBy         : { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    verifiedAt         : { type: Date, default: null },
+    rejectionReason    : { type: String, default: null },
   },
   { timestamps: true }
 )

@@ -49,3 +49,81 @@ export const markRefunded = asyncHandler(async (req, res) => {
   const payment = await paymentService.markPaymentRefunded(req.params.id, req.tenant._id, req.user._id)
   res.status(200).json(new ApiResponse(200, 'Payment marked as refunded', payment))
 })
+
+// ─── Bank Transfer ───────────────────────────────────────────
+import { uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
+
+export const initiateBankTransfer = asyncHandler(async (req, res) => {
+  const { referenceType, referenceId, amount } = req.body
+  const result = await paymentService.initiateBankTransfer({
+    centerId: req.tenant._id,
+    memberId: req.user._id,
+    referenceType, referenceId, amount,
+  })
+  res.status(200).json(new ApiResponse(200, 'Bank transfer initiated', result))
+})
+
+export const uploadBankTransferProof = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, 'Proof image is required')
+
+  const { bankName, referenceNumber, notes } = req.body
+
+  if (!bankName) throw new ApiError(400, 'Bank name is required')
+  if (!referenceNumber) throw new ApiError(400, 'Reference number is required')
+
+  // Upload to Cloudinary
+  const result = await uploadBufferToCloudinary(req.file.buffer, 'bank-proofs', {
+    public_id: 'proof_' + req.params.id,
+    overwrite: true,
+  })
+
+  const payment = await paymentService.uploadBankTransferProof({
+    paymentId      : req.params.id,
+    centerId       : req.tenant._id,
+    memberId       : req.user._id,
+    proofUrl       : result.secure_url,
+    bankName,
+    referenceNumber,
+    notes,
+  })
+
+  res.status(200).json(new ApiResponse(200, 'Proof uploaded successfully', payment))
+})
+
+export const getPendingBankTransfers = asyncHandler(async (req, res) => {
+  const result = await paymentService.getPendingBankTransfers(req.tenant._id, req.query)
+  res.status(200).json(new ApiResponse(200, 'Pending transfers retrieved', result))
+})
+
+export const verifyBankTransfer = asyncHandler(async (req, res) => {
+  const payment = await paymentService.verifyBankTransfer({
+    paymentId: req.params.id,
+    centerId : req.tenant._id,
+    staffId  : req.user._id,
+  })
+  res.status(200).json(new ApiResponse(200, 'Bank transfer verified', payment))
+})
+
+export const rejectBankTransfer = asyncHandler(async (req, res) => {
+  const payment = await paymentService.rejectBankTransfer({
+    paymentId: req.params.id,
+    centerId : req.tenant._id,
+    staffId  : req.user._id,
+    reason   : req.body.reason,
+  })
+  res.status(200).json(new ApiResponse(200, 'Bank transfer rejected', payment))
+})
+
+// ─── Payment Methods (public for member) ─────────────────────
+export const getCenterPaymentMethods = asyncHandler(async (req, res) => {
+  const result = await paymentService.getCenterPaymentMethods(req.tenant._id)
+  res.status(200).json(new ApiResponse(200, 'Payment methods retrieved', result))
+})
+
+// ─── Invoice ─────────────────────────────────────────────────
+export const getInvoice = asyncHandler(async (req, res) => {
+  const result = await paymentService.generatePaymentInvoice(
+    req.params.id, req.tenant._id, req.user
+  )
+  res.status(200).json(new ApiResponse(200, 'Invoice ready', result))
+})
