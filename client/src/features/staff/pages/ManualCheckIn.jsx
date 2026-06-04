@@ -5,7 +5,15 @@ import CheckInModal from '../components/CheckInModal'
 import '../styles/staff.styles.css'
 
 const ManualCheckIn = () => {
-  const [selectedId, setSelectedId] = useState(null)
+  const [target, setTarget] = useState(null) // { memberId, searchQuery }
+
+  const handleSelect = (member) => {
+    // searchQuery: use email (unique, exact match works on backend regex)
+    setTarget({
+      memberId: member._id,
+      searchQuery: member.email || member.phone || member.name,
+    })
+  }
 
   return (
     <DashboardShell>
@@ -18,7 +26,7 @@ const ManualCheckIn = () => {
         </div>
 
         <div className="st-checkin-card">
-          <MemberSearchInput onSelect={(m) => setSelectedId(m._id)} />
+          <MemberSearchInput onSelect={handleSelect} />
 
           <div className="st-checkin-hint">
             <strong>💡 Tip:</strong> Ask the member for their name, registered email, or
@@ -26,11 +34,13 @@ const ManualCheckIn = () => {
           </div>
         </div>
 
-        {selectedId && (
+        {target && (
           <CheckInModal
-            memberId={selectedId}
-            onClose={() => setSelectedId(null)}
-            onSuccess={() => setSelectedId(null)}
+            mode="manual"
+            memberId={target.memberId}
+            searchQuery={target.searchQuery}
+            onClose={() => setTarget(null)}
+            onSuccess={() => setTarget(null)}
           />
         )}
       </div>

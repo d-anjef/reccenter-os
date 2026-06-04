@@ -100,12 +100,20 @@ const TodaysBookings = () => {
         )}
 
         {checkInTarget && (
-          <CheckInModal
-            memberId={checkInTarget.memberId?._id || checkInTarget.memberId}
-            bookingId={checkInTarget._id}
-            onClose={() => setCheckInTarget(null)}
-            onSuccess={load}
-          />
+  <CheckInModal
+    mode="manual"
+    memberId={checkInTarget.memberId?._id || checkInTarget.memberId}
+    searchQuery={
+      checkInTarget.memberId?.email ||
+      checkInTarget.memberId?.phone ||
+      checkInTarget.memberId?.name
+    }
+    bookingId={checkInTarget._id}
+    suggestedFacilityId={checkInTarget.facilityId?._id || checkInTarget.facilityId}
+    onClose={() => setCheckInTarget(null)}
+    onSuccess={load}
+  />
+
         )}
       </div>
     </DashboardShell>

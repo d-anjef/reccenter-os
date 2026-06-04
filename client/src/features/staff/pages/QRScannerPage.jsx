@@ -9,7 +9,7 @@ const SCANNER_ID = 'qr-reader'
 
 const QRScannerPage = () => {
   const [scanning, setScanning] = useState(false)
-  const [memberId, setMemberId] = useState(null)
+  const [scanData, setScanData] = useState(null) // { qrPayload, memberId }
   const [error, setError] = useState(null)
   const scannerRef = useRef(null)
 
@@ -51,16 +51,27 @@ const QRScannerPage = () => {
     setScanning(false)
   }
 
- const handleScan = async (text) => {
-  // Expected format: "member:{24-char ObjectId}"
-  const match = text.match(/^member:([a-f0-9]{24})$/i)
-  if (!match) {
-    toast.error('Invalid or unrecognized QR code')
-    return
+  const handleScan = async (text) => {
+    // Backend expects JSON: {"userId":"...","centerId":"...","type":"member_checkin"}
+    let parsed
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      toast.error('Invalid QR code format')
+      return
+    }
+
+    if (parsed.type !== 'member_checkin' || !parsed.userId) {
+      toast.error('Not a valid member QR code')
+      return
+    }
+
+    await stopScanner()
+    setScanData({
+      qrPayload: text,
+      memberId: parsed.userId,
+    })
   }
-  await stopScanner()
-  setMemberId(match[1])
-}
 
   useEffect(() => {
     return () => { stopScanner() }
@@ -125,11 +136,16 @@ const QRScannerPage = () => {
           </div>
         </div>
 
-        {memberId && (
+        {scanData && (
           <CheckInModal
-            memberId={memberId}
-            onClose={() => { setMemberId(null); startScanner() }}
-            onSuccess={() => setMemberId(null)}
+            mode="qr"
+            qrPayload={scanData.qrPayload}
+            memberId={scanData.memberId}
+            onClose={() => {
+              setScanData(null)
+              startScanner()
+            }}
+            onSuccess={() => setScanData(null)}
           />
         )}
       </div>

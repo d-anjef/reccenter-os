@@ -26,12 +26,29 @@ export const approveMemberApi = (memberId) =>
 export const rejectMemberApi = (memberId, reason) =>
   axiosInstance.patch(`/auth/members/${memberId}/reject`, { reason })
 
+// ─── Facilities (for check-in facility picker) ───────────────
+export const getFacilitiesApi = () =>
+  axiosInstance.get('/facilities')
+
 // ─── Attendance ──────────────────────────────────────────────
-export const checkInMemberApi = (memberId, bookingId = null) =>
-  axiosInstance.post('/attendance/check-in', { memberId, bookingId })
+export const qrCheckInApi = (qrPayload, facilityId, bookingId = null) =>
+  axiosInstance.post('/attendance/qr-checkin', {
+    qrPayload,
+    facilityId,
+    bookingId,
+  })
 
-export const checkOutMemberApi = (attendanceId) =>
-  axiosInstance.post(`/attendance/${attendanceId}/check-out`)
+export const manualCheckInApi = (searchQuery, facilityId) =>
+  axiosInstance.post('/attendance/manual-checkin', {
+    searchQuery,
+    facilityId,
+  })
 
-export const getTodayAttendanceApi = () =>
-  axiosInstance.get('/attendance/today')
+export const checkOutApi = (attendanceId) =>
+  axiosInstance.patch(`/attendance/${attendanceId}/checkout`)
+
+export const getAttendanceApi = (params) =>
+  axiosInstance.get('/attendance', { params })
+
+export const getFacilityOccupancyApi = (facilityId) =>
+  axiosInstance.get(`/attendance/occupancy/${facilityId}`)

@@ -29,28 +29,28 @@ const MemberProfile = () => {
   }, [])
 
   const fetchData = async () => {
-    setLoading(true)
-    try {
-      const [membershipsRes, attendanceRes] = await Promise.allSettled([
-        axiosInstance.get('/members/membership'),
-        axiosInstance.get('/members/attendance?limit=30'),
-      ])
+  setLoading(true)
+  try {
+    const [membershipsRes, attendanceRes] = await Promise.allSettled([
+      axiosInstance.get('/memberships/me').catch(() => ({})), // placeholder if not built
+      axiosInstance.get('/attendance', { params: { limit: 30 } }),
+    ])
 
-      if (membershipsRes.status === 'fulfilled') {
-        const data = membershipsRes.value.data?.data
-        setMemberships(Array.isArray(data?.memberships) ? data.memberships : Array.isArray(data) ? data : [])
-      }
-
-      if (attendanceRes.status === 'fulfilled') {
-        const data = attendanceRes.value.data?.data
-        setAttendance(Array.isArray(data?.attendance) ? data.attendance : Array.isArray(data) ? data : [])
-      }
-    } catch (error) {
-      console.error('Failed to fetch profile data:', error)
-    } finally {
-      setLoading(false)
+    if (membershipsRes.status === 'fulfilled') {
+      const data = membershipsRes.value.data?.data
+      setMemberships(Array.isArray(data?.memberships) ? data.memberships : Array.isArray(data) ? data : [])
     }
+
+    if (attendanceRes.status === 'fulfilled') {
+      const data = attendanceRes.value.data?.data
+      setAttendance(Array.isArray(data?.attendance) ? data.attendance : [])
+    }
+  } catch (error) {
+    console.error('Failed to fetch profile data:', error)
+  } finally {
+    setLoading(false)
   }
+}
 
   const handleDownloadQR = () => {
     const svg = qrRef.current?.querySelector('svg')
@@ -78,7 +78,13 @@ const MemberProfile = () => {
     img.src = 'data:image/svg+xml;base64,' + btoa(svgData)
   }
 
-  const qrValue = user?._id ? `member:${user._id}` : ''
+ const qrValue = user?._id && user?.centerId
+  ? JSON.stringify({
+      userId: user._id,
+      centerId: user.centerId,
+      type: 'member_checkin',
+    })
+  : ''
   const initials = user?.name
     ?.split(' ')
     .map((w) => w[0])

@@ -1307,3 +1307,60 @@ a.st-stat:hover {
   .st-cash-grid,
   .st-approval-grid { grid-template-columns: 1fr; }
 }
+
+/* ─── Check-in facility picker (inside modal) ─── */
+.st-checkin-facility-block {
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.st-checkin-label {
+  display: block;
+  font-size: 0.813rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 0.75rem;
+}
+
+.st-checkin-facility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.5rem;
+}
+
+.st-checkin-facility {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.875rem 0.5rem;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 0.625rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: inherit;
+}
+
+.st-checkin-facility:hover {
+  border-color: #cbd5e1;
+  background: white;
+}
+
+.st-checkin-facility.is-selected {
+  border-color: #4f46e5;
+  background: #eef2ff;
+}
+
+.st-checkin-facility-icon {
+  font-size: 1.5rem;
+}
+
+.st-checkin-facility-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #0f172a;
+  text-transform: capitalize;
+  text-align: center;
+}
