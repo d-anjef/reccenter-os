@@ -1,75 +1,102 @@
-:root {
-  /* ── Brand Colors ───────────────────────────────── */
-  --color-primary        : #0f766e;
-  --color-primary-light  : #14b8a6;
-  --color-primary-dark   : #0d5c56;
-  --color-accent         : #f59e0b;
-  --color-accent-light   : #fbbf24;
+/* ═══════════════════════════════════════════════════════════════
+   RECCENTEROS — Design Tokens
+   White/Black premium SaaS palette
+   ═══════════════════════════════════════════════════════════════ */
 
-  /* ── Background ─────────────────────────────────── */
-  --color-bg             : #0f172a;
-  --color-surface        : #1e293b;
-  --color-surface-2      : #273449;
-  --color-surface-3      : #334155;
-  --color-border         : #334155;
+:root {
+  /* ── Fonts ──────────────────────────────────────── */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+               Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'SF Mono', Monaco, Consolas, 'Liberation Mono', monospace;
+
+  /* ── Backgrounds ────────────────────────────────── */
+  --color-bg:          #ffffff;
+  --color-surface:     #ffffff;
+  --color-surface-2:   #f7f7f7;
+  --color-surface-3:   #ededed;
 
   /* ── Text ───────────────────────────────────────── */
-  --color-text           : #f1f5f9;
-  --color-text-muted     : #94a3b8;
-  --color-text-faint     : #475569;
+  --color-text:        #0a0a0a;
+  --color-text-soft:   #2a2a2a;
+  --color-text-muted:  #6a6a6a;
+  --color-text-faint:  #8a8a8a;
 
-  /* ── Status Colors ──────────────────────────────── */
-  --color-success        : #22c55e;
-  --color-success-bg     : #052e16;
-  --color-danger         : #ef4444;
-  --color-danger-bg      : #1c0b0b;
-  --color-warning        : #f59e0b;
-  --color-warning-bg     : #1c1a10;
-  --color-info           : #3b82f6;
-  --color-info-bg        : #0c1a3a;
+  /* ── Borders ────────────────────────────────────── */
+  --color-border:        #ededed;
+  --color-border-strong: #c0c0c0;
 
-  /* ── Border Radius ──────────────────────────────── */
-  --radius-xs            : 4px;
-  --radius-sm            : 6px;
-  --radius-md            : 12px;
-  --radius-lg            : 16px;
-  --radius-xl            : 24px;
-  --radius-full          : 9999px;
+  /* ── Brand / Primary (legacy compat) ────────────── */
+  --color-primary:        #0a0a0a;
+  --color-primary-dark:   #000000;
+  --color-primary-light:  #2a2a2a;
 
-  /* ── Shadows ────────────────────────────────────── */
-  --shadow-sm            : 0 1px 4px rgba(0,0,0,0.2);
-  --shadow-card          : 0 4px 24px rgba(0,0,0,0.3);
-  --shadow-lg            : 0 8px 40px rgba(0,0,0,0.4);
+  /* ── Accent ─────────────────────────────────────── */
+  --color-accent:        #f59e0b;
+  --color-accent-light:  #fcd34d;
 
-  /* ── Typography ─────────────────────────────────── */
-  --font-heading         : 'Syne', 'Inter', sans-serif;
-  --font-body            : 'DM Sans', 'Inter', sans-serif;
-  --font-mono            : 'JetBrains Mono', monospace;
+  /* ── Semantic Colors ────────────────────────────── */
+  --color-success:        #16a34a;
+  --color-success-hover:  #15803d;
+  --color-success-bg:     #f0fdf4;
+  --color-success-border: #bbf7d0;
 
-  /* ── Spacing ────────────────────────────────────── */
-  --space-1              : 4px;
-  --space-2              : 8px;
-  --space-3              : 12px;
-  --space-4              : 16px;
-  --space-5              : 20px;
-  --space-6              : 24px;
-  --space-8              : 32px;
-  --space-10             : 40px;
-  --space-12             : 48px;
-  --space-16             : 64px;
+  --color-danger:         #dc2626;
+  --color-danger-hover:   #b91c1c;
+  --color-danger-bg:      #fef2f2;
+  --color-danger-border:  #fecaca;
+
+  --color-warning:        #d97706;
+  --color-warning-hover:  #b45309;
+  --color-warning-bg:     #fef3c7;
+  --color-warning-border: #fde68a;
+
+  --color-info:           #2563eb;
+  --color-info-hover:     #1d4ed8;
+  --color-info-bg:        #eff6ff;
+  --color-info-border:    #dbeafe;
+
+  /* ── Spacing (4px grid) ─────────────────────────── */
+  --space-0:  0;
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-7:  28px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* ── Radii ──────────────────────────────────────── */
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   16px;
+  --radius-xl:   20px;
+  --radius-2xl:  28px;
+  --radius-full: 9999px;
+
+  /* ── Shadows (very subtle for white bg) ─────────── */
+  --shadow-card:        0 1px 3px rgba(0, 0, 0, 0.04),
+                        0 1px 2px rgba(0, 0, 0, 0.03);
+  --shadow-card-hover:  0 4px 12px rgba(0, 0, 0, 0.06),
+                        0 2px 4px rgba(0, 0, 0, 0.04);
+  --shadow-lg:          0 10px 30px rgba(0, 0, 0, 0.08);
+  --shadow-xl:          0 20px 50px rgba(0, 0, 0, 0.12);
 
   /* ── Transitions ────────────────────────────────── */
-  --transition-fast      : 150ms ease;
-  --transition-base      : 250ms ease;
-  --transition-slow      : 400ms ease;
+  --transition-fast: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition:      300ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: 500ms cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── Layout ─────────────────────────────────────── */
-  --sidebar-width        : 260px;
-  --topbar-height        : 64px;
-  --content-max-width    : 1280px;
-
-  --sidebar-width    : 260px;
-  --topbar-height    : 64px;
-  --content-max-width: 1400px;
-
+  /* ── Z-index scale ──────────────────────────────── */
+  --z-base:      1;
+  --z-dropdown:  100;
+  --z-sticky:    200;
+  --z-overlay:   500;
+  --z-modal:     1000;
+  --z-toast:     2000;
+  --z-tooltip:   3000;
 }

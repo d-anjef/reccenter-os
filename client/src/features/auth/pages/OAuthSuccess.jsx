@@ -1,13 +1,11 @@
+// client/src/features/auth/pages/OAuthSuccess.jsx
+
 import { useEffect }       from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth }         from '../../../context/AuthContext'
 import axiosInstance        from '../../../services/axiosInstance'
+import '../auth.styles.css'
 
-/**
- * Landing page after OAuth redirect.
- * Backend redirects to /auth/oauth-success?token=xxx
- * We store the token and fetch user profile.
- */
 const OAuthSuccess = () => {
   const [searchParams] = useSearchParams()
   const navigate       = useNavigate()
@@ -24,14 +22,13 @@ const OAuthSuccess = () => {
     const fetchUserAndLogin = async () => {
       try {
         localStorage.setItem('accessToken', token)
-
         const response = await axiosInstance.get('/users/me')
         const user     = response.data.data
 
         login(user, token)
 
         const redirectMap = {
-          superadmin: '/admin/dashboard',
+          superadmin: '/admin/overview',
           owner     : '/owner/dashboard',
           staff     : '/staff/dashboard',
           member    : '/member/dashboard',
@@ -48,19 +45,40 @@ const OAuthSuccess = () => {
   }, [])
 
   return (
-    <div style={{
-      minHeight      : '100vh',
-      display        : 'flex',
-      alignItems     : 'center',
-      justifyContent : 'center',
-      background     : 'var(--color-bg)',
-      flexDirection  : 'column',
-      gap            : '16px',
-    }}>
-      <div className="spinner spinner-primary" style={{ width: 40, height: 40 }} />
-      <p style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>
-        Completing sign in...
-      </p>
+    <div className="oauth-success-page">
+      <div className="oauth-success-card">
+        <div className="oauth-success-brand">
+          <div className="oauth-success-mark">R</div>
+          <span>RecCenterOS</span>
+        </div>
+
+        <div className="oauth-success-spinner-wrap">
+          <div className="oauth-success-spinner" />
+          <div className="oauth-success-pulse" />
+        </div>
+
+        <h2 className="oauth-success-title">Signing you in...</h2>
+        <p className="oauth-success-sub">
+          We&apos;re verifying your account and preparing your dashboard.
+        </p>
+
+        <div className="oauth-success-steps">
+          <div className="oauth-step oauth-step-done">
+            <span className="oauth-step-dot">✓</span>
+            <span>Authenticated with Google</span>
+          </div>
+          <div className="oauth-step oauth-step-active">
+            <span className="oauth-step-dot">
+              <span className="oauth-step-loader" />
+            </span>
+            <span>Loading your profile</span>
+          </div>
+          <div className="oauth-step">
+            <span className="oauth-step-dot">○</span>
+            <span>Redirecting to dashboard</span>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

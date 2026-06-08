@@ -1,5 +1,4 @@
 // client/src/features/auth/pages/Register.jsx
-// Business owner registration only — reccenteros.com
 
 import { useState }           from 'react'
 import { Link, useNavigate }  from 'react-router-dom'
@@ -8,10 +7,16 @@ import { yupResolver }        from '@hookform/resolvers/yup'
 import * as yup               from 'yup'
 import toast                  from 'react-hot-toast'
 import { registerCompanyApi } from '../services/auth.api'
+import AuthLayout             from '../components/AuthLayout'
+import { RegisterVisual }     from '../components/AuthVisual'
+import {
+  FloatingInput,
+  PrimaryButton,
+  Alert,
+} from '../components/AuthFormElements'
 import {
   MailIcon, LockIcon, UserIcon, PhoneIcon,
   BuildingIcon, MapPinIcon,
-  EyeIcon, EyeOffIcon, AlertCircleIcon,
 } from '../components/AuthIcons'
 import '../auth.styles.css'
 
@@ -39,14 +44,20 @@ const schema = yup.object({
 const Register = () => {
   const navigate = useNavigate()
 
-  const [showPassword, setShowPassword]             = useState(false)
   const [isLoading, setIsLoading]                   = useState(false)
   const [serverError, setServerError]               = useState('')
   const [selectedFacilities, setSelectedFacilities] = useState([])
   const [facilityError, setFacilityError]           = useState('')
+  const [step, setStep]                             = useState(1)
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const {
+    register,
+    handleSubmit,
+    trigger,
+    formState: { errors },
+  } = useForm({
     resolver: yupResolver(schema),
+    mode: 'onBlur',
   })
 
   const toggleFacility = (id) => {
@@ -54,6 +65,19 @@ const Register = () => {
     setSelectedFacilities((prev) =>
       prev.includes(id) ? prev.filter((f) => f !== id) : [...prev, id]
     )
+  }
+
+  // Step 1 → 2 — validate step 1 fields first
+  const handleNext = async () => {
+    const valid = await trigger([
+      'ownerName',
+      'companyName',
+      'email',
+      'phone',
+      'city',
+      'address',
+    ])
+    if (valid) setStep(2)
   }
 
   const onSubmit = async (data) => {
@@ -86,7 +110,6 @@ const Register = () => {
           isCompany: true,
         },
       })
-
     } catch (error) {
       setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
     } finally {
@@ -95,306 +118,208 @@ const Register = () => {
   }
 
   return (
-    <div className="auth-page">
+    <AuthLayout brandPanel={<RegisterVisual />}>
+      {/* Eyebrow + Step indicator */}
+      <div className="auth-eyebrow-row">
+        <div className="auth-eyebrow">Register your center</div>
+        <div className="auth-step-pill">Step {step} of 2</div>
+      </div>
 
-      {/* ── Left Hero Panel ──────────────────────────────────────────── */}
-      <div className="auth-hero">
+      {/* Heading */}
+      <h1 className="auth-heading">
+        Start your<br />
+        <span className="auth-heading-accent">14-day free trial</span>
+      </h1>
 
-        {/* Floating orb */}
-        <div className="auth-hero-orb-mid" />
+      <p className="auth-subheading">
+        {step === 1
+          ? 'Tell us about you and your center.'
+          : 'Set a secure password and pick your facilities.'}
+      </p>
 
-        {/* Brand */}
-        <div className="auth-hero-brand">
-          <div className="auth-hero-brand-icon">🏋️</div>
-          <div className="auth-hero-brand-name">RecCenterOS</div>
+      {/* Progress bar */}
+      <div className="auth-progress">
+        <div className={`auth-progress-step ${step >= 1 ? 'active' : ''}`}>
+          <div className="auth-progress-dot">1</div>
+          <span className="auth-progress-label">Your details</span>
         </div>
-
-        {/* Main body */}
-        <div className="auth-hero-content">
-          <div className="auth-hero-badge">
-            <div className="auth-hero-badge-dot" />
-            Business registration
-          </div>
-
-          <h1>
-            Launch your<br />
-            center <span>in minutes</span>
-          </h1>
-
-          <p>
-            Register your recreational center and get a complete
-            management platform set up automatically.
-          </p>
-
-          <div className="auth-hero-features">
-            <div className="auth-hero-feature">
-              <div className="auth-hero-feature-icon">⚡</div>
-              <span className="auth-hero-feature-text">Auto-generated staff accounts</span>
-            </div>
-            <div className="auth-hero-feature">
-              <div className="auth-hero-feature-icon">💳</div>
-              <span className="auth-hero-feature-text">Esewa &amp; Khalti payments ready</span>
-            </div>
-            <div className="auth-hero-feature">
-              <div className="auth-hero-feature-icon">📊</div>
-              <span className="auth-hero-feature-text">Revenue &amp; utilization reports</span>
-            </div>
-            <div className="auth-hero-feature">
-              <div className="auth-hero-feature-icon">🌐</div>
-              <span className="auth-hero-feature-text">Custom subdomain instantly</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats row */}
-        <div className="auth-hero-stats">
-          <div className="auth-hero-stat">
-            <div className="auth-hero-stat-num">500+</div>
-            <div className="auth-hero-stat-label">Centers</div>
-          </div>
-          <div className="auth-hero-stat">
-            <div className="auth-hero-stat-num">Free</div>
-            <div className="auth-hero-stat-label">To start</div>
-          </div>
-          <div className="auth-hero-stat">
-            <div className="auth-hero-stat-num">5 min</div>
-            <div className="auth-hero-stat-label">Setup</div>
-          </div>
+        <div className={`auth-progress-line ${step >= 2 ? 'active' : ''}`} />
+        <div className={`auth-progress-step ${step >= 2 ? 'active' : ''}`}>
+          <div className="auth-progress-dot">2</div>
+          <span className="auth-progress-label">Secure &amp; setup</span>
         </div>
       </div>
 
-      {/* ── Right Form Panel ─────────────────────────────────────────── */}
-      <div className="auth-form-panel">
-        <div className="auth-card auth-card-wide">
+      {/* Server error */}
+      {serverError && <Alert>{serverError}</Alert>}
 
-          <div className="auth-brand">
-            <div className="auth-brand-icon">🏋️</div>
-            <div className="auth-brand-name">RecCenterOS</div>
+      {/* ─── STEP 1 ─── */}
+      {step === 1 && (
+        <form
+          className="auth-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleNext()
+          }}
+          noValidate
+        >
+          <div className="auth-grid-2">
+            <FloatingInput
+              label="Your name"
+              icon={<UserIcon />}
+              autoFocus
+              autoComplete="name"
+              error={errors.ownerName?.message}
+              {...register('ownerName')}
+            />
+            <FloatingInput
+              label="Center name"
+              icon={<BuildingIcon />}
+              error={errors.companyName?.message}
+              {...register('companyName')}
+            />
           </div>
 
-          <h1 className="auth-heading">Register your center ✨</h1>
-          <p className="auth-subheading">
-            Set up your recreational center in a few quick steps
+          <FloatingInput
+            label="Email address"
+            type="email"
+            icon={<MailIcon />}
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register('email')}
+          />
+
+          <div className="auth-grid-2">
+            <FloatingInput
+              label="Phone (optional)"
+              type="tel"
+              icon={<PhoneIcon />}
+              autoComplete="tel"
+              error={errors.phone?.message}
+              {...register('phone')}
+            />
+            <FloatingInput
+              label="City (optional)"
+              icon={<MapPinIcon />}
+              autoComplete="address-level2"
+              error={errors.city?.message}
+              {...register('city')}
+            />
+          </div>
+
+          <FloatingInput
+            label="Address (optional)"
+            icon={<MapPinIcon />}
+            autoComplete="street-address"
+            error={errors.address?.message}
+            {...register('address')}
+          />
+
+          <PrimaryButton type="submit">
+            Continue →
+          </PrimaryButton>
+        </form>
+      )}
+
+      {/* ─── STEP 2 ─── */}
+      {step === 2 && (
+        <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          <div className="auth-grid-2">
+            <FloatingInput
+              label="Password"
+              type="password"
+              icon={<LockIcon />}
+              autoComplete="new-password"
+              autoFocus
+              error={errors.password?.message}
+              {...register('password')}
+            />
+            <FloatingInput
+              label="Confirm password"
+              type="password"
+              icon={<LockIcon />}
+              autoComplete="new-password"
+              error={errors.confirmPassword?.message}
+              {...register('confirmPassword')}
+            />
+          </div>
+
+          {/* Facility Picker */}
+          <div className="auth-facility-section">
+            <div className="auth-facility-header">
+              <label className="auth-facility-label">
+                Select your facilities
+                <span className="auth-required">*</span>
+              </label>
+              <span className="auth-facility-count">
+                {selectedFacilities.length} selected
+              </span>
+            </div>
+
+            <div className="auth-facility-grid">
+              {FACILITIES.map((f) => {
+                const selected = selectedFacilities.includes(f.id)
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={`auth-facility-card ${selected ? 'selected' : ''}`}
+                    onClick={() => toggleFacility(f.id)}
+                    aria-pressed={selected}
+                  >
+                    <span className="auth-facility-icon">{f.icon}</span>
+                    <span className="auth-facility-name">{f.name}</span>
+                    {selected && <span className="auth-facility-check">✓</span>}
+                  </button>
+                )
+              })}
+            </div>
+
+            {facilityError && (
+              <span className="fi-error-text" style={{ marginTop: 6 }}>
+                {facilityError}
+              </span>
+            )}
+          </div>
+
+          {/* Terms */}
+          <p className="auth-terms-note">
+            By registering, you agree to our{' '}
+            <a href="https://reccenteros.com/terms" target="_blank" rel="noreferrer" className="auth-link">
+              Terms of Service
+            </a>{' '}
+            and{' '}
+            <a href="https://reccenteros.com/privacy" target="_blank" rel="noreferrer" className="auth-link">
+              Privacy Policy
+            </a>
+            .
           </p>
 
-          {serverError && (
-            <div className="auth-alert auth-alert-error" style={{ marginBottom: '16px' }}>
-              <span className="auth-alert-icon"><AlertCircleIcon /></span>
-              {serverError}
-            </div>
-          )}
-
-          <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
-
-            {/* Owner Name + Center Name */}
-            <div className="auth-field-row">
-              <div className="auth-field">
-                <label className="auth-label">Your Name</label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><UserIcon /></span>
-                  <input
-                    {...register('ownerName')}
-                    type="text"
-                    placeholder="Ram Sharma"
-                    className={'auth-input' + (errors.ownerName ? ' has-error' : '')}
-                    autoFocus
-                  />
-                </div>
-                {errors.ownerName && (
-                  <span className="auth-field-error">
-                    <AlertCircleIcon />{errors.ownerName.message}
-                  </span>
-                )}
-              </div>
-
-              <div className="auth-field">
-                <label className="auth-label">Center Name</label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><BuildingIcon /></span>
-                  <input
-                    {...register('companyName')}
-                    type="text"
-                    placeholder="Peak Fitness Center"
-                    className={'auth-input' + (errors.companyName ? ' has-error' : '')}
-                  />
-                </div>
-                {errors.companyName && (
-                  <span className="auth-field-error">
-                    <AlertCircleIcon />{errors.companyName.message}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Email */}
-            <div className="auth-field">
-              <label className="auth-label">Email Address</label>
-              <div className="auth-input-wrapper">
-                <span className="auth-input-icon"><MailIcon /></span>
-                <input
-                  {...register('email')}
-                  type="email"
-                  placeholder="ram@gmail.com"
-                  className={'auth-input' + (errors.email ? ' has-error' : '')}
-                  autoComplete="email"
-                />
-              </div>
-              {errors.email && (
-                <span className="auth-field-error">
-                  <AlertCircleIcon />{errors.email.message}
-                </span>
-              )}
-            </div>
-
-            {/* Phone + City */}
-            <div className="auth-field-row">
-              <div className="auth-field">
-                <label className="auth-label">
-                  Phone
-                  <span className="auth-label-optional">Optional</span>
-                </label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><PhoneIcon /></span>
-                  <input
-                    {...register('phone')}
-                    type="tel"
-                    placeholder="+977 98XXXXXXXX"
-                    className="auth-input"
-                  />
-                </div>
-              </div>
-
-              <div className="auth-field">
-                <label className="auth-label">
-                  City
-                  <span className="auth-label-optional">Optional</span>
-                </label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><MapPinIcon /></span>
-                  <input
-                    {...register('city')}
-                    type="text"
-                    placeholder="Kathmandu"
-                    className="auth-input"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Address */}
-            <div className="auth-field">
-              <label className="auth-label">
-                Address
-                <span className="auth-label-optional">Optional</span>
-              </label>
-              <div className="auth-input-wrapper">
-                <span className="auth-input-icon"><MapPinIcon /></span>
-                <input
-                  {...register('address')}
-                  type="text"
-                  placeholder="Thamel, Kathmandu"
-                  className="auth-input"
-                />
-              </div>
-            </div>
-
-            {/* Password row */}
-            <div className="auth-field-row">
-              <div className="auth-field">
-                <label className="auth-label">Password</label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><LockIcon /></span>
-                  <input
-                    {...register('password')}
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Min 8 characters"
-                    className={'auth-input' + (errors.password ? ' has-error' : '')}
-                    autoComplete="new-password"
-                  />
-                  <button
-                    type="button"
-                    className="auth-password-toggle"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                  </button>
-                </div>
-                {errors.password && (
-                  <span className="auth-field-error">
-                    <AlertCircleIcon />{errors.password.message}
-                  </span>
-                )}
-              </div>
-
-              <div className="auth-field">
-                <label className="auth-label">Confirm Password</label>
-                <div className="auth-input-wrapper">
-                  <span className="auth-input-icon"><LockIcon /></span>
-                  <input
-                    {...register('confirmPassword')}
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Re-enter password"
-                    className={'auth-input' + (errors.confirmPassword ? ' has-error' : '')}
-                    autoComplete="new-password"
-                  />
-                </div>
-                {errors.confirmPassword && (
-                  <span className="auth-field-error">
-                    <AlertCircleIcon />{errors.confirmPassword.message}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Facility Selector */}
-            <div className="auth-field">
-              <label className="facility-section-label">
-                Select your facilities
-                <span className="auth-label-required">*</span>
-              </label>
-              <div className="facility-grid">
-                {FACILITIES.map((f) => (
-                  <div
-                    key={f.id}
-                    className={'facility-option' + (selectedFacilities.includes(f.id) ? ' selected' : '')}
-                    onClick={() => toggleFacility(f.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === 'Enter' && toggleFacility(f.id)}
-                    aria-pressed={selectedFacilities.includes(f.id)}
-                  >
-                    <div className="facility-option-icon">{f.icon}</div>
-                    <div className="facility-option-name">{f.name}</div>
-                  </div>
-                ))}
-              </div>
-              {facilityError && (
-                <span className="auth-field-error" style={{ marginTop: '6px' }}>
-                  <AlertCircleIcon />{facilityError}
-                </span>
-              )}
-            </div>
-
+          {/* Action buttons */}
+          <div className="auth-button-row">
             <button
-              type="submit"
-              className="auth-btn auth-btn-primary"
+              type="button"
+              className="auth-btn-secondary"
+              onClick={() => setStep(1)}
               disabled={isLoading}
             >
-              {isLoading && <span className="auth-spinner" />}
-              {isLoading ? 'Registering...' : 'Register Center'}
+              ← Back
             </button>
-
-          </form>
-
-          <div className="auth-footer">
-            Already have an account?{' '}
-            <Link to="/auth/login" className="auth-footer-link">Sign in</Link>
+            <PrimaryButton type="submit" loading={isLoading}>
+              Create my center
+            </PrimaryButton>
           </div>
+        </form>
+      )}
 
-        </div>
-      </div>
-    </div>
+      {/* Footer */}
+      <p className="auth-footer-text">
+        Already have an account?{' '}
+        <Link to="/auth/login" className="auth-link">
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
   )
 }
 

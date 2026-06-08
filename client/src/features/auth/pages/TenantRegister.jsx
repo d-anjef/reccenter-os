@@ -1,5 +1,4 @@
 // client/src/features/auth/pages/TenantRegister.jsx
-// Member self-registration — tenant subdomains only
 
 import { useState, useEffect } from 'react'
 import { Link, useNavigate }   from 'react-router-dom'
@@ -10,9 +9,14 @@ import toast                   from 'react-hot-toast'
 import { useTenant }           from '../../../context/TenantContext'
 import { tenantRegisterApi, checkUsernameApi } from '../services/auth.api'
 import useDebounce             from '../../../hooks/useDebounce'
+import TenantAuthLayout        from '../components/TenantAuthLayout'
 import {
-  UserIcon, MailIcon, PhoneIcon, CalendarIcon,
-  AlertCircleIcon, CheckCircleIcon,
+  FloatingInput,
+  PrimaryButton,
+  Alert,
+} from '../components/AuthFormElements'
+import {
+  UserIcon, MailIcon, PhoneIcon, CalendarIcon, CheckIcon,
 } from '../components/AuthIcons'
 import '../auth.styles.css'
 import '../tenant.auth.styles.css'
@@ -34,7 +38,6 @@ const schema = yup.object({
 
 const generateUsernameSuggestions = (fullName) => {
   if (!fullName || fullName.trim().length < 2) return []
-
   const parts = fullName.trim().toLowerCase().replace(/[^a-z\s]/g, '').split(/\s+/)
   const first  = parts[0] ?? ''
   const last   = parts[parts.length - 1] ?? ''
@@ -57,19 +60,22 @@ const TenantRegister = () => {
   const navigate   = useNavigate()
   const { tenant } = useTenant()
 
-  const [isLoading, setIsLoading]             = useState(false)
-  const [serverError, setServerError]         = useState('')
-  const [suggestions, setSuggestions]         = useState([])
-  const [usernameStatus, setUsernameStatus]   = useState(null) // null | 'checking' | 'available' | 'taken'
+  const [isLoading, setIsLoading]           = useState(false)
+  const [serverError, setServerError]       = useState('')
+  const [suggestions, setSuggestions]       = useState([])
+  const [usernameStatus, setUsernameStatus] = useState(null)
+  const [step, setStep]                     = useState(1)
 
   const {
     register,
     handleSubmit,
     setValue,
     watch,
+    trigger,
     formState: { errors },
   } = useForm({
-    resolver    : yupResolver(schema),
+    resolver: yupResolver(schema),
+    mode: 'onBlur',
     defaultValues: {
       notifyEmail   : true,
       notifySms     : true,
@@ -80,14 +86,12 @@ const TenantRegister = () => {
   const nameValue     = watch('name')
   const usernameValue = watch('username')
 
-  // Regenerate suggestions whenever name changes
   useEffect(() => {
     if (nameValue && nameValue.length >= 2) {
       setSuggestions(generateUsernameSuggestions(nameValue))
     }
   }, [nameValue])
 
-  // Debounced availability check
   const debouncedUsername = useDebounce(usernameValue, 500)
 
   useEffect(() => {
@@ -95,7 +99,6 @@ const TenantRegister = () => {
       setUsernameStatus(null)
       return
     }
-
     const checkAvailability = async () => {
       setUsernameStatus('checking')
       try {
@@ -105,11 +108,15 @@ const TenantRegister = () => {
         setUsernameStatus('taken')
       }
     }
-
     checkAvailability()
   }, [debouncedUsername])
 
   const pickSuggestion = (s) => setValue('username', s, { shouldValidate: true })
+
+  const handleNext = async () => {
+    const valid = await trigger(['name', 'email', 'phone', 'dateOfBirth'])
+    if (valid) setStep(2)
+  }
 
   const onSubmit = async (data) => {
     if (usernameStatus === 'taken') return
@@ -134,7 +141,6 @@ const TenantRegister = () => {
       navigate('/auth/verify-email', {
         state: { email: data.email, type: 'email_verification' },
       })
-
     } catch (error) {
       setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
     } finally {
@@ -142,273 +148,257 @@ const TenantRegister = () => {
     }
   }
 
-  const centerName   = tenant?.name ?? 'Recreation Center'
-  const primaryColor = tenant?.branding?.primaryColor ?? '#4f46e5'
-  const logo         = tenant?.branding?.logo ?? null
-
-  // Derive username input class
-  const usernameClass = [
-    'auth-input',
-    errors.username                     ? ' has-error'   : '',
-    usernameStatus === 'available'      ? ' has-success' : '',
-    usernameStatus === 'taken'          ? ' has-error'   : '',
-  ].join('')
+  const primaryColor = tenant?.branding?.primaryColor ?? '#0a0a0a'
+  const centerName   = tenant?.name ?? 'this center'
 
   return (
-    <div className="tenant-auth-page">
+    <TenantAuthLayout pageType="register">
+      <div className="ta-step-row">
+        <h1 className="ta-heading">Create your account</h1>
+        <span className="ta-step-pill">Step {step} of 2</span>
+      </div>
+      <p className="ta-subheading">
+        {step === 1
+          ? `Join ${centerName}. Tell us a bit about yourself.`
+          : 'Pick a username and choose how you want updates.'}
+      </p>
 
-      {/* ── Center Branding Header ───────────────────────────────────── */}
-      <div className="tenant-auth-header" style={{ borderColor: primaryColor }}>
-        {logo
-          ? <img src={logo} alt={centerName} className="tenant-auth-logo" />
-          : (
-            <div
-              className="tenant-auth-logo-placeholder"
-              style={{ background: primaryColor }}
-            >
-              {centerName.charAt(0)}
-            </div>
-          )
-        }
-        <h2 className="tenant-auth-center-name">{centerName}</h2>
-        <p className="tenant-auth-powered">Powered by RecCenterOS</p>
-        <div className="tenant-auth-badge">
-          <div className="tenant-auth-badge-dot" />
-          New member registration
+      {/* Progress */}
+      <div className="ta-progress">
+        <div className={`ta-prog-step ${step >= 1 ? 'active' : ''}`}>
+          <div
+            className="ta-prog-dot"
+            style={{ background: step >= 1 ? primaryColor : undefined }}
+          >
+            1
+          </div>
+          <span>Your info</span>
+        </div>
+        <div
+          className={`ta-prog-line ${step >= 2 ? 'active' : ''}`}
+          style={{ '--prog-color': primaryColor }}
+        />
+        <div className={`ta-prog-step ${step >= 2 ? 'active' : ''}`}>
+          <div
+            className="ta-prog-dot"
+            style={{ background: step >= 2 ? primaryColor : undefined }}
+          >
+            2
+          </div>
+          <span>Setup</span>
         </div>
       </div>
 
-      {/* ── Register Card ────────────────────────────────────────────── */}
-      <div className="tenant-auth-card">
+      {serverError && <Alert>{serverError}</Alert>}
 
-        <h1 className="auth-heading">Create Account ✨</h1>
-        <p className="auth-subheading">
-          Join {centerName} — fill in your details below
-        </p>
+      {/* ─── STEP 1 ─── */}
+      {step === 1 && (
+        <form
+          className="auth-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleNext()
+          }}
+          noValidate
+        >
+          <FloatingInput
+            label="Full name"
+            icon={<UserIcon />}
+            autoFocus
+            autoComplete="name"
+            error={errors.name?.message}
+            {...register('name')}
+          />
 
-        {serverError && (
-          <div className="auth-alert auth-alert-error" style={{ marginBottom: '16px' }}>
-            <span className="auth-alert-icon"><AlertCircleIcon /></span>
-            {serverError}
+          <FloatingInput
+            label="Email address"
+            type="email"
+            icon={<MailIcon />}
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register('email')}
+          />
+
+          <div className="auth-grid-2">
+            <FloatingInput
+              label="Phone number"
+              type="tel"
+              icon={<PhoneIcon />}
+              autoComplete="tel"
+              error={errors.phone?.message}
+              {...register('phone')}
+            />
+            <FloatingInput
+              label="Date of birth"
+              type="date"
+              icon={<CalendarIcon />}
+              error={errors.dateOfBirth?.message}
+              {...register('dateOfBirth')}
+            />
           </div>
-        )}
 
-        <form className="auth-form" onSubmit={handleSubmit(onSubmit)}>
+          <PrimaryButton
+            type="submit"
+            style={{ background: primaryColor }}
+          >
+            Continue →
+          </PrimaryButton>
+        </form>
+      )}
 
-          {/* Full Name */}
-          <div className="auth-field">
-            <label className="auth-label">Full Name</label>
-            <div className="auth-input-wrapper">
-              <span className="auth-input-icon"><UserIcon /></span>
-              <input
-                {...register('name')}
-                type="text"
-                placeholder="Hari Prasad Sharma"
-                className={'auth-input' + (errors.name ? ' has-error' : '')}
-                autoFocus
-              />
-            </div>
-            {errors.name && (
-              <span className="auth-field-error">
-                <AlertCircleIcon />{errors.name.message}
-              </span>
-            )}
-          </div>
+      {/* ─── STEP 2 ─── */}
+      {step === 2 && (
+        <form className="auth-form" onSubmit={handleSubmit(onSubmit)} noValidate>
+          {/* Username with availability check */}
+          <div className="ta-username-wrap">
+            <FloatingInput
+              label="Username"
+              icon={<UserIcon />}
+              autoComplete="username"
+              autoFocus
+              error={
+                errors.username?.message ||
+                (usernameStatus === 'taken' ? 'Username is already taken' : null)
+              }
+              {...register('username')}
+            />
 
-          {/* Username */}
-          <div className="auth-field">
-            <label className="auth-label">Username</label>
-
-            {suggestions.length > 0 && (
-              <div className="username-suggestions">
-                <span className="username-suggestions-label">Suggestions:</span>
-                {suggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className="username-suggestion-chip"
-                    style={{ borderColor: primaryColor, color: primaryColor }}
-                    onClick={() => pickSuggestion(s)}
-                  >
-                    {s}
-                  </button>
-                ))}
+            {/* Status indicator */}
+            {usernameStatus && (
+              <div className={`ta-username-status ta-username-${usernameStatus}`}>
+                {usernameStatus === 'checking' && (
+                  <>
+                    <span className="ta-mini-spinner" />
+                    Checking...
+                  </>
+                )}
+                {usernameStatus === 'available' && (
+                  <>
+                    <CheckIcon />
+                    Username available
+                  </>
+                )}
+                {usernameStatus === 'taken' && 'Try another one'}
               </div>
             )}
 
-            <div className="auth-input-wrapper">
-              <span className="auth-input-icon"><UserIcon /></span>
-              <input
-                {...register('username')}
-                type="text"
-                placeholder="Choose a username"
-                className={usernameClass}
-                autoComplete="username"
-              />
-
-              {usernameStatus === 'checking' && (
-                <span className="auth-input-status">
-                  <span className="auth-spinner-small" />
-                </span>
-              )}
-              {usernameStatus === 'available' && (
-                <span className="auth-input-status auth-input-status-success">
-                  <CheckCircleIcon />
-                </span>
-              )}
-              {usernameStatus === 'taken' && (
-                <span className="auth-input-status auth-input-status-error">
-                  <AlertCircleIcon />
-                </span>
-              )}
-            </div>
-
-            {errors.username && (
-              <span className="auth-field-error">
-                <AlertCircleIcon />{errors.username.message}
-              </span>
-            )}
-            {usernameStatus === 'available' && !errors.username && (
-              <span className="auth-field-success">Username is available ✓</span>
-            )}
-            {usernameStatus === 'taken' && !errors.username && (
-              <span className="auth-field-error">
-                <AlertCircleIcon />Username is already taken
-              </span>
-            )}
-          </div>
-
-          {/* Email */}
-          <div className="auth-field">
-            <label className="auth-label">Email Address</label>
-            <div className="auth-input-wrapper">
-              <span className="auth-input-icon"><MailIcon /></span>
-              <input
-                {...register('email')}
-                type="email"
-                placeholder="hari@example.com"
-                className={'auth-input' + (errors.email ? ' has-error' : '')}
-                autoComplete="email"
-              />
-            </div>
-            {errors.email && (
-              <span className="auth-field-error">
-                <AlertCircleIcon />{errors.email.message}
-              </span>
-            )}
-          </div>
-
-          {/* Phone + DOB */}
-          <div className="auth-field-row">
-            <div className="auth-field">
-              <label className="auth-label">Phone Number</label>
-              <div className="auth-input-wrapper">
-                <span className="auth-input-icon"><PhoneIcon /></span>
-                <input
-                  {...register('phone')}
-                  type="tel"
-                  placeholder="+977 98XXXXXXXX"
-                  className={'auth-input' + (errors.phone ? ' has-error' : '')}
-                />
+            {/* Suggestions */}
+            {suggestions.length > 0 && usernameStatus !== 'available' && (
+              <div className="ta-suggestions">
+                <span className="ta-suggestions-label">Suggestions</span>
+                <div className="ta-suggestions-chips">
+                  {suggestions.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="ta-chip"
+                      style={{
+                        borderColor: primaryColor,
+                        color: primaryColor,
+                      }}
+                      onClick={() => pickSuggestion(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
               </div>
-              {errors.phone && (
-                <span className="auth-field-error">
-                  <AlertCircleIcon />{errors.phone.message}
-                </span>
-              )}
-            </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Date of Birth</label>
-              <div className="auth-input-wrapper">
-                <span className="auth-input-icon"><CalendarIcon /></span>
-                <input
-                  {...register('dateOfBirth')}
-                  type="date"
-                  className={'auth-input' + (errors.dateOfBirth ? ' has-error' : '')}
-                />
-              </div>
-              {errors.dateOfBirth && (
-                <span className="auth-field-error">
-                  <AlertCircleIcon />{errors.dateOfBirth.message}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Notification Preferences */}
-          <div className="auth-field">
-            <label className="auth-label">
-              Notification Preferences
-              <span className="auth-label-optional">Choose how to receive updates</span>
-            </label>
-            <div className="notify-options">
-              <label className="notify-option">
+          {/* Notification preferences */}
+          <div className="ta-notify-section">
+            <div className="ta-notify-header">
+              <label className="ta-notify-label">How should we contact you?</label>
+              <span className="ta-notify-hint">Pick all that apply</span>
+            </div>
+            <div className="ta-notify-grid">
+              <label className="ta-notify-card">
                 <input
                   {...register('notifyEmail')}
                   type="checkbox"
-                  className="notify-checkbox"
-                  defaultChecked
+                  className="ta-notify-input"
                 />
-                <span className="notify-option-icon">📧</span>
-                <span className="notify-option-label">Email</span>
+                <span className="ta-notify-icon">📧</span>
+                <span className="ta-notify-name">Email</span>
+                <span className="ta-notify-check">
+                  <CheckIcon />
+                </span>
               </label>
-              <label className="notify-option">
+
+              <label className="ta-notify-card">
                 <input
                   {...register('notifySms')}
                   type="checkbox"
-                  className="notify-checkbox"
-                  defaultChecked
+                  className="ta-notify-input"
                 />
-                <span className="notify-option-icon">📱</span>
-                <span className="notify-option-label">SMS</span>
+                <span className="ta-notify-icon">📱</span>
+                <span className="ta-notify-name">SMS</span>
+                <span className="ta-notify-check">
+                  <CheckIcon />
+                </span>
               </label>
-              <label className="notify-option">
+
+              <label className="ta-notify-card">
                 <input
                   {...register('notifyWhatsapp')}
                   type="checkbox"
-                  className="notify-checkbox"
+                  className="ta-notify-input"
                 />
-                <span className="notify-option-icon">💬</span>
-                <span className="notify-option-label">WhatsApp</span>
+                <span className="ta-notify-icon">💬</span>
+                <span className="ta-notify-name">WhatsApp</span>
+                <span className="ta-notify-check">
+                  <CheckIcon />
+                </span>
               </label>
             </div>
           </div>
 
-          {/* Info box */}
-          <div className="auth-info-box">
-            <span>ℹ️</span>
-            <span>
-              After registration, your account will be reviewed by {centerName} admin.
-              You&apos;ll receive a temporary password via email once approved.
-            </span>
+          {/* Approval notice */}
+          <div className="ta-notice">
+            <div className="ta-notice-icon">ℹ</div>
+            <div className="ta-notice-body">
+              <strong>Account approval required</strong>
+              <p>
+                After registration, {centerName} admin will review your
+                account. You&apos;ll receive a temporary password by email
+                once approved.
+              </p>
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="auth-btn auth-btn-primary auth-btn-tenant"
-            style={{ background: primaryColor }}
-            disabled={isLoading || usernameStatus === 'taken' || usernameStatus === 'checking'}
-          >
-            {isLoading && <span className="auth-spinner" />}
-            {isLoading ? 'Submitting...' : 'Create Account'}
-          </button>
-
+          <div className="auth-button-row">
+            <button
+              type="button"
+              className="auth-btn-secondary"
+              onClick={() => setStep(1)}
+              disabled={isLoading}
+            >
+              ← Back
+            </button>
+            <PrimaryButton
+              type="submit"
+              loading={isLoading}
+              disabled={usernameStatus === 'taken' || usernameStatus === 'checking'}
+              style={{ background: primaryColor }}
+            >
+              Create Account
+            </PrimaryButton>
+          </div>
         </form>
+      )}
 
-        <div className="auth-footer">
-          Already a member?{' '}
-          <Link
-            to="/auth/login"
-            className="auth-footer-link"
-            style={{ color: primaryColor }}
-          >
-            Sign in
-          </Link>
-        </div>
-
-      </div>
-    </div>
+      <p className="auth-footer-text">
+        Already a member?{' '}
+        <Link
+          to="/auth/login"
+          className="auth-link"
+          style={{ color: primaryColor }}
+        >
+          Sign in
+        </Link>
+      </p>
+    </TenantAuthLayout>
   )
 }
 
