@@ -4,20 +4,23 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import AuthRoutes                  from './AuthRoutes'
 import OwnerRoutes                 from './OwnerRoutes'
 import SuperAdminRoutes            from './SuperAdminRoutes'
-import PrivateRoute                from './PrivateRoute'
+import ImpersonatePage             from '../features/superadmin/pages/ImpersonatePage'
 
 const MainAppRoutes = () => (
   <Routes>
-    {/* Public auth routes — owner + superadmin */}
-    <Route path="/auth/*" element={<AuthRoutes />} />
+    {/* Public */}
+    <Route path="/auth/*"       element={<AuthRoutes />} />
 
-    {/* Protected routes */}
-    <Route path="/owner/*"  element={<OwnerRoutes />} />
-    <Route path="/admin/*"  element={<SuperAdminRoutes />} />
+    {/* Impersonate — public route, token comes via URL param */}
+    <Route path="/impersonate"  element={<ImpersonatePage />} />
+
+    {/* Protected */}
+    <Route path="/owner/*"      element={<OwnerRoutes />} />
+    <Route path="/admin/*"      element={<SuperAdminRoutes />} />
 
     {/* Default */}
-    <Route path="/"  element={<Navigate to="/auth/login" replace />} />
-    <Route path="*"  element={<Navigate to="/auth/login" replace />} />
+    <Route path="/"             element={<Navigate to="/auth/login" replace />} />
+    <Route path="*"             element={<Navigate to="/auth/login" replace />} />
   </Routes>
 )
 

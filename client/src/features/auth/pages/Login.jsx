@@ -51,7 +51,7 @@ const Login = () => {
       toast.success('Welcome back, ' + user.name + '!')
 
       const redirectMap = {
-        superadmin: '/admin/dashboard',
+        superadmin: '/admin/overview',
         owner     : '/owner/dashboard',
       }
       navigate(redirectMap[user.role] ?? '/owner/dashboard')

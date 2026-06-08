@@ -1,139 +1,106 @@
-﻿import Notification from './notification.model.js'
-import User         from '../user/user.model.js'
-import ApiError     from '../../utils/ApiError.js'
-import { paginate } from '../../utils/pagination.js'
+﻿// server/modules/notification/notification.service.js
 
-// Lazy import io to avoid circular dependency
-const getIo = async () => {
-  try {
-    const { io } = await import('../../../server.js')
-    return io
-  } catch {
-    return null
-  }
-}
+import Notification from "./notification.model.js";
 
-export const dispatch = async ({
-  centerId     = null,
-  recipientId,
+export async function createNotification({
+  userId,
+  centerId,
   type,
   title,
   message,
-  actionUrl    = null,
-  emailHtml    = null,
-  emailSubject = null,
-  smsText      = null,
-}) => {
-  const recipient = await User.findById(recipientId)
-    .select('notificationPrefs phone email name')
-    .lean()
-
-  if (!recipient) return null
-
-  const channels = {
-    email   : false,
-    sms     : false,
-    whatsapp: false,
-    inApp   : true,
-  }
-
-  // Email
-  if (recipient.notificationPrefs?.email && emailHtml && emailSubject) {
-    try {
-      const { sendEmail } = await import('../../shared/email/email.service.js')
-      // sendEmail is not exported directly — use named exports
-      channels.email = true
-    } catch { /* non-critical */ }
-  }
-
-  // SMS
-  if (recipient.notificationPrefs?.sms && smsText && recipient.phone) {
-    try {
-      const { sendSms } = await import('../../shared/sms/sms.service.js')
-      await sendSms(recipient.phone, smsText)
-      channels.sms = true
-    } catch { /* non-critical */ }
-  }
-
-  // WhatsApp
-  if (recipient.notificationPrefs?.whatsapp && smsText && recipient.phone) {
-    try {
-      const { sendWhatsApp } = await import('../../shared/whatsapp/whatsapp.service.js')
-      await sendWhatsApp(recipient.phone, smsText)
-      channels.whatsapp = true
-    } catch { /* non-critical */ }
-  }
-
-  // Create in-app notification
-  const notification = await Notification.create({
+  link,
+  metadata,
+}) {
+  return Notification.create({
+    userId,
     centerId,
-    recipientId,
     type,
     title,
     message,
-    actionUrl,
-    channels,
-  })
-
-  // Real-time push via Socket.io
-  try {
-    const io = await getIo()
-    if (io) {
-      io.to('user:' + recipientId.toString()).emit('notification', {
-        id       : notification._id,
-        type,
-        title,
-        message,
-        actionUrl,
-        createdAt: notification.createdAt,
-      })
-    }
-  } catch { /* non-critical */ }
-
-  return notification
+    link,
+    metadata,
+  });
 }
 
-export const getNotifications = async (recipientId, query) => {
-  const filter = { recipientId }
-  if (query.unreadOnly === 'true') filter.isRead = false
+export async function getMyNotifications(userId, { page = 1, limit = 20 } = {}) {
+  const skip = (page - 1) * limit;
 
-  const totalCount            = await Notification.countDocuments(filter)
-  const { skip, limit, meta } = paginate(query, totalCount)
+  const [notifications, total, unreadCount] = await Promise.all([
+    Notification.find({ userId })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Notification.countDocuments({ userId }),
+    Notification.countDocuments({ userId, isRead: false }),
+  ]);
 
-  const notifications = await Notification.find(filter)
-    .skip(skip)
-    .limit(limit)
-    .sort({ createdAt: -1 })
-    .lean()
-
-  const unreadCount = await Notification.countDocuments({
-    recipientId,
-    isRead: false,
-  })
-
-  return { notifications, unreadCount, meta }
+  return { notifications, total, unreadCount, page, totalPages: Math.ceil(total / limit) };
 }
 
-export const markAsRead = async (notificationId, recipientId) => {
-  const notification = await Notification.findOne({
-    _id        : notificationId,
-    recipientId,
-  })
-
-  if (!notification) throw new ApiError(404, 'Notification not found')
-
-  notification.isRead = true
-  notification.readAt = new Date()
-  await notification.save()
-
-  return notification
+export async function markAsRead(userId, notificationId) {
+  return Notification.findOneAndUpdate(
+    { _id: notificationId, userId },
+    { isRead: true, readAt: new Date() },
+    { new: true }
+  );
 }
 
-export const markAllAsRead = async (recipientId) => {
-  await Notification.updateMany(
-    { recipientId, isRead: false },
+export async function markAllAsRead(userId) {
+  return Notification.updateMany(
+    { userId, isRead: false },
     { isRead: true, readAt: new Date() }
-  )
+  );
+}
 
-  return { message: 'All notifications marked as read' }
+export async function getUnreadCount(userId) {
+  return Notification.countDocuments({ userId, isRead: false });
+}
+
+// Called from booking.service, payment.service etc
+export async function notifyBookingConfirmed(userId, centerId, bookingId) {
+  return createNotification({
+    userId,
+    centerId,
+    type: "booking_confirmed",
+    title: "Booking Confirmed ✅",
+    message: "Your booking has been confirmed successfully.",
+    link: `/member/bookings/${bookingId}`,
+    metadata: { bookingId },
+  });
+}
+
+export async function notifyPaymentRejected(userId, centerId, paymentId) {
+  return createNotification({
+    userId,
+    centerId,
+    type: "payment_rejected",
+    title: "Bank Transfer Rejected ❌",
+    message: "Your bank transfer proof was rejected. Please re-upload.",
+    link: `/member/bookings`,
+    metadata: { paymentId },
+  });
+}
+
+export async function notifyMembershipExpiring(userId, centerId, daysLeft) {
+  return createNotification({
+    userId,
+    centerId,
+    type: "membership_expiring",
+    title: "Membership Expiring Soon ⚠️",
+    message: `Your membership expires in ${daysLeft} days. Renew now to keep access.`,
+    link: `/member/memberships`,
+    metadata: { daysLeft },
+  });
+}
+
+export async function notifySubscriptionOverdue(userId, centerId, graceDaysRemaining) {
+  return createNotification({
+    userId,
+    centerId,
+    type: "subscription_overdue",
+    title: "Subscription Payment Overdue ⚠️",
+    message: `Platform subscription payment is overdue. ${graceDaysRemaining} days until suspension.`,
+    link: `/owner/billing`,
+    metadata: { graceDaysRemaining },
+  });
 }

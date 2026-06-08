@@ -1,122 +1,167 @@
-﻿import Subscription from './subscription.model.js'
-import Center       from '../center/center.model.js'
-import ApiError     from '../../utils/ApiError.js'
-import { paginate } from '../../utils/pagination.js'
+﻿// server/modules/subscription/subscription.service.js
 
-const PLAN_LIMITS = {
-  basic: {
-    maxMembers    : 100,
-    maxFacilities : 3,
-    smsQuota      : 500,
-    analyticsDepth: 'basic',
-    customDomain  : false,
-  },
-  pro: {
-    maxMembers    : 1000,
-    maxFacilities : 10,
-    smsQuota      : 5000,
-    analyticsDepth: 'advanced',
-    customDomain  : true,
-  },
-  enterprise: {
-    maxMembers    : 999999,
-    maxFacilities : 999,
-    smsQuota      : 50000,
-    analyticsDepth: 'advanced',
-    customDomain  : true,
-  },
-}
+import Subscription, { PLAN_CONFIG } from './subscription.model.js'
+import AuditLog from '../audit/audit.model.js'
+import { generateSubscriptionInvoice } from '../../shared/pdf/subscriptionInvoice.service.js'
 
-export const createSubscription = async (centerId, plan = 'basic') => {
+export async function createTrialSubscription(centerId) {
   const existing = await Subscription.findOne({ centerId })
   if (existing) return existing
 
-  const now = new Date()
-  const end = new Date(now)
-  end.setMonth(end.getMonth() + 1)
-
-  const subscription = await Subscription.create({
+  return Subscription.create({
     centerId,
-    plan,
-    status            : 'active',
-    currentPeriodStart: now,
-    currentPeriodEnd  : end,
-    limits            : PLAN_LIMITS[plan],
+    plan:   'trial',
+    status: 'trialing',
+    limits: {
+      maxFacilities:   PLAN_CONFIG.trial.maxFacilities,
+      maxStaff:        PLAN_CONFIG.trial.maxStaff,
+      analyticsAccess: PLAN_CONFIG.trial.analyticsAccess,
+      customDomain:    PLAN_CONFIG.trial.customDomain,
+    },
+  })
+}
+
+export async function getSubscription(centerId) {
+  return Subscription.findOne({ centerId })
+}
+
+export async function getAllSubscriptionsAdmin({ page = 1, limit = 20 } = {}) {
+  const skip = (Number(page) - 1) * Number(limit)
+  const [subs, total] = await Promise.all([
+    Subscription.find()
+      .populate('centerId', 'name')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(Number(limit)),
+    Subscription.countDocuments(),
+  ])
+  return { subs, total, page: Number(page), totalPages: Math.ceil(total / Number(limit)) }
+}
+
+export async function changePlan(centerId, newPlan, actorId, actorRole) {
+  const sub = await Subscription.findOne({ centerId })
+  if (!sub) throw new Error('Subscription not found')
+
+  const planConfig = PLAN_CONFIG[newPlan]
+  if (!planConfig) throw new Error('Invalid plan')
+
+  const previousPlan = sub.plan
+  const now          = new Date()
+  const periodEnd    = new Date(now)
+  periodEnd.setMonth(periodEnd.getMonth() + 1)
+
+  sub.plan               = newPlan
+  sub.status             = 'active'
+  sub.currentPeriodStart = now
+  sub.currentPeriodEnd   = periodEnd
+  sub.gracePeriodEndsAt  = undefined
+  sub.limits = {
+    maxFacilities:   planConfig.maxFacilities,
+    maxStaff:        planConfig.maxStaff,
+    analyticsAccess: planConfig.analyticsAccess,
+    customDomain:    planConfig.customDomain,
+  }
+  sub.lastModifiedBy = actorId
+
+  // Generate PDF invoice
+  const invoiceNumber = `RCO-${Date.now()}`
+  let invoiceUrl = null
+  try {
+    invoiceUrl = await generateSubscriptionInvoice({
+      invoiceNumber,
+      centerId,
+      plan:        newPlan,
+      amount:      planConfig.price,
+      periodStart: now,
+      periodEnd,
+    })
+  } catch {
+    // Non-critical — invoice generation failure shouldn't block plan change
+  }
+
+  sub.invoices.push({
+    invoiceNumber,
+    amount:  planConfig.price,
+    status:  'paid',
+    paidAt:  now,
+    billingPeriod: { start: now, end: periodEnd },
+    downloadUrl:   invoiceUrl,
   })
 
-  return subscription
+  await sub.save()
+
+  await AuditLog.create({
+    centerId,
+    actor:    { userId: actorId, role: actorRole },
+    action:   'SUBSCRIPTION_UPGRADED',
+    target:   'Subscription',
+    targetId: sub._id,
+    metadata: { newPlan, previousPlan },
+  })
+
+  return sub
 }
 
-export const getSubscriptionByCenter = async (centerId) => {
-  const subscription = await Subscription.findOne({ centerId })
-    .populate('centerId', 'name slug email')
-    .lean()
+export async function suspendCenter(centerId, actorId) {
+  const sub = await Subscription.findOne({ centerId })
+  if (!sub) throw new Error('Subscription not found')
 
-  if (!subscription) {
-    // Auto-create basic subscription if missing
-    return createSubscription(centerId)
+  sub.status         = 'suspended'
+  sub.lastModifiedBy = actorId
+  await sub.save()
+
+  await AuditLog.create({
+    centerId,
+    actor:    { userId: actorId, role: 'superadmin' },
+    action:   'CENTER_SUSPENDED',
+    target:   'Center',
+    targetId: centerId,
+  })
+
+  return sub
+}
+
+export async function reactivateCenter(centerId, actorId) {
+  const sub = await Subscription.findOne({ centerId })
+  if (!sub) throw new Error('Subscription not found')
+
+  const now       = new Date()
+  const periodEnd = new Date(now)
+  periodEnd.setMonth(periodEnd.getMonth() + 1)
+
+  sub.status             = 'active'
+  sub.gracePeriodEndsAt  = undefined
+  sub.currentPeriodStart = now
+  sub.currentPeriodEnd   = periodEnd
+  sub.lastModifiedBy     = actorId
+  await sub.save()
+
+  await AuditLog.create({
+    centerId,
+    actor:    { userId: actorId, role: 'superadmin' },
+    action:   'CENTER_REACTIVATED',
+    target:   'Center',
+    targetId: centerId,
+  })
+
+  return sub
+}
+
+export async function enforceSubscriptionStatus(sub) {
+  const now     = new Date()
+  let changed   = false
+
+  if (sub.status === 'trialing' && sub.trialEndsAt < now) {
+    sub.status            = 'overdue'
+    sub.gracePeriodEndsAt = new Date(now.getTime() + 14 * 86400000)
+    changed               = true
   }
 
-  return subscription
-}
-
-export const upgradePlan = async (centerId, newPlan) => {
-  if (!PLAN_LIMITS[newPlan]) {
-    throw new ApiError(400, 'Invalid plan: ' + newPlan)
+  if (sub.status === 'overdue' && sub.gracePeriodEndsAt < now) {
+    sub.status = 'suspended'
+    changed    = true
   }
 
-  let subscription = await Subscription.findOne({ centerId })
-
-  if (!subscription) {
-    subscription = await createSubscription(centerId, newPlan)
-  } else {
-    subscription.plan   = newPlan
-    subscription.limits = PLAN_LIMITS[newPlan]
-    await subscription.save()
-  }
-
-  await Center.findByIdAndUpdate(centerId, { subscriptionPlan: newPlan })
-
-  return subscription
-}
-
-export const getAllSubscriptions = async (query) => {
-  const filter = {}
-  if (query.status) filter.status = query.status
-  if (query.plan)   filter.plan   = query.plan
-
-  const totalCount            = await Subscription.countDocuments(filter)
-  const { skip, limit, meta } = paginate(query, totalCount)
-
-  const subscriptions = await Subscription.find(filter)
-    .populate('centerId', 'name slug email')
-    .skip(skip)
-    .limit(limit)
-    .sort({ createdAt: -1 })
-    .lean()
-
-  return { subscriptions, meta }
-}
-
-export const suspendSubscription = async (centerId) => {
-  await Subscription.findOneAndUpdate({ centerId }, { status: 'suspended' })
-  await Center.findByIdAndUpdate(centerId, { subscriptionStatus: 'suspended' })
-}
-
-export const activateSubscription = async (centerId) => {
-  const now = new Date()
-  const end = new Date(now)
-  end.setMonth(end.getMonth() + 1)
-
-  await Subscription.findOneAndUpdate(
-    { centerId },
-    {
-      status            : 'active',
-      currentPeriodStart: now,
-      currentPeriodEnd  : end,
-      gracePeriodEndDate: null,
-    }
-  )
-
-  await Center.findByIdAndUpdate(centerId, { subscriptionStatus: 'active' })
+  if (changed) await sub.save()
+  return sub
 }

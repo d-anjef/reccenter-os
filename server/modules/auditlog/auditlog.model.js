@@ -17,5 +17,5 @@ auditLogSchema.index({ centerId: 1, createdAt: -1 })
 auditLogSchema.index({ actorId : 1 })
 auditLogSchema.index({ action  : 1 })
 
-const AuditLog = mongoose.model('AuditLog', auditLogSchema)
-export default AuditLog
+const AuditLogLegacy = mongoose.model('AuditLogLegacy', auditLogSchema)
+export default AuditLogLegacy

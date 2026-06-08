@@ -6,6 +6,7 @@ import Center from '../center/center.model.js'
 import OTP    from './auth.model.js'
 
 import ApiError from '../../utils/ApiError.js'
+import { createTrialSubscription } from '../subscription/subscription.service.js'
 
 import {
   generateAccessToken,
@@ -123,7 +124,7 @@ const generateStaffAccounts = async (center, slug, plainPassword) => {
   console.log(`📋 Will attempt to create ${staffRoles.length} staff account(s)`)
 
   for (const [index, staffRole] of staffRoles.entries()) {
-    // ✅ Build email and username for this staff role
+    
     const email    = `${staffRole.prefix}@${slug}.reccenteros.com`
     const username = `${staffRole.prefix}_${slug}`.toLowerCase().slice(0, 40)
 
@@ -457,6 +458,16 @@ export const verifyCompanyEmail = async ({
   })
 
   console.log('✅ Center created:', center._id)
+  
+// ── Step 2.5: Create Trial Subscription ──────────────────────────────────
+  
+  try {
+  await createTrialSubscription(center._id)
+  console.log('✅ Trial subscription created for center:', center._id)
+} catch (err) {
+  console.error('⚠️  Failed to create trial subscription:', err.message)
+  // Non-critical — center already created, can backfill later
+}
 
   // ── Step 3: Create Owner User ──────────────────────────────────────────────
   // Owner uses personal email — password hashed by pre-save hook

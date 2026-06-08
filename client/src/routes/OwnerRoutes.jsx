@@ -1,3 +1,4 @@
+// client/src/routes/OwnerRoutes.jsx
 import { Routes, Route }   from 'react-router-dom'
 import PrivateRoute         from './PrivateRoute'
 import RoleRoute            from './RoleRoute'
@@ -14,24 +15,26 @@ import AttendanceReport     from '../features/reports/pages/AttendanceReport'
 import PaymentHistory       from '../features/payment/pages/PaymentHistory'
 import PendingApprovals     from '../features/user/pages/PendingApprovals'
 import OwnerEvents          from '../features/event/pages/OwnersEvents'
+import OwnerBilling         from '../features/billing/pages/OwnerBilling'
 
 const OwnerRoutes = () => (
   <Routes>
     <Route element={<PrivateRoute />}>
       <Route element={<RoleRoute allowedRoles={['owner']} />}>
-        <Route path="dashboard"        element={<OwnerDashboard />} />
-        <Route path="facilities"       element={<ManageFacilities />} />
-        <Route path="plans"            element={<ManagePlans />} />
-        <Route path="members"          element={<ManageUsers />} />
-        <Route path="trainers"         element={<ManageTrainers />} />
-        <Route path="settings"         element={<CenterSettings />} />
-        <Route path="reports/revenue"  element={<RevenueReport />} />
-        <Route path="reports/utilization" element={<UtilizationReport />} />
-        <Route path="reports/members"  element={<MemberReport />} />
-        <Route path="reports/attendance" element={<AttendanceReport />} />
-        <Route path="payments"         element={<PaymentHistory />} />
-        <Route path="approvals" element={<PendingApprovals />} />
-        <Route path="events" element={<OwnerEvents />} />
+        <Route path="dashboard"              element={<OwnerDashboard />} />
+        <Route path="facilities"             element={<ManageFacilities />} />
+        <Route path="plans"                  element={<ManagePlans />} />
+        <Route path="members"                element={<ManageUsers />} />
+        <Route path="trainers"               element={<ManageTrainers />} />
+        <Route path="settings"               element={<CenterSettings />} />
+        <Route path="reports/revenue"        element={<RevenueReport />} />
+        <Route path="reports/utilization"    element={<UtilizationReport />} />
+        <Route path="reports/members"        element={<MemberReport />} />
+        <Route path="reports/attendance"     element={<AttendanceReport />} />
+        <Route path="payments"               element={<PaymentHistory />} />
+        <Route path="approvals"              element={<PendingApprovals />} />
+        <Route path="events"                 element={<OwnerEvents />} />
+        <Route path="billing"                element={<OwnerBilling />} />
       </Route>
     </Route>
   </Routes>

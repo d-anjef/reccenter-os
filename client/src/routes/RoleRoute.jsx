@@ -6,7 +6,7 @@ const RoleRoute = ({ allowedRoles }) => {
 
   if (!allowedRoles.includes(user?.role)) {
     const redirectMap = {
-      superadmin: '/admin/dashboard',
+      superadmin: '/admin/overview',
       owner      : '/owner/dashboard',
       staff      : '/staff/dashboard',
       member     : '/member/dashboard',

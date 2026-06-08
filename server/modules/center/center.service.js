@@ -6,7 +6,6 @@ import ApiError from '../../utils/ApiError.js'
 import { paginate } from '../../utils/pagination.js'
 import dns          from 'dns/promises'
 import { uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
-
 const PLATFORM_CNAME = 'centers.anjef.com.np'
 
 // ─── Fields exposed publicly (tenant landing page) ───────────────────────────

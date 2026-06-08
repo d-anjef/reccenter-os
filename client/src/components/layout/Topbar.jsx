@@ -2,6 +2,7 @@ import { useAuth }          from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import { MenuIcon, BellIcon } from '../layout/LayoutIcons'
 import './layout.styles.css'
+import NotificationsBell from '../../features/notification/components/NotificationBell'
 
 const Topbar = ({ onMenuClick }) => {
   const { user }        = useAuth()
@@ -26,10 +27,7 @@ const Topbar = ({ onMenuClick }) => {
       </div>
 
       <div className="topbar-right">
-        <button className="notification-bell" title="Notifications">
-          <BellIcon />
-          {unreadCount > 0 && <span className="notification-badge" />}
-        </button>
+        <NotificationsBell />
       </div>
     </header>
   )

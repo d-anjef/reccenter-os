@@ -1,0 +1,722 @@
+/* client/src/features/billing/billing.styles.css */
+
+.billing-page {
+  padding: 32px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.billing-page h1 {
+  font-size: 26px;
+  font-weight: 700;
+  margin-bottom: 24px;
+  color: #1a1a2e;
+}
+
+.billing-loading {
+  padding: 48px;
+  text-align: center;
+  color: #999;
+  font-size: 14px;
+}
+
+/* Alerts */
+.billing-alert {
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.billing-alert.warning {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fde68a;
+}
+
+.billing-alert.danger {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.billing-alert.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #dbeafe;
+}
+
+/* Cards */
+.billing-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  margin-bottom: 24px;
+}
+
+.billing-card h3 {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 16px;
+  color: #1a1a2e;
+}
+
+/* Plan header */
+.billing-plan-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.billing-plan-header h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: #1a1a2e;
+}
+
+.billing-status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.billing-plan-price {
+  font-size: 22px;
+  font-weight: 800;
+  color: #6c63ff;
+}
+
+/* Features */
+.billing-features {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+}
+
+.billing-features li {
+  font-size: 14px;
+  color: #555;
+  padding: 4px 0;
+}
+
+.billing-period {
+  font-size: 13px;
+  color: #999;
+  margin-top: 8px;
+}
+
+.billing-upgrade-note {
+  font-size: 13px;
+  color: #666;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.billing-upgrade-note a {
+  color: #6c63ff;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.billing-upgrade-note a:hover {
+  text-decoration: underline;
+}
+
+/* Table */
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-top: 16px;
+}
+
+.billing-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #999;
+  border-bottom: 1.5px solid #f0f0f0;
+  font-weight: 600;
+}
+
+.billing-table td {
+  padding: 12px;
+  border-bottom: 1px solid #f8f8f8;
+  color: #1a1a2e;
+}
+
+.billing-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Status badges */
+.billing-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.billing-badge.paid {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.billing-badge.unpaid {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.billing-badge.void {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.billing-download {
+  color: #6c63ff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.billing-download:hover {
+  text-decoration: underline;
+}
+
+/* Inputs */
+.billing-input {
+  flex: 1;
+  padding: 10px 16px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.billing-input:focus {
+  border-color: #6c63ff;
+}
+
+.billing-btn {
+  padding: 10px 20px;
+  background: #6c63ff;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 0.15s;
+}
+
+.billing-btn:hover {
+  background: #5a52e0;
+}
+
+.billing-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.billing-btn.danger {
+  background: #ef4444;
+}
+
+.billing-btn.danger:hover {
+  background: #dc2626;
+}
+
+/* Domain Setup */
+.domain-setup p {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 16px;
+}
+
+.domain-input-row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+.domain-status {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.domain-info-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.domain-label {
+  color: #999;
+  min-width: 80px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.domain-info-row code {
+  background: #f0f0f8;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: 'SF Mono', Monaco, monospace;
+  font-size: 13px;
+}
+
+.domain-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.domain-badge.verified {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.domain-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.domain-badge.failed {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.domain-instructions {
+  background: #f8f8ff;
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 8px;
+  border: 1px solid #e5e7eb;
+}
+
+.domain-instructions p {
+  font-size: 13px;
+  color: #666;
+  margin-bottom: 12px;
+}
+
+.domain-txt-record {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.txt-type {
+  background: #6c63ff;
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.txt-value {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  word-break: break-all;
+  font-family: 'SF Mono', Monaco, monospace;
+}
+
+.domain-hint {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 8px;
+}
+
+.domain-error {
+  font-size: 13px;
+  color: #ef4444;
+  padding: 8px 12px;
+  background: #fee2e2;
+  border-radius: 6px;
+}
+
+/* ─── Upgrade Plan Modal ─── */
+
+.upgrade-modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: 16px;
+  animation: fadeIn 0.2s;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.upgrade-modal {
+  background: #fff; border-radius: 20px;
+  width: 100%; max-width: 720px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  animation: slideUp 0.3s;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.upgrade-modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 24px 32px; border-bottom: 1px solid #f0f0f0;
+}
+
+.upgrade-modal-header h2 {
+  margin: 0; font-size: 20px; font-weight: 700; color: #1a1a2e;
+}
+
+.upgrade-modal-close {
+  background: none; border: none;
+  font-size: 28px; color: #999; cursor: pointer;
+  width: 32px; height: 32px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.upgrade-modal-close:hover {
+  background: #f0f0f0; color: #1a1a2e;
+}
+
+.upgrade-modal-body {
+  padding: 24px 32px;
+}
+
+.upgrade-modal-hint {
+  color: #666; font-size: 14px; margin-bottom: 20px;
+}
+
+.upgrade-empty {
+  padding: 48px; text-align: center;
+  color: #666; font-size: 16px;
+}
+
+/* Plan cards */
+.upgrade-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px; margin-bottom: 24px;
+}
+
+.upgrade-plan-card {
+  border: 2px solid #e5e7eb; border-radius: 12px;
+  padding: 20px; cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+}
+
+.upgrade-plan-card:hover {
+  border-color: #c7d2fe; transform: translateY(-2px);
+}
+
+.upgrade-plan-card.selected {
+  border-color: #6c63ff; background: #f5f3ff;
+  box-shadow: 0 4px 16px rgba(108,99,255,0.15);
+}
+
+.upgrade-plan-name {
+  font-size: 16px; font-weight: 700;
+  color: #1a1a2e; margin-bottom: 8px;
+}
+
+.upgrade-plan-price {
+  font-size: 22px; font-weight: 800;
+  color: #6c63ff; margin-bottom: 16px;
+}
+
+.upgrade-plan-price span {
+  font-size: 13px; color: #999; font-weight: 500;
+}
+
+.upgrade-plan-features {
+  list-style: none; padding: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 13px; color: #555;
+}
+
+/* Step 2 — Payment */
+.upgrade-summary {
+  background: #f8f8ff;
+  border-left: 3px solid #6c63ff;
+  padding: 14px 16px; border-radius: 8px;
+  margin-bottom: 24px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 14px;
+}
+
+.upgrade-summary span { color: #666; }
+.upgrade-summary strong { color: #6c63ff; font-size: 16px; }
+
+.upgrade-field {
+  margin-bottom: 20px;
+}
+
+.upgrade-label {
+  display: block; font-size: 13px; font-weight: 600;
+  color: #1a1a2e; margin-bottom: 8px;
+}
+
+.upgrade-input,
+.upgrade-textarea {
+  width: 100%; padding: 10px 14px;
+  border: 1.5px solid #e5e7eb; border-radius: 8px;
+  font-size: 14px; outline: none;
+  transition: border-color 0.15s; font-family: inherit;
+}
+
+.upgrade-input:focus,
+.upgrade-textarea:focus { border-color: #6c63ff; }
+
+.upgrade-textarea { resize: vertical; min-height: 70px; }
+
+/* Payment method tabs */
+.upgrade-method-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+
+.upgrade-method-tab {
+  padding: 10px; border: 1.5px solid #e5e7eb; border-radius: 8px;
+  background: #fff; cursor: pointer; font-size: 13px;
+  font-weight: 600; transition: all 0.15s;
+}
+
+.upgrade-method-tab:hover { border-color: #c7d2fe; }
+
+.upgrade-method-tab.active {
+  border-color: #6c63ff; background: #f5f3ff; color: #6c63ff;
+}
+
+/* Bank accounts */
+.upgrade-accounts-list {
+  display: flex; flex-direction: column; gap: 12px;
+  margin-bottom: 20px;
+}
+
+.upgrade-accounts-label {
+  font-size: 13px; color: #666; margin-bottom: 4px;
+}
+
+.upgrade-account-card {
+  background: #f8f8ff; border: 1px solid #e0e0f0;
+  border-radius: 10px; padding: 14px;
+}
+
+.upgrade-account-bank {
+  font-weight: 700; color: #6c63ff; margin-bottom: 8px;
+}
+
+.upgrade-account-info {
+  display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px; color: #1a1a2e;
+}
+
+.upgrade-account-info span {
+  color: #999; min-width: 110px; display: inline-block;
+}
+
+.upgrade-account-info code {
+  background: #fff; padding: 2px 8px; border-radius: 4px;
+  font-family: 'SF Mono', Monaco, monospace; font-size: 12px;
+}
+
+.upgrade-qr-section {
+  margin-bottom: 20px;
+}
+
+.upgrade-qr-section p {
+  font-size: 13px; color: #666; margin-bottom: 12px;
+}
+
+/* Upload */
+.upgrade-upload-box {
+  border: 2px dashed #d1d5db;
+  border-radius: 10px;
+  padding: 24px; text-align: center;
+  background: #fafafa;
+}
+
+.upgrade-upload-label {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  cursor: pointer; color: #666;
+}
+
+.upgrade-upload-icon { font-size: 32px; }
+
+.upgrade-upload-label small {
+  color: #999; font-size: 11px;
+}
+
+.upgrade-preview-wrapper { position: relative; display: inline-block; }
+
+.upgrade-preview-img {
+  max-width: 100%; max-height: 200px;
+  border-radius: 8px; border: 1px solid #e5e7eb;
+}
+
+.upgrade-remove-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: #ef4444; color: #fff;
+  border: none; padding: 4px 10px;
+  border-radius: 6px; font-size: 11px;
+  font-weight: 600; cursor: pointer;
+}
+
+/* Actions */
+.upgrade-modal-actions {
+  display: flex; justify-content: flex-end; gap: 12px;
+  margin-top: 24px; padding-top: 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.upgrade-btn {
+  padding: 10px 22px; border-radius: 8px;
+  border: none; font-weight: 600;
+  cursor: pointer; font-size: 14px;
+  transition: all 0.15s;
+}
+
+.upgrade-btn.primary {
+  background: #6c63ff; color: #fff;
+}
+
+.upgrade-btn.primary:hover:not(:disabled) {
+  background: #5a52e0;
+}
+
+.upgrade-btn.primary:disabled {
+  opacity: 0.5; cursor: not-allowed;
+}
+
+.upgrade-btn.secondary {
+  background: #f0f0f0; color: #1a1a2e;
+}
+
+.upgrade-btn.secondary:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+/* Billing — Upgrade button + pending notice */
+.billing-upgrade-btn {
+  margin-top: 16px; padding: 12px 24px;
+  background: linear-gradient(135deg, #6c63ff, #8b5cf6);
+  color: #fff; border: none; border-radius: 8px;
+  font-weight: 600; font-size: 14px; cursor: pointer;
+  transition: all 0.15s;
+  box-shadow: 0 4px 12px rgba(108,99,255,0.25);
+}
+
+.billing-upgrade-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(108,99,255,0.35);
+}
+
+.billing-pending-notice {
+  margin-top: 12px; padding: 10px 14px;
+  background: #fef3c7; color: #92400e;
+  border-radius: 8px; font-size: 13px; font-weight: 500;
+}
+
+/* Upgrade requests list */
+.upgrade-requests-list {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.upgrade-request-item {
+  display: flex; gap: 16px; align-items: flex-start;
+  padding: 14px 16px;
+  background: #fafafa; border-radius: 10px;
+  border: 1px solid #f0f0f0;
+}
+
+.upgrade-request-main { flex: 1; }
+
+.upgrade-request-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px; flex-wrap: wrap; gap: 8px;
+}
+
+.upgrade-request-plan {
+  font-size: 14px; color: #666; text-transform: capitalize;
+}
+
+.upgrade-request-plan strong { color: #6c63ff; }
+
+.upgrade-request-status {
+  padding: 3px 10px; border-radius: 99px;
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.3px;
+}
+
+.upgrade-request-meta {
+  display: flex; gap: 8px; align-items: center;
+  font-size: 12px; color: #999; flex-wrap: wrap;
+}
+
+.upgrade-request-date {
+  font-size: 11px; color: #aaa; margin-top: 6px;
+}
+
+.upgrade-request-reason {
+  margin-top: 8px; padding: 8px 12px;
+  background: #fee2e2; color: #7f1d1d;
+  border-radius: 6px; font-size: 12px;
+}
+
+.upgrade-request-proof-link {
+  display: inline-block; margin-top: 8px;
+  color: #6c63ff; font-size: 12px;
+  text-decoration: none; font-weight: 600;
+}
+
+.upgrade-request-proof-link:hover { text-decoration: underline; }
+
+.upgrade-btn-cancel {
+  padding: 6px 12px; background: #fee2e2; color: #b91c1c;
+  border: none; border-radius: 6px; font-size: 12px;
+  font-weight: 600; cursor: pointer;
+}
+
+.upgrade-btn-cancel:hover:not(:disabled) { background: #fecaca; }
+.upgrade-btn-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Mobile */
+@media (max-width: 600px) {
+  .upgrade-modal { max-width: 100%; border-radius: 16px; }
+  .upgrade-modal-header, .upgrade-modal-body { padding: 18px 20px; }
+  .upgrade-plan-grid { grid-template-columns: 1fr; }
+  .upgrade-method-tabs { grid-template-columns: 1fr; }
+}

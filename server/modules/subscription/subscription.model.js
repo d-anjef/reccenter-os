@@ -1,132 +1,119 @@
-﻿import mongoose from 'mongoose'
+﻿// server/modules/subscription/subscription.model.js
+
+import mongoose from "mongoose";
+
+export const PLAN_CONFIG = {
+  trial: {
+    name: "Trial",
+    price: 0,
+    maxFacilities: 2,
+    maxStaff: 3,
+    analyticsAccess: false,
+    customDomain: false,
+  },
+  starter: {
+    name: "Starter",
+    price: 3000,
+    maxFacilities: 3,
+    maxStaff: 5,
+    analyticsAccess: false,
+    customDomain: false,
+  },
+  pro: {
+    name: "Pro",
+    price: 7000,
+    maxFacilities: 10,
+    maxStaff: 15,
+    analyticsAccess: true,
+    customDomain: true,
+  },
+  enterprise: {
+    name: "Enterprise",
+    price: 15000,
+    maxFacilities: 999,
+    maxStaff: 999,
+    analyticsAccess: true,
+    customDomain: true,
+  },
+};
+
+const invoiceSchema = new mongoose.Schema({
+  invoiceNumber: { type: String, required: true },
+  amount: { type: Number, required: true },
+  currency: { type: String, default: "NPR" },
+  status: {
+    type: String,
+    enum: ["paid", "unpaid", "void"],
+    default: "unpaid",
+  },
+  issuedAt: { type: Date, default: Date.now },
+  paidAt: Date,
+  paymentMethod: String,
+  transactionId: String,
+  downloadUrl: String,
+  billingPeriod: {
+    start: Date,
+    end: Date,
+  },
+});
 
 const subscriptionSchema = new mongoose.Schema(
   {
     centerId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Center',
+      ref: "Center",
       required: true,
       unique: true,
     },
-
     plan: {
       type: String,
-      enum: ['basic', 'pro', 'enterprise'],
-      default: 'basic',
+      enum: ["trial", "starter", "pro", "enterprise"],
+      default: "trial",
     },
-
     status: {
       type: String,
-      enum: ['active', 'grace', 'suspended', 'cancelled'],
-      default: 'active',
+      enum: ["trialing", "active", "overdue", "suspended", "cancelled"],
+      default: "trialing",
     },
-
-    billingCycleMonths: { type: Number, default: 1 },
-
-    currentPeriodStart: {
+    trialEndsAt: {
       type: Date,
-      required: true,
+      default: () => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
     },
-
-    currentPeriodEnd: {
-      type: Date,
-      required: true,
-    },
-
-    gracePeriodEndDate: {
-      type: Date,
-      default: null,
-    },
-
+    currentPeriodStart: Date,
+    currentPeriodEnd: Date,
+    gracePeriodEndsAt: Date,
+    cancelledAt: Date,
     limits: {
-      maxMembers: { type: Number, default: 100 },
-      maxFacilities: { type: Number, default: 3 },
-      smsQuota: { type: Number, default: 500 },
-      analyticsDepth: { type: String, default: 'basic' },
+      maxFacilities: { type: Number, default: 2 },
+      maxStaff: { type: Number, default: 3 },
+      analyticsAccess: { type: Boolean, default: false },
       customDomain: { type: Boolean, default: false },
     },
-
-    // Payment Configuration
-    paymentConfig: {
-      khalti: {
-        enabled: { type: Boolean, default: false },
-        publicKey: { type: String, default: null },
-        secretKey: { type: String, default: null },
-      },
-
-      esewa: {
-        enabled: { type: Boolean, default: false },
-        merchantCode: { type: String, default: null },
-        secretKey: { type: String, default: null },
-      },
-
-      bankTransferEnabled: {
-        type: Boolean,
-        default: true,
-      },
-
-      bankAccounts: [
-        {
-          bankName: {
-            type: String,
-            required: true,
-          },
-
-          accountName: {
-            type: String,
-            required: true,
-          },
-
-          accountNumber: {
-            type: String,
-            required: true,
-          },
-
-          branch: {
-            type: String,
-            default: '',
-          },
-
-          isActive: {
-            type: Boolean,
-            default: true,
-          },
-        },
-      ],
-
-      cashEnabled: {
-        type: Boolean,
-        default: true,
-      },
-    },
-
-    invoices: [
-      {
-        invoiceNumber: String,
-        amount: Number,
-        vatAmount: Number,
-        paidAt: Date,
-        invoiceUrl: String,
-      },
-    ],
-
-    cancelledAt: {
-      type: Date,
-      default: null,
-    },
-
-    cancelReason: {
-      type: String,
-      default: null,
+    invoices: [invoiceSchema],
+    lastModifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
     },
   },
   { timestamps: true }
-)
+);
 
-subscriptionSchema.index({ centerId: 1 }, { unique: true })
-subscriptionSchema.index({ status: 1 })
-subscriptionSchema.index({ currentPeriodEnd: 1, status: 1 })
+subscriptionSchema.virtual("isAccessible").get(function () {
+  return ["trialing", "active", "overdue"].includes(this.status);
+});
 
-const Subscription = mongoose.model('Subscription', subscriptionSchema)
+subscriptionSchema.virtual("graceDaysRemaining").get(function () {
+  if (!this.gracePeriodEndsAt) return null;
+  const diff = this.gracePeriodEndsAt - Date.now();
+  return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+});
 
-export default Subscription
+subscriptionSchema.virtual("trialDaysRemaining").get(function () {
+  if (!this.trialEndsAt) return null;
+  const diff = this.trialEndsAt - Date.now();
+  return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+});
+
+subscriptionSchema.set("toJSON", { virtuals: true });
+
+export default mongoose.model("Subscription", subscriptionSchema);

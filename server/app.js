@@ -1,3 +1,4 @@
+// server/app.js
 import express              from 'express'
 import cors                 from 'cors'
 import helmet               from 'helmet'
@@ -9,8 +10,9 @@ import './config/cloudinary.js'
 import errorHandler         from './middleware/errorHandler.middleware.js'
 import { perCenterLimiter } from './middleware/rateLimiter.middleware.js'
 import resolveTenant        from './middleware/tenant.middleware.js'
+import { checkSubscription } from './middleware/checkSubscription.js'
 
-// ─── Module Routes ────────────────────────────────────────────────────────────
+// Module Routes
 import authRoutes           from './modules/auth/auth.routes.js'
 import userRoutes           from './modules/user/user.routes.js'
 import centerRoutes         from './modules/center/center.routes.js'
@@ -29,32 +31,31 @@ import shiftRoutes          from './modules/shift/shift.routes.js'
 import promoRoutes          from './modules/promo/promo.routes.js'
 import ratingRoutes         from './modules/rating/rating.routes.js'
 import eventRoutes          from './modules/event/event.routes.js'
+import superadminRoutes     from './modules/superadmin/superadmin.routes.js'
+import domainRoutes         from './modules/domain/domain.routes.js'
+import upgradeRequestRoutes from './modules/upgraderequest/upgradeRequest.routes.js'
+import contactRoutes        from './modules/contact/contact.routes.js'
 
 
 const app = express()
 
-// ─── Security ─────────────────────────────────────────────────────────────────
+// Security
 app.use(helmet())
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Allow requests with no origin (Postman, mobile apps, server-to-server)
     if (!origin) return callback(null, true)
-
     const allowedOrigins = [
       process.env.CLIENT_URL,
       'http://localhost:3000',
+        'http://localhost:3001', 
       'http://localhost:5173',
+
     ]
-
-    // Allow exact matches
     if (allowedOrigins.includes(origin)) return callback(null, true)
-
-    // Allow any *.reccenteros.com subdomain
     if (/^https?:\/\/[\w-]+\.reccenteros\.com$/.test(origin)) {
       return callback(null, true)
     }
-
     callback(new Error('Not allowed by CORS: ' + origin))
   },
   credentials   : true,
@@ -69,20 +70,21 @@ app.use(cors({
   methods       : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 }))
 
-
-
-// ─── Body Parsing ─────────────────────────────────────────────────────────────
+// Body Parsing
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 app.use(cookieParser())
 
-// ─── Per-Center Rate Limiting ─────────────────────────────────────────────────
+// Per-Center Rate Limiting
 app.use('/api/', perCenterLimiter)
 
-// ─── Tenant Resolution (runs on every request) ────────────────────────────────
+// Tenant Resolution
 app.use('/api/', resolveTenant)
 
-// ─── Routes ───────────────────────────────────────────────────────────────────
+// Subscription enforcement (after tenant resolved, skip superadmin routes)
+app.use('/api/', checkSubscription)
+
+// Routes
 app.use('/api/auth',          authRoutes)
 app.use('/api/users',         userRoutes)
 app.use('/api/centers',       centerRoutes)
@@ -96,23 +98,17 @@ app.use('/api/notifications', notificationRoutes)
 app.use('/api/reports',       reportRoutes)
 app.use('/api/subscriptions', subscriptionRoutes)
 app.use('/api/refunds',       refundRoutes)
-app.use('/api/walkin',        walkinRoutes)
+app.use('/api/walkins',       walkinRoutes)
 app.use('/api/shifts',        shiftRoutes)
 app.use('/api/promos',        promoRoutes)
 app.use('/api/ratings',       ratingRoutes)
 app.use('/api/events',        eventRoutes)
+app.use('/api/superadmin',    superadminRoutes)
+app.use('/api/domain',        domainRoutes)
+app.use('/api/upgrade-requests', upgradeRequestRoutes)
+app.use('/api/contact',       contactRoutes)
 
-// ─── Health Check ─────────────────────────────────────────────────────────────
-app.get('/health', (req, res) => {
-  res.json({ success: true, message: 'RecCenter API is running' })
-})
-
-// ─── 404 ──────────────────────────────────────────────────────────────────────
-app.use((req, res) => {
-  res.status(404).json({ success: false, message: 'Route not found' })
-})
-
-// ─── Global Error Handler ─────────────────────────────────────────────────────
+// Error Handler
 app.use(errorHandler)
 
 export default app

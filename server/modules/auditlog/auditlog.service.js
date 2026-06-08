@@ -1,4 +1,5 @@
-﻿import AuditLog from './auditlog.model.js'
+﻿// server/modules/auditlog/auditlog.service.js
+import AuditLogLegacy from './auditlog.model.js'
 
 export const auditLog = async ({
   centerId   = null,
@@ -10,8 +11,8 @@ export const auditLog = async ({
   ipAddress  = null,
 }) => {
   try {
-    await AuditLog.create({ centerId, actorId, action, resource, resourceId, meta, ipAddress })
+    await AuditLogLegacy.create({ centerId, actorId, action, resource, resourceId, meta, ipAddress })
   } catch {
-    // Non-critical — never throw from audit logging
+    // Non-critical
   }
 }
