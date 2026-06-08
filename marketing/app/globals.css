@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme {
+:root {
   /* Brand colors — change later when you customize */
   --color-brand: #1a1a2e;
   --color-brand-light: #2d2d44;
