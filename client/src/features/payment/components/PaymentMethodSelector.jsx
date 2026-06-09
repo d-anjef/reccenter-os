@@ -5,40 +5,46 @@ import {
 } from './PaymentIcons'
 import '../payment.styles.css'
 
-// ─── Config ───────────────────────────────────────────────────────────────────
+// ─── Route helper (exported for use in booking flow) ──────────
+export const getPaymentRoute = (method) => ({
+  esewa        : '/member/payment/esewa',
+  khalti       : '/member/payment/khalti',
+  bank_transfer: '/member/payment/bank-transfer',
+  cash         : '/member/payment/cash',
+})[method] || '/member/bookings'
 
+// ─── Method config ────────────────────────────────────────────
 const METHOD_CONFIG = {
   khalti: {
-    label    : 'Khalti',
-    desc     : 'Pay instantly with Khalti wallet',
-    colorCls : 'khalti',
-    Icon     : WalletIcon,
+    label   : 'Khalti',
+    desc    : 'Send to Khalti number · upload screenshot',
+    colorCls: 'khalti',
+    Icon    : WalletIcon,
   },
   esewa: {
-    label    : 'eSewa',
-    desc     : 'Pay instantly with eSewa wallet',
-    colorCls : 'esewa',
-    Icon     : WalletIcon,
+    label   : 'eSewa',
+    desc    : 'Scan QR or send to number · upload screenshot',
+    colorCls: 'esewa',
+    Icon    : WalletIcon,
   },
   bank_transfer: {
-    label    : 'Bank Transfer',
-    desc     : 'Upload payment screenshot for verification',
-    colorCls : 'bank',
-    Icon     : BankIcon,
+    label   : 'Bank Transfer',
+    desc    : 'Transfer to bank account · upload screenshot',
+    colorCls: 'bank',
+    Icon    : BankIcon,
   },
   cash: {
-    label    : 'Pay at Counter',
-    desc     : 'Pay cash when you arrive',
-    colorCls : 'cash',
-    Icon     : CashIcon,
+    label   : 'Pay at Counter',
+    desc    : 'Pay cash when you arrive',
+    colorCls: 'cash',
+    Icon    : CashIcon,
   },
 }
 
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
+// ─── Skeleton ─────────────────────────────────────────────────
 const MethodSkeleton = () => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-    {[0,1,2].map((i) => (
+    {[0, 1, 2].map((i) => (
       <div
         key={i}
         className="pay-skeleton"
@@ -48,8 +54,7 @@ const MethodSkeleton = () => (
   </div>
 )
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
+// ─── Component ────────────────────────────────────────────────
 const PaymentMethodSelector = ({
   value,
   onChange,
@@ -68,18 +73,19 @@ const PaymentMethodSelector = ({
   if (loading) return <MethodSkeleton />
   if (!methods) return null
 
-  // Build available list
+  // Build available list from what center has configured
   const available = []
-  if (methods.khalti)       available.push('khalti')
-  if (methods.esewa)        available.push('esewa')
-  if (methods.bankTransfer) available.push('bank_transfer')
-  if (showCash && methods.cash) available.push('cash')
+  if (methods.esewa)                    available.push('esewa')
+  if (methods.khalti)                   available.push('khalti')
+  if (methods.bankTransfer)             available.push('bank_transfer')
+  if (showCash && methods.cash)         available.push('cash')
 
   if (available.length === 0) {
     return (
       <div className="pmt-empty">
         <AlertIcon />
-        No payment methods are currently available
+        No payment methods are currently available.
+        Please contact the center.
       </div>
     )
   }
@@ -98,18 +104,15 @@ const PaymentMethodSelector = ({
             className={`pmt-option${isActive ? ' is-active' : ''}`}
             onClick={() => onChange(key)}
           >
-            {/* Icon */}
             <div className={`pmt-option-icon-wrap ${cfg.colorCls}`}>
               <Icon />
             </div>
 
-            {/* Info */}
             <div className="pmt-option-info">
               <span className="pmt-option-label">{cfg.label}</span>
               <span className="pmt-option-desc">{cfg.desc}</span>
             </div>
 
-            {/* Radio */}
             <div className="pmt-option-radio" />
           </button>
         )

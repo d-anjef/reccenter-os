@@ -127,3 +127,42 @@ export const getInvoice = asyncHandler(async (req, res) => {
   )
   res.status(200).json(new ApiResponse(200, 'Invoice ready', result))
 })
+
+// ─── QR Payment (eSewa / Khalti personal number) ─────────────
+
+export const initiateQRPayment = asyncHandler(async (req, res) => {
+  const { referenceType, referenceId, amount, method } = req.body
+
+  const result = await paymentService.initiateQRPayment({
+    centerId     : req.tenant._id,
+    memberId     : req.user._id,
+    referenceType,
+    referenceId,
+    amount,
+    method,       
+  })
+
+  res.status(200).json(new ApiResponse(200, 'QR payment initiated', result))
+})
+
+export const uploadQRProof = asyncHandler(async (req, res) => {
+  if (!req.file) throw new ApiError(400, 'Screenshot is required')
+
+  const { transactionId, notes } = req.body
+
+  const result = await uploadBufferToCloudinary(req.file.buffer, 'qr-proofs', {
+    public_id: 'qr_proof_' + req.params.id,
+    overwrite : true,
+  })
+
+  const payment = await paymentService.uploadQRProof({
+    paymentId    : req.params.id,
+    centerId     : req.tenant._id,
+    memberId     : req.user._id,
+    proofUrl     : result.secure_url,
+    transactionId,
+    notes,
+  })
+
+  res.status(200).json(new ApiResponse(200, 'Screenshot uploaded', payment))
+})

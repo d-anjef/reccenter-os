@@ -1387,3 +1387,285 @@
   .pay-modal-foot { flex-direction: column; }
   .pay-modal-foot .pay-btn { width: 100%; justify-content: center; }
 }
+/* ═══════════════════════════════════════════════════════════════
+   QR PAYMENT PAGES (eSewa + Khalti)
+═══════════════════════════════════════════════════════════════ */
+
+/* Brand badge (eSewa green / Khalti purple) */
+.qr-brand-badge {
+  display        : inline-flex;
+  align-items    : center;
+  justify-content: center;
+  padding        : 3px 12px;
+  border-radius  : var(--pay-r-pill);
+  font-size      : 12px;
+  font-weight    : 800;
+  color          : #ffffff;
+  letter-spacing : 0.02em;
+  flex-shrink    : 0;
+}
+
+/* ─── QR layout (QR image + or + number) ─────────────────── */
+.qr-pay-layout {
+  display    : flex;
+  align-items: center;
+  gap        : 20px;
+  padding    : 20px;
+  background : var(--pay-bg-subtle);
+  border     : 1px solid var(--pay-border);
+  border-radius: var(--pay-r-md);
+  flex-wrap  : wrap;
+}
+
+/* QR image */
+.qr-image-wrap {
+  display       : flex;
+  flex-direction: column;
+  align-items   : center;
+  gap           : 8px;
+  flex-shrink   : 0;
+}
+
+.qr-image {
+  width        : 160px;
+  height       : 160px;
+  object-fit   : contain;
+  border-radius: var(--pay-r-sm);
+  border       : 1px solid var(--pay-border);
+  background   : #fff;
+  padding      : 6px;
+  display      : block;
+}
+
+.qr-image-label {
+  font-size  : 11px;
+  color      : var(--pay-text-4);
+  font-weight: 500;
+}
+
+.qr-image-placeholder {
+  width          : 160px;
+  height         : 160px;
+  border         : 2px dashed var(--pay-border);
+  border-radius  : var(--pay-r-md);
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  font-size      : 12px;
+  color          : var(--pay-text-4);
+  flex-shrink    : 0;
+}
+
+/* Divider */
+.qr-divider {
+  display       : flex;
+  flex-direction: column;
+  align-items   : center;
+  gap           : 8px;
+  flex-shrink   : 0;
+}
+
+.qr-divider-line {
+  width     : 1px;
+  height    : 40px;
+  background: var(--pay-border);
+}
+
+.qr-divider-text {
+  font-size  : 11px;
+  font-weight: 600;
+  color      : var(--pay-text-4);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* Number section */
+.qr-number-wrap {
+  display       : flex;
+  flex-direction: column;
+  gap           : 8px;
+  flex          : 1;
+  min-width     : 160px;
+}
+
+.qr-number-label {
+  font-size     : 10px;
+  font-weight   : 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color         : var(--pay-text-4);
+}
+
+.qr-number-name {
+  font-size  : 13px;
+  font-weight: 600;
+  color      : var(--pay-text-2);
+}
+
+.qr-number-copy {
+  display    : flex;
+  align-items: center;
+  gap        : 10px;
+  background : transparent;
+  border     : none;
+  cursor     : pointer;
+  padding    : 0;
+  font-family: inherit;
+}
+
+.qr-number-value {
+  font-size     : 22px;
+  font-weight   : 800;
+  letter-spacing: 0.04em;
+  color         : var(--pay-text);
+  font-family   : 'JetBrains Mono', monospace;
+}
+
+/* Copy pill */
+.qr-copy-pill {
+  display        : inline-flex;
+  align-items    : center;
+  gap            : 4px;
+  padding        : 3px 10px;
+  border-radius  : var(--pay-r-pill);
+  font-size      : 11px;
+  font-weight    : 600;
+  background     : var(--pay-bg-raised);
+  color          : var(--pay-text-3);
+  border         : 1px solid var(--pay-border);
+  cursor         : pointer;
+  white-space    : nowrap;
+  transition     : all var(--pay-t-fast);
+  flex-shrink    : 0;
+}
+
+.qr-copy-pill svg { width: 11px; height: 11px; }
+.qr-copy-pill:hover { background: var(--pay-accent); color: #fff; border-color: var(--pay-accent); }
+
+/* Send amount */
+.qr-send-amount {
+  display    : flex;
+  align-items: center;
+  gap        : 10px;
+  margin-top : 4px;
+}
+
+.qr-send-amount-label {
+  font-size  : 12px;
+  color      : var(--pay-text-4);
+  font-weight: 500;
+}
+
+.qr-send-amount-value {
+  display    : inline-flex;
+  align-items: center;
+  gap        : 8px;
+  background : transparent;
+  border     : none;
+  cursor     : pointer;
+  font-size  : 16px;
+  font-weight: 700;
+  color      : var(--pay-text);
+  font-family: inherit;
+  padding    : 0;
+}
+
+/* ─── Khalti number card ──────────────────────────────────── */
+.khalti-number-card {
+  background   : var(--pay-bg-subtle);
+  border       : 1px solid var(--pay-border);
+  border-radius: var(--pay-r-md);
+  padding      : 20px;
+  display      : flex;
+  flex-direction: column;
+  gap          : 12px;
+}
+
+.khalti-number-header {
+  display       : flex;
+  flex-direction: column;
+  gap           : 3px;
+}
+
+.khalti-number-eyebrow {
+  font-size     : 10px;
+  font-weight   : 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color         : var(--pay-text-4);
+}
+
+.khalti-account-name {
+  font-size  : 14px;
+  font-weight: 600;
+  color      : var(--pay-text-2);
+}
+
+.khalti-number-btn {
+  display    : flex;
+  align-items: center;
+  gap        : 12px;
+  background : transparent;
+  border     : none;
+  cursor     : pointer;
+  font-family: inherit;
+  padding    : 0;
+}
+
+.khalti-number-display {
+  font-size     : 28px;
+  font-weight   : 800;
+  letter-spacing: 0.06em;
+  color         : var(--pay-text);
+  font-family   : 'JetBrains Mono', monospace;
+}
+
+.khalti-send-row {
+  display    : flex;
+  align-items: center;
+  gap        : 10px;
+  padding-top: 8px;
+  border-top : 1px solid var(--pay-border);
+}
+
+.khalti-send-label {
+  font-size  : 12px;
+  color      : var(--pay-text-4);
+  font-weight: 500;
+}
+
+.khalti-send-value {
+  display    : inline-flex;
+  align-items: center;
+  gap        : 8px;
+  background : transparent;
+  border     : none;
+  cursor     : pointer;
+  font-size  : 16px;
+  font-weight: 700;
+  color      : var(--pay-text);
+  font-family: inherit;
+  padding    : 0;
+}
+
+/* ─── Responsive ──────────────────────────────────────────── */
+@media (max-width: 520px) {
+  .qr-pay-layout {
+    flex-direction: column;
+    align-items   : flex-start;
+  }
+
+  .qr-divider {
+    flex-direction: row;
+    width         : 100%;
+  }
+
+  .qr-divider-line {
+    width : auto;
+    height: 1px;
+    flex  : 1;
+  }
+
+  .qr-image { width: 140px; height: 140px; }
+  .khalti-number-display { font-size: 22px; }
+}

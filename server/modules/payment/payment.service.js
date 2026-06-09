@@ -1,19 +1,21 @@
-﻿import Payment      from './payment.model.js'
-import Booking      from '../booking/booking.model.js'
-import Membership   from '../membership/membership.model.js'
-import User         from '../user/user.model.js'
-import Center       from '../center/center.model.js'
-import ApiError     from '../../utils/ApiError.js'
+﻿import Payment    from './payment.model.js'
+import Booking    from '../booking/booking.model.js'
+import Membership from '../membership/membership.model.js'
+import User       from '../user/user.model.js'
+import Center     from '../center/center.model.js'
+import ApiError   from '../../utils/ApiError.js'
 import { paginate } from '../../utils/pagination.js'
-import { PAYMENT_STATUS, PAYMENT_METHODS, BOOKING_STATUS } from '../../constants/paymentStatus.js'
+import {
+  PAYMENT_STATUS,
+  PAYMENT_METHODS,
+  BOOKING_STATUS,
+} from '../../constants/paymentStatus.js'
 import { initiateEsewaPayment, verifyEsewaPayment }   from './esewa.service.js'
 import { initiateKhaltiPayment, verifyKhaltiPayment } from './khalti.service.js'
-import { auditLog }   from '../auditlog/auditlog.service.js'
-import { generateInvoicePdf }       from '../../shared/pdf/pdf.service.js'
-import { sendPaymentReceiptEmail }  from '../../shared/email/email.service.js'
+import { auditLog }                from '../auditlog/auditlog.service.js'
+import { sendPaymentReceiptEmail } from '../../shared/email/email.service.js'
 
 const VAT_PERCENT = 13
-
 const calculateVat = (amount) => Math.round((amount * VAT_PERCENT) / 100)
 
 const buildSuccessUrl = (centerId) =>
@@ -27,26 +29,23 @@ const buildFailureUrl = (centerId) =>
 const confirmReferenceStatus = async (referenceType, referenceId, paymentId) => {
   const { handleOnlinePaymentSuccess } = await import('../booking/booking.service.js')
 
-  if (referenceType === 'booking' || referenceType === 'ticket' || referenceType === 'daypass') {
+  if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
     await handleOnlinePaymentSuccess(referenceId, paymentId)
   }
 
   if (referenceType === 'membership') {
-    // Find booking that owns this membership
-    const { default: Booking } = await import('../booking/booking.model.js')
     const booking = await Booking.findOne({ membershipId: referenceId })
     if (booking) {
       await handleOnlinePaymentSuccess(booking._id, paymentId)
     } else {
-      // Fallback: activate membership directly
       await Membership.findByIdAndUpdate(referenceId, { status: 'active' })
     }
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ESEWA
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// ESEWA (gateway redirect)
+// ─────────────────────────────────────────────────────────────
 
 export const initiateEsewa = async ({
   centerId, memberId, referenceType, referenceId, amount,
@@ -54,14 +53,10 @@ export const initiateEsewa = async ({
   const vatAmount = calculateVat(amount)
 
   const payment = await Payment.create({
-    centerId,
-    memberId,
-    referenceType,
-    referenceId,
-    method   : PAYMENT_METHODS.ESEWA,
-    amount,
-    vatAmount,
-    status   : PAYMENT_STATUS.PENDING,
+    centerId, memberId, referenceType, referenceId,
+    method: PAYMENT_METHODS.ESEWA,
+    amount, vatAmount,
+    status: PAYMENT_STATUS.PENDING,
   })
 
   const { gatewayUrl, formData } = initiateEsewaPayment({
@@ -79,16 +74,14 @@ export const verifyEsewa = async ({ encodedData, centerId }) => {
   try {
     decoded = JSON.parse(Buffer.from(encodedData, 'base64').toString('utf-8'))
   } catch {
-    throw new ApiError(400, 'Invalid Esewa response data')
+    throw new ApiError(400, 'Invalid eSewa response data')
   }
 
   const paymentId = decoded.transaction_uuid
   const payment   = await Payment.findOne({ _id: paymentId, centerId })
   if (!payment) throw new ApiError(404, 'Payment record not found')
 
-  if (payment.status === PAYMENT_STATUS.COMPLETED) {
-    return { success: true, payment }
-  }
+  if (payment.status === PAYMENT_STATUS.COMPLETED) return { success: true, payment }
 
   const result = await verifyEsewaPayment({
     encodedData,
@@ -121,9 +114,7 @@ export const verifyEsewa = async ({ encodedData, centerId }) => {
 
   const member = await User.findById(payment.memberId).select('name email').lean()
   if (member) {
-    try {
-      await sendPaymentReceiptEmail(member.email, member.name, payment)
-    } catch { /* non-critical */ }
+    try { await sendPaymentReceiptEmail(member.email, member.name, payment) } catch { /* ok */ }
   }
 
   await auditLog({
@@ -138,9 +129,9 @@ export const verifyEsewa = async ({ encodedData, centerId }) => {
   return { success: true, payment }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// KHALTI
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// KHALTI (gateway redirect)
+// ─────────────────────────────────────────────────────────────
 
 export const initiateKhalti = async ({
   centerId, memberId, referenceType, referenceId, amount, description,
@@ -148,14 +139,10 @@ export const initiateKhalti = async ({
   const vatAmount = calculateVat(amount)
 
   const payment = await Payment.create({
-    centerId,
-    memberId,
-    referenceType,
-    referenceId,
-    method   : PAYMENT_METHODS.KHALTI,
-    amount,
-    vatAmount,
-    status   : PAYMENT_STATUS.PENDING,
+    centerId, memberId, referenceType, referenceId,
+    method: PAYMENT_METHODS.KHALTI,
+    amount, vatAmount,
+    status: PAYMENT_STATUS.PENDING,
   })
 
   const member = await User.findById(memberId).select('name email phone').lean()
@@ -166,7 +153,7 @@ export const initiateKhalti = async ({
     memberName : member?.name  ?? 'Member',
     memberEmail: member?.email ?? '',
     memberPhone: member?.phone ?? '',
-    description: description ?? 'RecCenter Booking',
+    description: description   ?? 'RecCenter Booking',
     successUrl : buildSuccessUrl(centerId),
     failureUrl : buildFailureUrl(centerId),
   })
@@ -180,9 +167,7 @@ export const verifyKhalti = async ({ pidx, centerId }) => {
   const payment = await Payment.findOne({ gatewayRef: pidx, centerId })
   if (!payment) throw new ApiError(404, 'Payment record not found')
 
-  if (payment.status === PAYMENT_STATUS.COMPLETED) {
-    return { success: true, payment }
-  }
+  if (payment.status === PAYMENT_STATUS.COMPLETED) return { success: true, payment }
 
   const result = await verifyKhaltiPayment(pidx)
 
@@ -211,9 +196,7 @@ export const verifyKhalti = async ({ pidx, centerId }) => {
 
   const member = await User.findById(payment.memberId).select('name email').lean()
   if (member) {
-    try {
-      await sendPaymentReceiptEmail(member.email, member.name, payment)
-    } catch { /* non-critical */ }
+    try { await sendPaymentReceiptEmail(member.email, member.name, payment) } catch { /* ok */ }
   }
 
   await auditLog({
@@ -228,9 +211,9 @@ export const verifyKhalti = async ({ pidx, centerId }) => {
   return { success: true, payment }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 // CASH
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 export const createCashPayment = async ({
   centerId, memberId, referenceType, referenceId, amount,
@@ -238,14 +221,10 @@ export const createCashPayment = async ({
   const vatAmount = calculateVat(amount)
 
   const payment = await Payment.create({
-    centerId,
-    memberId,
-    referenceType,
-    referenceId,
-    method   : PAYMENT_METHODS.CASH,
-    amount,
-    vatAmount,
-    status   : PAYMENT_STATUS.PENDING_CASH,
+    centerId, memberId, referenceType, referenceId,
+    method: PAYMENT_METHODS.CASH,
+    amount, vatAmount,
+    status: PAYMENT_STATUS.PENDING_CASH,
   })
 
   return payment
@@ -267,7 +246,7 @@ export const confirmCashPayment = async ({
   payment.confirmedAt    = new Date()
   await payment.save()
 
-  await confirmReferenceStatus(payment.referenceType, payment.referenceId)
+  await confirmReferenceStatus(payment.referenceType, payment.referenceId, payment._id)
 
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
     await Booking.findByIdAndUpdate(payment.referenceId, {
@@ -278,9 +257,7 @@ export const confirmCashPayment = async ({
 
   const member = await User.findById(payment.memberId).select('name email').lean()
   if (member) {
-    try {
-      await sendPaymentReceiptEmail(member.email, member.name, payment)
-    } catch { /* non-critical */ }
+    try { await sendPaymentReceiptEmail(member.email, member.name, payment) } catch { /* ok */ }
   }
 
   await auditLog({
@@ -294,16 +271,16 @@ export const confirmCashPayment = async ({
 
   return payment
 }
-// ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────
 // BANK TRANSFER
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 export const initiateBankTransfer = async ({
   centerId, memberId, referenceType, referenceId, amount,
 }) => {
-  const vatAmount = calculateVat(amount)
-
-  const center = await Center.findById(centerId).lean()
+  const vatAmount    = calculateVat(amount)
+  const center       = await Center.findById(centerId).lean()
   const bankAccounts = (center?.paymentConfig?.bankAccounts || []).filter((b) => b.isActive)
 
   if (bankAccounts.length === 0) {
@@ -311,26 +288,21 @@ export const initiateBankTransfer = async ({
   }
 
   const payment = await Payment.create({
-    centerId,
-    memberId,
-    referenceType,
-    referenceId,
-    method   : PAYMENT_METHODS.BANK_TRANSFER,
-    amount,
-    vatAmount,
-    status   : PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+    centerId, memberId, referenceType, referenceId,
+    method: PAYMENT_METHODS.BANK_TRANSFER,
+    amount, vatAmount,
+    status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
   })
 
-  // Update booking to pending_bank_verification too
   if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
     await Booking.findByIdAndUpdate(referenceId, {
-      paymentId : payment._id,
-      status    : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+      paymentId: payment._id,
+      status   : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
     })
   }
 
   return {
-    paymentId: payment._id,
+    paymentId    : payment._id,
     bankAccounts,
     amount,
     referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
@@ -364,12 +336,12 @@ export const uploadBankTransferProof = async ({
 export const getPendingBankTransfers = async (centerId, query) => {
   const filter = {
     centerId,
-    method: PAYMENT_METHODS.BANK_TRANSFER,
-    status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+    method           : PAYMENT_METHODS.BANK_TRANSFER,
+    status           : PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
     bankTransferProof: { $ne: null },
   }
 
-  const totalCount = await Payment.countDocuments(filter)
+  const totalCount            = await Payment.countDocuments(filter)
   const { skip, limit, meta } = paginate(query, totalCount)
 
   const payments = await Payment.find(filter)
@@ -391,14 +363,13 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   }
 
   if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
-    throw new ApiError(400, 'Payment cannot be verified in current status: ' + payment.status)
+    throw new ApiError(400, 'Cannot verify payment with status: ' + payment.status)
   }
 
   if (!payment.bankTransferProof) {
     throw new ApiError(400, 'No bank transfer proof uploaded yet')
   }
 
-  // ─── Mark payment as completed ──────────────────────────
   payment.status      = PAYMENT_STATUS.COMPLETED
   payment.verifiedBy  = staffId
   payment.verifiedAt  = new Date()
@@ -406,8 +377,6 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   payment.confirmedAt = new Date()
   await payment.save()
 
-  // ─── Confirm the linked booking/membership ──────────────
-  // Use the new unified hook that handles loyalty + recurring + membership activation
   const { handleOnlinePaymentSuccess } = await import('../booking/booking.service.js')
 
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
@@ -415,40 +384,30 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   }
 
   if (payment.referenceType === 'membership') {
-    // Find the Booking record that owns this membership
     const booking = await Booking.findOne({ membershipId: payment.referenceId })
     if (booking) {
       await handleOnlinePaymentSuccess(booking._id, payment._id)
     } else {
-      // Fallback: activate membership directly
       await Membership.findByIdAndUpdate(payment.referenceId, {
-        status: 'active',
-        paymentId: payment._id,
+        status    : 'active',
+        paymentId : payment._id,
         amountPaid: payment.amount,
       })
     }
   }
 
-  // ─── Send receipt email ─────────────────────────────────
   const member = await User.findById(payment.memberId).select('name email').lean()
   if (member?.email) {
-    try {
-      await sendPaymentReceiptEmail(member.email, member.name, payment)
-    } catch { /* non-critical */ }
+    try { await sendPaymentReceiptEmail(member.email, member.name, payment) } catch { /* ok */ }
   }
 
-  // ─── Audit log ──────────────────────────────────────────
   await auditLog({
     centerId,
     actorId   : staffId,
     action    : 'BANK_TRANSFER_VERIFIED',
     resource  : 'Payment',
     resourceId: payment._id,
-    meta      : {
-      amount: payment.amount,
-      bankRef: payment.bankReferenceNumber,
-      memberId: payment.memberId,
-    },
+    meta      : { amount: payment.amount, bankRef: payment.bankReferenceNumber, memberId: payment.memberId },
   })
 
   return payment
@@ -463,20 +422,18 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
   }
 
   if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
-    throw new ApiError(400, 'Payment cannot be rejected in current status: ' + payment.status)
+    throw new ApiError(400, 'Cannot reject payment with status: ' + payment.status)
   }
 
-  // ─── Mark payment as rejected ───────────────────────────
   payment.status          = PAYMENT_STATUS.REJECTED
   payment.rejectionReason = reason
   payment.verifiedBy      = staffId
   payment.verifiedAt      = new Date()
   await payment.save()
 
-  // ─── Reset booking/membership status so member can retry ─
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
     await Booking.findByIdAndUpdate(payment.referenceId, {
-      status: BOOKING_STATUS.PENDING,
+      status   : BOOKING_STATUS.PENDING,
       paymentId: null,
     })
   }
@@ -485,16 +442,13 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
     const booking = await Booking.findOne({ membershipId: payment.referenceId })
     if (booking) {
       await Booking.findByIdAndUpdate(booking._id, {
-        status: BOOKING_STATUS.PENDING,
+        status   : BOOKING_STATUS.PENDING,
         paymentId: null,
       })
     }
-    await Membership.findByIdAndUpdate(payment.referenceId, {
-      status: 'pending',
-    })
+    await Membership.findByIdAndUpdate(payment.referenceId, { status: 'pending' })
   }
 
-  // ─── Send rejection email ──────────────────────────────
   const member = await User.findById(payment.memberId).select('name email').lean()
   if (member?.email) {
     try {
@@ -502,10 +456,9 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
       if (sendBankTransferRejectedEmail) {
         await sendBankTransferRejectedEmail(member.email, member.name, { reason, paymentId })
       }
-    } catch { /* non-critical, template may not exist */ }
+    } catch { /* ok */ }
   }
 
-  // ─── Audit log ──────────────────────────────────────────
   await auditLog({
     centerId,
     actorId   : staffId,
@@ -517,9 +470,87 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
 
   return payment
 }
-// ─────────────────────────────────────────────────────────────────────────────
-// CENTER PUBLIC PAYMENT INFO (for member-facing payment page)
-// ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────
+// QR PAYMENT (eSewa / Khalti personal number)
+// ─────────────────────────────────────────────────────────────
+
+export const initiateQRPayment = async ({
+  centerId, memberId, referenceType, referenceId, amount, method,
+}) => {
+  if (!['esewa', 'khalti'].includes(method)) {
+    throw new ApiError(400, 'Method must be esewa or khalti')
+  }
+
+  const center = await Center.findById(centerId).select('paymentConfig').lean()
+  if (!center) throw new ApiError(404, 'Center not found')
+
+  const cfg       = center.paymentConfig || {}
+  const methodCfg = cfg[method]
+
+  if (!methodCfg?.enabled) {
+    throw new ApiError(400, `${method} payments are not enabled for this center`)
+  }
+
+  if (!methodCfg.number) {
+    throw new ApiError(400, `${method} number not configured. Contact the center.`)
+  }
+
+  const vatAmount = calculateVat(amount)
+
+  const payment = await Payment.create({
+    centerId, memberId, referenceType, referenceId,
+    method,
+    amount, vatAmount,
+    status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+  })
+
+  if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+    await Booking.findByIdAndUpdate(referenceId, {
+      paymentId: payment._id,
+      status   : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+    })
+  }
+
+  return {
+    paymentId    : payment._id,
+    method,
+    amount,
+    referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
+    payTo: {
+      number  : methodCfg.number,
+      qrImage : methodCfg.qrImage || null,
+      name    : methodCfg.name    || null,
+    },
+  }
+}
+
+export const uploadQRProof = async ({
+  paymentId, centerId, memberId, proofUrl, transactionId, notes,
+}) => {
+  const payment = await Payment.findOne({ _id: paymentId, centerId, memberId })
+  if (!payment) throw new ApiError(404, 'Payment not found')
+
+  if (!['esewa', 'khalti'].includes(payment.method)) {
+    throw new ApiError(400, 'This endpoint is only for eSewa/Khalti payments')
+  }
+
+  if (payment.status === PAYMENT_STATUS.COMPLETED) {
+    throw new ApiError(400, 'Payment is already completed')
+  }
+
+  payment.bankTransferProof   = proofUrl
+  payment.bankReferenceNumber = transactionId || null
+  payment.bankTransferNotes   = notes         || ''
+  payment.status              = PAYMENT_STATUS.PENDING_BANK_VERIFICATION
+  await payment.save()
+
+  return payment
+}
+
+// ─────────────────────────────────────────────────────────────
+// CENTER PAYMENT METHODS (member-facing)
+// ─────────────────────────────────────────────────────────────
 
 export const getCenterPaymentMethods = async (centerId) => {
   const center = await Center.findById(centerId)
@@ -528,23 +559,32 @@ export const getCenterPaymentMethods = async (centerId) => {
 
   if (!center) throw new ApiError(404, 'Center not found')
 
-  const config = center.paymentConfig || {}
-  const useEnvKhalti = !config.khalti?.enabled && !!process.env.KHALTI_SECRET_KEY
-  const useEnvEsewa  = !config.esewa?.enabled  && !!process.env.ESEWA_SECRET_KEY
+  const cfg            = center.paymentConfig || {}
+  const hasActiveBanks = (cfg.bankAccounts || []).some((b) => b.isActive)
 
   return {
-    cash         : config.cashEnabled !== false,
-    bankTransfer : (config.bankTransferEnabled !== false) &&
-                   (config.bankAccounts || []).some((b) => b.isActive),
-    khalti       : config.khalti?.enabled || useEnvKhalti,
-    esewa        : config.esewa?.enabled  || useEnvEsewa,
-    bankAccounts : (config.bankAccounts || []).filter((b) => b.isActive),
+    cash        : cfg.cashEnabled !== false,
+    bankTransfer: cfg.bankTransferEnabled === true && hasActiveBanks,
+    esewa       : cfg.esewa?.enabled  === true && !!cfg.esewa?.number,
+    khalti      : cfg.khalti?.enabled === true && !!cfg.khalti?.number,
+
+    esewaDetails: cfg.esewa?.enabled
+      ? { number: cfg.esewa.number, qrImage: cfg.esewa.qrImage, name: cfg.esewa.name }
+      : null,
+
+    khaltiDetails: cfg.khalti?.enabled
+      ? { number: cfg.khalti.number, qrImage: cfg.khalti.qrImage, name: cfg.khalti.name }
+      : null,
+
+    bankAccounts: hasActiveBanks
+      ? (cfg.bankAccounts || []).filter((b) => b.isActive)
+      : [],
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// INVOICE GENERATION
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// INVOICE
+// ─────────────────────────────────────────────────────────────
 
 export const generatePaymentInvoice = async (paymentId, centerId, requestingUser) => {
   const filter = { _id: paymentId, centerId }
@@ -557,7 +597,6 @@ export const generatePaymentInvoice = async (paymentId, centerId, requestingUser
     throw new ApiError(400, 'Invoice only available for completed payments')
   }
 
-  // If already generated, return existing URL
   if (payment.invoiceUrl) return { invoiceUrl: payment.invoiceUrl }
 
   const [member, center] = await Promise.all([
@@ -572,9 +611,10 @@ export const generatePaymentInvoice = async (paymentId, centerId, requestingUser
 
   return { invoiceUrl }
 }
-// ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────
 // PROMO CODE
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
 
 export const applyPromoCode = async ({
   code, centerId, memberId, amount, facilityType,
@@ -606,10 +646,7 @@ export const applyPromoCode = async ({
   }
 
   if (amount < promo.minAmount) {
-    throw new ApiError(
-      400,
-      'Minimum booking amount of Rs. ' + promo.minAmount + ' required for this promo'
-    )
+    throw new ApiError(400, `Minimum booking amount of Rs. ${promo.minAmount} required`)
   }
 
   const memberUsage = await PromoUsage.countDocuments({ promoId: promo._id, memberId })
@@ -617,31 +654,27 @@ export const applyPromoCode = async ({
     throw new ApiError(400, 'You have already used this promo code')
   }
 
-  const discountAmount =
-    promo.type === 'percent'
-      ? Math.round((amount * promo.value) / 100)
-      : Math.min(promo.value, amount)
-
-  const discountedAmount = amount - discountAmount
+  const discountAmount = promo.type === 'percent'
+    ? Math.round((amount * promo.value) / 100)
+    : Math.min(promo.value, amount)
 
   return {
     promoId        : promo._id,
     code           : promo.code,
     discountAmount,
-    discountedAmount,
+    discountedAmount: amount - discountAmount,
     originalAmount  : amount,
   }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HISTORY & INVOICE
-// ─────────────────────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────
+// PAYMENT HISTORY
+// ─────────────────────────────────────────────────────────────
 
 export const getPaymentHistory = async (requestingUser, centerId, query) => {
   const filter = { centerId }
 
   if (requestingUser.role === 'member') filter.memberId = requestingUser._id
-
   if (query.status) filter.status = query.status
   if (query.method) filter.method = query.method
 

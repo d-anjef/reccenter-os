@@ -18,7 +18,7 @@ router.post(
   resolveTenant,
   verifyRole('owner'),
   upload.single('proof'),
-  body('requestedPlan').isIn(['starter', 'pro', 'enterprise']),
+  body('requestedPlan').isIn(['basic', 'pro', 'enterprise']),
   body('paymentMethod').isIn(['bank_transfer', 'khalti', 'esewa']),
   body('transactionId').isString().isLength({ min: 3 }),
   validate,

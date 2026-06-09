@@ -26,6 +26,9 @@ import PaymentHistory      from '../features/payment/pages/PaymentHistory'
 import PaymentSuccess      from '../features/payment/pages/PaymentSuccess'
 import PaymentFailed       from '../features/payment/pages/PaymentFailed'
 import BankTransferPayment from '../features/payment/pages/BankTransfer'
+import EsewaQRPayment  from '../features/payment/pages/EsewaQRPayment'
+import KhaltiPayment   from '../features/payment/pages/KhaltiPayment'
+import CashPayment     from '../features/payment/pages/CashPayment'
 
 
 // Other
@@ -65,6 +68,9 @@ const MemberRoutes = () => (
         <Route path="payment/success"        element={<PaymentSuccess />}      />
         <Route path="payment/failed"         element={<PaymentFailed />}       />
         <Route path="payment/bank-transfer"  element={<BankTransferPayment />} />
+        <Route path="payment/esewa"  element={<EsewaQRPayment />} />
+        <Route path="payment/khalti" element={<KhaltiPayment  />} />
+        <Route path="payment/cash"   element={<CashPayment    />} />
 
         {/* Other */}
         <Route path="attendance"             element={<MyAttendance />}        />

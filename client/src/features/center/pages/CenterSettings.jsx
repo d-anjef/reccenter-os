@@ -12,13 +12,25 @@ import {
   toggleFacilityApi,
   verifyDomainApi,
 } from '../services/center.api'
+
+import {
+  getPaymentSettingsApi,
+  updatePaymentSettingsApi,
+  uploadPaymentQRApi,
+  deletePaymentQRApi,
+  addBankAccountApi,
+  removeBankAccountApi,
+  toggleBankAccountApi,
+} from '../../payment/services/payment.api'
+
+
 import LandingTab from '../components/Landing/LandingTab'
 import {
   BuildingIcon, PaletteIcon, LayoutIcon, ClockIcon,
-  GridIcon, RefundIcon, GlobeIcon,
+  GridIcon, RefundIcon, GlobeIcon,PaymentIcon,
   UploadIcon, PlusIcon, TrashIcon, SaveIcon,
   CheckCircleIcon, ClockPendingIcon, StarIcon,
-  ClipboardIcon, CopyIcon,
+  ClipboardIcon, CopyIcon,CashIcon,BankIcon,
   FACILITY_ICON_MAP,
 } from '../components/CenterIcons'
 import '../center.styles.css'
@@ -51,7 +63,10 @@ const TABS = [
   { id: 'facilities', label: 'Facilities',    Icon: GridIcon      },
   { id: 'refund',     label: 'Refund Policy', Icon: RefundIcon    },
   { id: 'domain',     label: 'Domain',        Icon: GlobeIcon     },
+  {id: 'payment',     label: 'Payments',      Icon: PaymentIcon   },
 ]
+
+
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
 
@@ -144,6 +159,7 @@ const CenterSettings = () => {
                 {activeTab === 'facilities' && <FacilitiesTab   center={center} onUpdate={fetchCenter} />}
                 {activeTab === 'refund'     && <RefundTab       center={center} onUpdate={fetchCenter} />}
                 {activeTab === 'domain'     && <DomainTab       center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'payment'    && <PaymentSettingsTab center={center} onUpdate={fetchCenter} />}
               </div>
             </>
           )}
@@ -1039,6 +1055,519 @@ const DomainTab = ({ center, onUpdate }) => {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PAYMENT SETTINGS TAB
+// ═══════════════════════════════════════════════════════════════
+
+const PaymentSettingsTab = ({ center, onUpdate }) => {
+  const [settings,  setSettings]  = useState(null)
+  const [loading,   setLoading]   = useState(true)
+  const [saving,    setSaving]    = useState(false)
+
+  // ── Local state for each section ──
+  const [cashEnabled,         setCashEnabled]         = useState(true)
+  const [bankEnabled,         setBankEnabled]         = useState(false)
+  const [esewaEnabled,        setEsewaEnabled]        = useState(false)
+  const [esewaNumber,         setEsewaNumber]         = useState('')
+  const [esewaName,           setEsewaName]           = useState('')
+  const [esewaQR,             setEsewaQR]             = useState(null)
+  const [khaltiEnabled,       setKhaltiEnabled]       = useState(false)
+  const [khaltiNumber,        setKhaltiNumber]        = useState('')
+  const [khaltiName,          setKhaltiName]          = useState('')
+  const [khaltiQR,            setKhaltiQR]            = useState(null)
+  const [bankAccounts,        setBankAccounts]        = useState([])
+  const [uploadingQR,         setUploadingQR]         = useState(null) // 'esewa' | 'khalti' | null
+
+  // ── New bank account form ──
+  const [newBank, setNewBank] = useState({
+    bankName: '', accountName: '', accountNumber: '', branch: '', ifscCode: '',
+  })
+  const [addingBank, setAddingBank] = useState(false)
+
+  const loadSettings = async () => {
+    setLoading(true)
+    try {
+      const res  = await getPaymentSettingsApi()
+      const data = res.data?.data || {}
+      setSettings(data)
+      setCashEnabled(data.cashEnabled  !== false)
+      setBankEnabled(data.bankTransferEnabled === true)
+      setEsewaEnabled(data.esewa?.enabled === true)
+      setEsewaNumber(data.esewa?.number  || '')
+      setEsewaName(data.esewa?.name      || '')
+      setEsewaQR(data.esewa?.qrImage     || null)
+      setKhaltiEnabled(data.khalti?.enabled === true)
+      setKhaltiNumber(data.khalti?.number  || '')
+      setKhaltiName(data.khalti?.name      || '')
+      setKhaltiQR(data.khalti?.qrImage     || null)
+      setBankAccounts(data.bankAccounts    || [])
+    } catch {
+      toast.error('Failed to load payment settings')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { loadSettings() }, [])
+
+  // ── Save all settings ──
+  const handleSave = async () => {
+    setSaving(true)
+    try {
+      await updatePaymentSettingsApi({
+        cashEnabled,
+        bankTransferEnabled: bankEnabled,
+        esewaEnabled,
+        esewaNumber : esewaNumber.trim(),
+        esewaName   : esewaName.trim(),
+        khaltiEnabled,
+        khaltiNumber: khaltiNumber.trim(),
+        khaltiName  : khaltiName.trim(),
+      })
+      toast.success('Payment settings saved')
+      onUpdate()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // ── Upload QR ──
+  const handleQRUpload = async (type, file) => {
+    if (!file) return
+    if (file.size > 5 * 1024 * 1024) return toast.error('Max 5MB')
+    setUploadingQR(type)
+    try {
+      const fd = new FormData()
+      fd.append('qr', file)
+      const res = await uploadPaymentQRApi(type, fd)
+      const url = res.data?.data?.qrImage
+      if (type === 'esewa')  setEsewaQR(url)
+      if (type === 'khalti') setKhaltiQR(url)
+      toast.success(`${type} QR uploaded`)
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Upload failed')
+    } finally {
+      setUploadingQR(null)
+    }
+  }
+
+  // ── Delete QR ──
+  const handleQRDelete = async (type) => {
+    try {
+      await deletePaymentQRApi(type)
+      if (type === 'esewa')  setEsewaQR(null)
+      if (type === 'khalti') setKhaltiQR(null)
+      toast.success('QR removed')
+    } catch {
+      toast.error('Failed to remove QR')
+    }
+  }
+
+  // ── Add bank account ──
+  const handleAddBank = async () => {
+    if (!newBank.bankName || !newBank.accountName || !newBank.accountNumber) {
+      return toast.error('Bank name, account name, and number are required')
+    }
+    setAddingBank(true)
+    try {
+      const res = await addBankAccountApi(newBank)
+      setBankAccounts(res.data?.data || [])
+      setNewBank({ bankName: '', accountName: '', accountNumber: '', branch: '', ifscCode: '' })
+      toast.success('Bank account added')
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to add')
+    } finally {
+      setAddingBank(false)
+    }
+  }
+
+  // ── Remove bank account ──
+  const handleRemoveBank = async (id) => {
+    try {
+      await removeBankAccountApi(id)
+      setBankAccounts((prev) => prev.filter((b) => b._id !== id))
+      toast.success('Account removed')
+    } catch {
+      toast.error('Failed to remove')
+    }
+  }
+
+  // ── Toggle bank account ──
+  const handleToggleBank = async (id, current) => {
+    try {
+      const res = await toggleBankAccountApi(id, !current)
+      setBankAccounts(res.data?.data || [])
+    } catch {
+      toast.error('Toggle failed')
+    }
+  }
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {[120, 200, 160].map((h, i) => (
+          <div
+            key={i}
+            className="cs-skeleton"
+            style={{ height: h, borderRadius: 12, animationDelay: `${i * 80}ms` }}
+          />
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div>
+
+      {/* ═══ SECTION: Cash ═══ */}
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <CashIcon />
+          Cash Payments
+        </h3>
+        <p className="settings-card-desc">
+          Members pay at the counter. Staff collects and confirms.
+        </p>
+
+        <div className="pmt-toggle-row">
+          <div>
+            <div className="pmt-toggle-label">Accept cash payments</div>
+            <div className="pmt-toggle-desc">
+              Members can choose "Pay at Counter" during booking
+            </div>
+          </div>
+          <div
+            className={`toggle-switch${cashEnabled ? ' active' : ''}`}
+            onClick={() => setCashEnabled(!cashEnabled)}
+            role="switch"
+            aria-checked={cashEnabled}
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setCashEnabled(!cashEnabled)}
+          />
+        </div>
+      </div>
+
+      {/* ═══ SECTION: eSewa ═══ */}
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <div className="qr-brand-badge" style={{ background: '#60bb46', marginRight: 4 }}>
+            eSewa
+          </div>
+          eSewa Personal QR
+        </h3>
+        <p className="settings-card-desc">
+          Members scan your personal eSewa QR or send to your number, then upload screenshot.
+        </p>
+
+        {/* Toggle */}
+        <div className="pmt-toggle-row" style={{ marginBottom: 20 }}>
+          <div>
+            <div className="pmt-toggle-label">Enable eSewa payments</div>
+          </div>
+          <div
+            className={`toggle-switch${esewaEnabled ? ' active' : ''}`}
+            onClick={() => setEsewaEnabled(!esewaEnabled)}
+            role="switch"
+            aria-checked={esewaEnabled}
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setEsewaEnabled(!esewaEnabled)}
+          />
+        </div>
+
+        {esewaEnabled && (
+          <>
+            <div className="settings-grid">
+              <div className="form-group">
+                <label className="form-label">eSewa Number *</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  placeholder="98XXXXXXXX"
+                  value={esewaNumber}
+                  onChange={(e) => setEsewaNumber(e.target.value)}
+                  maxLength={10}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Account Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Your name as on eSewa"
+                  value={esewaName}
+                  onChange={(e) => setEsewaName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {/* QR Upload */}
+            <div className="form-group">
+              <label className="form-label">eSewa QR Code</label>
+              <div className="pmt-qr-upload-row">
+                {esewaQR ? (
+                  <div className="pmt-qr-preview-wrap">
+                    <img src={esewaQR} alt="eSewa QR" className="pmt-qr-preview" />
+                    <button
+                      type="button"
+                      className="cs-btn cs-btn-danger cs-btn-sm"
+                      onClick={() => handleQRDelete('esewa')}
+                    >
+                      <TrashIcon />
+                      Remove QR
+                    </button>
+                  </div>
+                ) : (
+                  <label className="pmt-qr-upload-label">
+                    <div className="pmt-qr-upload-icon">
+                      <UploadIcon />
+                    </div>
+                    <span className="pmt-qr-upload-text">
+                      {uploadingQR === 'esewa' ? 'Uploading…' : 'Upload your eSewa QR'}
+                    </span>
+                    <span className="pmt-qr-upload-hint">
+                      Download from eSewa app → Profile → My QR
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      disabled={uploadingQR === 'esewa'}
+                      onChange={(e) => handleQRUpload('esewa', e.target.files?.[0])}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* ═══ SECTION: Khalti ═══ */}
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <div className="qr-brand-badge" style={{ background: '#5C2D91', marginRight: 4 }}>
+            Khalti
+          </div>
+          Khalti Personal Number
+        </h3>
+        <p className="settings-card-desc">
+          Members send to your Khalti number and upload the screenshot.
+        </p>
+
+        <div className="pmt-toggle-row" style={{ marginBottom: 20 }}>
+          <div>
+            <div className="pmt-toggle-label">Enable Khalti payments</div>
+          </div>
+          <div
+            className={`toggle-switch${khaltiEnabled ? ' active' : ''}`}
+            onClick={() => setKhaltiEnabled(!khaltiEnabled)}
+            role="switch"
+            aria-checked={khaltiEnabled}
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setKhaltiEnabled(!khaltiEnabled)}
+          />
+        </div>
+
+        {khaltiEnabled && (
+          <>
+            <div className="settings-grid">
+              <div className="form-group">
+                <label className="form-label">Khalti Number *</label>
+                <input
+                  type="tel"
+                  className="form-input"
+                  placeholder="98XXXXXXXX"
+                  value={khaltiNumber}
+                  onChange={(e) => setKhaltiNumber(e.target.value)}
+                  maxLength={10}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Account Name</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Your name as on Khalti"
+                  value={khaltiName}
+                  onChange={(e) => setKhaltiName(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {khaltiQR ? (
+              <div className="form-group">
+                <label className="form-label">Khalti QR (optional)</label>
+                <div className="pmt-qr-preview-wrap">
+                  <img src={khaltiQR} alt="Khalti QR" className="pmt-qr-preview" />
+                  <button
+                    type="button"
+                    className="cs-btn cs-btn-danger cs-btn-sm"
+                    onClick={() => handleQRDelete('khalti')}
+                  >
+                    <TrashIcon />
+                    Remove QR
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="form-group">
+                <label className="form-label">Khalti QR (optional)</label>
+                <label className="pmt-qr-upload-label">
+                  <div className="pmt-qr-upload-icon"><UploadIcon /></div>
+                  <span className="pmt-qr-upload-text">
+                    {uploadingQR === 'khalti' ? 'Uploading…' : 'Upload Khalti QR (optional)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    disabled={uploadingQR === 'khalti'}
+                    onChange={(e) => handleQRUpload('khalti', e.target.files?.[0])}
+                  />
+                </label>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* ═══ SECTION: Bank Transfer ═══ */}
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <BankIcon />
+          Bank Transfer
+        </h3>
+        <p className="settings-card-desc">
+          Members transfer to your bank account and upload screenshot.
+        </p>
+
+        <div className="pmt-toggle-row" style={{ marginBottom: 20 }}>
+          <div>
+            <div className="pmt-toggle-label">Enable bank transfer</div>
+            <div className="pmt-toggle-desc">
+              Requires at least one active bank account below
+            </div>
+          </div>
+          <div
+            className={`toggle-switch${bankEnabled ? ' active' : ''}`}
+            onClick={() => setBankEnabled(!bankEnabled)}
+            role="switch"
+            aria-checked={bankEnabled}
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && setBankEnabled(!bankEnabled)}
+          />
+        </div>
+
+        {/* Existing accounts */}
+        {bankAccounts.length > 0 && (
+          <div className="pmt-bank-list">
+            {bankAccounts.map((acct) => (
+              <div key={acct._id} className="pmt-bank-item">
+                <div className="pmt-bank-item-left">
+                  <div className="pmt-bank-item-name">{acct.bankName}</div>
+                  <div className="pmt-bank-item-detail">
+                    {acct.accountName} · {acct.accountNumber}
+                    {acct.branch && ` · ${acct.branch}`}
+                  </div>
+                </div>
+                <div className="pmt-bank-item-actions">
+                  <div
+                    className={`toggle-switch${acct.isActive ? ' active' : ''}`}
+                    style={{ transform: 'scale(0.8)' }}
+                    onClick={() => handleToggleBank(acct._id, acct.isActive)}
+                    role="switch"
+                    aria-checked={acct.isActive}
+                    tabIndex={0}
+                  />
+                  <button
+                    type="button"
+                    className="cs-btn cs-btn-danger cs-btn-sm"
+                    onClick={() => handleRemoveBank(acct._id)}
+                  >
+                    <TrashIcon />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Add bank form */}
+        <div className="pmt-add-bank">
+          <h4 className="pmt-add-bank-title">Add Bank Account</h4>
+          <div className="settings-grid">
+            <div className="form-group">
+              <label className="form-label">Bank Name *</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="e.g. NIC Asia Bank"
+                value={newBank.bankName}
+                onChange={(e) => setNewBank({ ...newBank, bankName: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Account Name *</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Name on account"
+                value={newBank.accountName}
+                onChange={(e) => setNewBank({ ...newBank, accountName: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Account Number *</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="e.g. 0070101001234"
+                value={newBank.accountNumber}
+                onChange={(e) => setNewBank({ ...newBank, accountNumber: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Branch</label>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="e.g. Thamel"
+                value={newBank.branch}
+                onChange={(e) => setNewBank({ ...newBank, branch: e.target.value })}
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            className="cs-btn cs-btn-ghost cs-btn-sm"
+            onClick={handleAddBank}
+            disabled={addingBank}
+          >
+            <PlusIcon />
+            {addingBank ? 'Adding…' : 'Add Account'}
+          </button>
+        </div>
+      </div>
+
+      {/* ═══ SAVE BUTTON ═══ */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          type="button"
+          className="cs-btn cs-btn-primary"
+          onClick={handleSave}
+          disabled={saving}
+        >
+          <SaveIcon />
+          {saving ? 'Saving…' : 'Save Payment Settings'}
+        </button>
+      </div>
+
     </div>
   )
 }

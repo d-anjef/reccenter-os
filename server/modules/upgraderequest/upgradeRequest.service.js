@@ -30,7 +30,7 @@ export const submitUpgradeRequest = async ({
   if (!sub) throw new ApiError(404, 'No subscription found for this center')
 
   // 3. Prevent downgrades for now
-  const planOrder = { trial: 0, starter: 1, pro: 2, enterprise: 3 }
+  const planOrder = { trial: 0, basic: 1, pro: 2, enterprise: 3 }
   if (planOrder[requestedPlan] <= planOrder[sub.plan]) {
     throw new ApiError(400, 'You can only upgrade to a higher plan')
   }

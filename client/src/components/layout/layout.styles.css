@@ -914,3 +914,83 @@
 @media (max-width: 768px) {
   .first-login-banner { padding: 10px 16px; font-size: 12px; }
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+   PWA INSTALL BUTTON
+═══════════════════════════════════════════════════════════ */
+
+.sidebar-install-btn {
+  display        : flex;
+  align-items    : center;
+  gap            : 10px;
+  width          : 100%;
+  padding        : 9px 12px;
+  border-radius  : var(--lay-r-md, 10px);
+  border         : 1.5px dashed var(--lay-border, #e8e8e8);
+  background     : transparent;
+  color          : var(--lay-text-2, #404040);
+  font-size      : 13px;
+  font-weight    : 600;
+  font-family    : inherit;
+  cursor         : pointer;
+  text-align     : left;
+  letter-spacing : -0.01em;
+  transition     :
+    background    150ms ease,
+    border-color  150ms ease,
+    color         150ms ease,
+    transform     150ms ease;
+  margin-top     : 4px;
+}
+
+.sidebar-install-btn:hover {
+  background  : var(--lay-bg-raised, #f5f5f5);
+  border-color: var(--lay-accent, #0a0a0a);
+  border-style: solid;
+  color       : var(--lay-text, #0a0a0a);
+  transform   : translateX(2px);
+}
+
+.sidebar-install-btn:active {
+  transform: scale(0.98);
+}
+
+.sidebar-install-text {
+  flex: 1;
+}
+
+.sidebar-install-badge {
+  display        : inline-flex;
+  align-items    : center;
+  justify-content: center;
+  padding        : 2px 7px;
+  border-radius  : 100px;
+  font-size      : 9px;
+  font-weight    : 800;
+  letter-spacing : 0.06em;
+  text-transform : uppercase;
+  background     : var(--lay-accent, #0a0a0a);
+  color          : #ffffff;
+  flex-shrink    : 0;
+}
+
+/* Already installed notice */
+.sidebar-installed-notice {
+  display    : flex;
+  align-items: center;
+  gap        : 6px;
+  padding    : 8px 12px;
+  font-size  : 12px;
+  font-weight: 600;
+  color      : var(--lay-green, #16a34a);
+  background : var(--lay-green-bg, #f0fdf4);
+  border     : 1px solid var(--lay-green-border, #bbf7d0);
+  border-radius: var(--lay-r-md, 10px);
+}
+
+/* ── Mobile only — hide install on desktop ── */
+@media (min-width: 768px) {
+  .sidebar-install-btn     { display: none; }
+  .sidebar-installed-notice { display: none; }
+}

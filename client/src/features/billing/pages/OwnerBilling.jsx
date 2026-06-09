@@ -5,44 +5,44 @@ import { upgradeRequestApi } from '../services/upgradeRequest.api'
 import DomainSetup           from '../components/DomainSetup'
 import UpgradePlanModal      from '../components/UpgradePlanModal'
 import UpgradeRequestsList   from '../components/UpgradeRequestsList'
-import { useAuth } from '../../../context/AuthContext' 
+import { useAuth }           from '../../../context/AuthContext'
 import {
-  CreditCardIcon, AlertIcon, InfoIcon, CheckCircleIcon,
-  XCircleIcon, ArrowUpIcon, ReceiptIcon, DownloadIcon,
-  ClockIcon, CheckSmallIcon,
+  AlertIcon, InfoIcon, CheckCircleIcon,
+  XCircleIcon, ArrowUpIcon, ReceiptIcon,
+  DownloadIcon, ClockIcon, CheckSmallIcon,
 } from '../components/BillingIcons'
 import '../billing.styles.css'
 
-// ─── Config ───────────────────────────────────────────────────────────────────
+// ─── Config ───────────────────────────────────────────────────
 
 const PLAN_PRICES = {
   trial     : 0,
-  starter   : 3000,
+  basic     : 3000,
   pro       : 7000,
   enterprise: 15000,
 }
 
 const PLAN_FEATURES = {
   trial: [
-    { label: '2 Facilities',      included: true  },
-    { label: '3 Staff members',   included: true  },
-    { label: 'Analytics',         included: false },
-    { label: 'Custom Domain',     included: false },
-    { label: 'Priority Support',  included: false },
+    { label: '2 Facilities',     included: true  },
+    { label: '3 Staff members',  included: true  },
+    { label: 'Analytics',        included: false },
+    { label: 'Custom Domain',    included: false },
+    { label: 'Priority Support', included: false },
   ],
-  starter: [
-    { label: '3 Facilities',      included: true  },
-    { label: '5 Staff members',   included: true  },
-    { label: 'Analytics',         included: false },
-    { label: 'Custom Domain',     included: false },
-    { label: 'Priority Support',  included: false },
+  basic: [
+    { label: '3 Facilities',     included: true  },
+    { label: '5 Staff members',  included: true  },
+    { label: 'Analytics',        included: false },
+    { label: 'Custom Domain',    included: false },
+    { label: 'Priority Support', included: false },
   ],
   pro: [
-    { label: '10 Facilities',     included: true },
-    { label: '15 Staff members',  included: true },
-    { label: 'Analytics',         included: true },
-    { label: 'Custom Domain',     included: true },
-    { label: 'Priority Support',  included: true },
+    { label: '10 Facilities',    included: true },
+    { label: '15 Staff members', included: true },
+    { label: 'Analytics',        included: true },
+    { label: 'Custom Domain',    included: true },
+    { label: 'Priority Support', included: true },
   ],
   enterprise: [
     { label: 'Unlimited Facilities', included: true },
@@ -66,22 +66,20 @@ const fmtDate = (d) =>
     year: 'numeric', month: 'long', day: 'numeric',
   }) : '—'
 
-// ─── Alert Component ──────────────────────────────────────────────────────────
+// ─── Alert ────────────────────────────────────────────────────
 
 const BillingAlert = ({ type, icon: Icon, title, desc, children }) => (
   <div className={`billing-alert ${type}`}>
-    <div className="billing-alert-icon">
-      <Icon />
-    </div>
+    <div className="billing-alert-icon"><Icon /></div>
     <div className="billing-alert-body">
-      {title && <div className="billing-alert-title">{title}</div>}
-      {desc  && <div className="billing-alert-desc">{desc}</div>}
+      {title    && <div className="billing-alert-title">{title}</div>}
+      {desc     && <div className="billing-alert-desc">{desc}</div>}
       {children}
     </div>
   </div>
 )
 
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
+// ─── Skeleton ─────────────────────────────────────────────────
 
 const BillingSkeleton = () => (
   <div className="billing-page">
@@ -114,7 +112,7 @@ const BillingSkeleton = () => (
   </div>
 )
 
-// ─── Invoice Badge ────────────────────────────────────────────────────────────
+// ─── Invoice Badge ─────────────────────────────────────────────
 
 const InvBadge = ({ status }) => {
   const cls = {
@@ -122,56 +120,57 @@ const InvBadge = ({ status }) => {
     pending: 'b-inv-pending',
     overdue: 'b-inv-overdue',
   }[status] ?? 'b-inv-pending'
-
   return <span className={`b-inv-badge ${cls}`}>{status}</span>
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Main Component ───────────────────────────────────────────
 
 export default function OwnerBilling() {
-  const [sub, setSub]           = useState(null)
-  const [requests, setRequests] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [error, setError]       = useState(null)
+  const [sub,         setSub]         = useState(null)
+  const [requests,    setRequests]    = useState([])
+  const [loading,     setLoading]     = useState(true)
+  const [error,       setError]       = useState(null)
   const [showUpgrade, setShowUpgrade] = useState(false)
 
-const { refreshUser } = useAuth()
-const loadData = useCallback(async () => {
+  const { refreshUser } = useAuth()
+
+  // ── Load data (NO refreshUser here — only on upgrade success) ──
+  const loadData = useCallback(async () => {
     setLoading(true)
     try {
       const [subData, reqData] = await Promise.all([
-        subscriptionApi.getMine(),                  
-        upgradeRequestApi.getMine().catch(() => []), 
+        subscriptionApi.getMine(),
+        upgradeRequestApi.getMine().catch(() => []),
       ])
-
       setSub(subData)
       setRequests(Array.isArray(reqData) ? reqData : [])
       setError(null)
-
-    
-      await refreshUser()
-
     } catch (err) {
       console.error('[Billing] loadData failed:', err)
       setError(err?.response?.data?.message || 'Failed to load billing info.')
     } finally {
       setLoading(false)
     }
-  }, [refreshUser])
+  }, []) // ← no refreshUser dep here
 
+  // ── Single useEffect ──
   useEffect(() => { loadData() }, [loadData])
 
-  useEffect(() => { loadData() }, [loadData])
+  // ── Handle upgrade success ──
+  const handleUpgradeSuccess = useCallback(async () => {
+    setShowUpgrade(false)
+    await Promise.all([
+      loadData(),
+      refreshUser(), // ← only called after a real upgrade
+    ])
+  }, [loadData, refreshUser])
 
   // ── Loading ──
   if (loading) {
     return (
       <DashboardShell>
         <div className="billing-root">
-          <div className="billing-loading">
-            <div className="b-spinner" />
-            <span className="billing-loading-text">Loading billing info…</span>
-          </div>
+          <BillingSkeleton />
         </div>
       </DashboardShell>
     )
@@ -195,13 +194,20 @@ const loadData = useCallback(async () => {
               title="Failed to load"
               desc={error}
             />
+            <button
+              className="b-btn b-btn-ghost"
+              onClick={loadData}
+              style={{ marginTop: 12 }}
+            >
+              Try again
+            </button>
           </div>
         </div>
       </DashboardShell>
     )
   }
 
-  // ── No sub ──
+  // ── No subscription ──
   if (!sub) {
     return (
       <DashboardShell>
@@ -213,15 +219,13 @@ const loadData = useCallback(async () => {
                 <h1 className="billing-title">Billing & Subscription</h1>
               </div>
             </div>
-            <BillingAlert
-              type="warning"
-              icon={AlertIcon}
-              title="No subscription found"
-            >
+            <BillingAlert type="warning" icon={AlertIcon} title="No subscription found">
               <span className="billing-alert-desc">
                 Contact{' '}
-                <a href="mailto:support@reccenter.app"
-                  style={{ color: 'inherit', fontWeight: 600 }}>
+                <a
+                  href="mailto:support@reccenter.app"
+                  style={{ color: 'inherit', fontWeight: 600 }}
+                >
                   support@reccenter.app
                 </a>{' '}
                 to get started.
@@ -233,12 +237,13 @@ const loadData = useCallback(async () => {
     )
   }
 
-  const planKey         = sub.plan || 'trial'
-  const price           = PLAN_PRICES[planKey] ?? 0
-  const features        = PLAN_FEATURES[planKey] || []
-  const hasPending      = requests.some((r) => r.status === 'pending')
-  const canUpgrade      = sub.plan !== 'enterprise' && !hasPending
-  const statusClass     = STATUS_CLASS[sub.status] ?? ''
+  // ── Derived values ──
+  const planKey     = sub.plan || 'trial'
+  const price       = PLAN_PRICES[planKey] ?? 0
+  const features    = PLAN_FEATURES[planKey] ?? PLAN_FEATURES.trial
+  const hasPending  = requests.some((r) => r.status === 'pending')
+  const canUpgrade  = planKey !== 'enterprise' && !hasPending
+  const statusClass = STATUS_CLASS[sub.status] ?? ''
 
   return (
     <DashboardShell>
@@ -270,7 +275,7 @@ const loadData = useCallback(async () => {
               type="warning"
               icon={AlertIcon}
               title="Payment overdue"
-              desc={`You have ${sub.graceDaysRemaining} day${sub.graceDaysRemaining === 1 ? '' : 's'} before your center is suspended.`}
+              desc={`You have ${sub.graceDaysRemaining ?? 0} day${sub.graceDaysRemaining === 1 ? '' : 's'} before your center is suspended.`}
             />
           )}
           {sub.status === 'suspended' && (
@@ -292,11 +297,14 @@ const loadData = useCallback(async () => {
 
           {/* ── Current Plan Card ── */}
           <div className="billing-plan-card">
+
             {/* Top row */}
             <div className="billing-plan-top">
               <div className="billing-plan-left">
                 <div className="billing-plan-name-row">
-                  <span className="billing-plan-name">{planKey} Plan</span>
+                  <span className="billing-plan-name">
+                    {planKey.charAt(0).toUpperCase() + planKey.slice(1)} Plan
+                  </span>
                   <span className={`b-status-pill ${statusClass}`}>
                     {sub.status}
                   </span>
@@ -328,10 +336,7 @@ const loadData = useCallback(async () => {
                   key={feat.label}
                   className={`billing-feature-cell${feat.included ? '' : ' disabled'}`}
                 >
-                  {feat.included
-                    ? <CheckSmallIcon />
-                    : <XCircleIcon />
-                  }
+                  {feat.included ? <CheckSmallIcon /> : <XCircleIcon />}
                   {feat.label}
                 </div>
               ))}
@@ -370,7 +375,7 @@ const loadData = useCallback(async () => {
             </div>
           </div>
 
-          {/* ── Upgrade Requests ── */}
+          {/* ── Upgrade Requests List ── */}
           {requests.length > 0 && (
             <UpgradeRequestsList
               requests={requests}
@@ -383,7 +388,7 @@ const loadData = useCallback(async () => {
             <DomainSetup />
           )}
 
-          {/* ── Invoices ── */}
+          {/* ── Invoice History ── */}
           {sub.invoices?.length > 0 && (
             <div className="b-panel">
               <div className="b-panel-header">
@@ -458,7 +463,7 @@ const loadData = useCallback(async () => {
         <UpgradePlanModal
           currentPlan={planKey}
           onClose={() => setShowUpgrade(false)}
-          onSuccess={() => { setShowUpgrade(false); loadData() }}
+          onSuccess={handleUpgradeSuccess}
         />
       )}
     </DashboardShell>

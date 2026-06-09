@@ -1,0 +1,545 @@
+import { useState, useEffect, useCallback } from 'react'
+import toast                                from 'react-hot-toast'
+import DashboardShell                       from '../../../components/layout/DashboardShell'
+import {
+  getPendingBankTransfersApi,
+  verifyBankTransferApi,
+  rejectBankTransferApi,
+  confirmCashPaymentApi,
+} from '../../payment/services/payment.api'
+import { getPendingCashApi } from '../services/staff.api'
+import { showApiError }      from '../../../utils/showApiError'
+import ConfirmModal          from '../components/ConfirmModal'
+import {
+  CheckCircleIcon, PartyIcon, CashIcon,
+  CloseIcon, EyeIcon,
+} from '../components/StaffIcons'
+import '../styles/staff.styles.css'
+
+// ─── Helpers ──────────────────────────────────────────────────
+
+const fmtMoney = (n) => `Rs ${Number(n ?? 0).toLocaleString('en-IN')}`
+const fmtDate  = (d) => d
+  ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  : '—'
+const fmtTime  = (d) => d
+  ? new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  : '—'
+
+// ─── Tab config ───────────────────────────────────────────────
+const TABS = [
+  { id: 'digital', label: 'eSewa / Khalti / Bank', count: null },
+  { id: 'cash',    label: 'Cash',                  count: null },
+]
+
+// ─── Screenshot Viewer ────────────────────────────────────────
+const ScreenshotViewer = ({ url, onClose }) => (
+  <div
+    style={{
+      position      : 'fixed',
+      inset         : 0,
+      background    : 'rgba(0,0,0,0.85)',
+      zIndex        : 2000,
+      display       : 'flex',
+      alignItems    : 'center',
+      justifyContent: 'center',
+      padding       : 24,
+    }}
+    onClick={onClose}
+  >
+    <img
+      src={url}
+      alt="Payment proof"
+      style={{
+        maxWidth    : '90vw',
+        maxHeight   : '85vh',
+        objectFit   : 'contain',
+        borderRadius: 12,
+        boxShadow   : '0 24px 80px rgba(0,0,0,0.6)',
+      }}
+      onClick={(e) => e.stopPropagation()}
+    />
+    <button
+      onClick={onClose}
+      style={{
+        position  : 'absolute',
+        top       : 20,
+        right     : 20,
+        width     : 40,
+        height    : 40,
+        borderRadius: '50%',
+        background: 'rgba(255,255,255,0.1)',
+        border    : '1px solid rgba(255,255,255,0.2)',
+        color     : '#fff',
+        cursor    : 'pointer',
+        display   : 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <CloseIcon />
+    </button>
+  </div>
+)
+
+// ─── Digital Payment Card ─────────────────────────────────────
+const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
+  const member  = payment.memberId
+  const method  = payment.method  // esewa | khalti | bank_transfer
+  const methodLabel = { esewa: 'eSewa', khalti: 'Khalti', bank_transfer: 'Bank Transfer' }[method] || method
+
+  const methodColor = {
+    esewa        : '#60bb46',
+    khalti       : '#5C2D91',
+    bank_transfer: '#2563eb',
+  }[method] || '#0a0a0a'
+
+  return (
+    <div className="st-cash-card">
+
+      {/* Head */}
+      <div className="st-cash-head">
+        <div
+          className="st-cash-icon"
+          style={{ background: methodColor + '18', color: methodColor }}
+        >
+          <span style={{ fontSize: 11, fontWeight: 800 }}>{methodLabel[0]}</span>
+        </div>
+        <div className="st-cash-meta">
+          <strong>{member?.name ?? 'Unknown'}</strong>
+          <span>{member?.phone ?? member?.email ?? '—'}</span>
+        </div>
+        <div className="st-cash-amount">{fmtMoney(payment.amount)}</div>
+      </div>
+
+      {/* Body */}
+      <div className="st-cash-body">
+        <div className="st-cash-row">
+          <span>Method</span>
+          <strong style={{ color: methodColor }}>{methodLabel}</strong>
+        </div>
+        {payment.bankName && (
+          <div className="st-cash-row">
+            <span>Sent from</span>
+            <strong>{payment.bankName}</strong>
+          </div>
+        )}
+        {payment.bankReferenceNumber && (
+          <div className="st-cash-row">
+            <span>Txn ID</span>
+            <strong style={{ fontFamily: 'monospace', fontSize: 12 }}>
+              {payment.bankReferenceNumber}
+            </strong>
+          </div>
+        )}
+        <div className="st-cash-row">
+          <span>Submitted</span>
+          <strong>{fmtDate(payment.createdAt)} {fmtTime(payment.createdAt)}</strong>
+        </div>
+        {payment.bankTransferNotes && (
+          <div className="st-cash-row">
+            <span>Notes</span>
+            <strong>{payment.bankTransferNotes}</strong>
+          </div>
+        )}
+      </div>
+
+      {/* Screenshot */}
+      {payment.bankTransferProof && (
+        <button
+          type="button"
+          className="st-btn st-btn-ghost st-btn-full"
+          onClick={() => onViewScreenshot(payment.bankTransferProof)}
+          style={{ marginBottom: 8 }}
+        >
+          <EyeIcon />
+          View Screenshot
+        </button>
+      )}
+
+      {/* Actions */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <button
+          className="st-btn st-btn-danger"
+          onClick={() => onReject(payment)}
+        >
+          Reject
+        </button>
+        <button
+          className="st-btn st-btn-success"
+          onClick={() => onApprove(payment)}
+        >
+          <CheckCircleIcon />
+          Approve
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─── Cash Card ────────────────────────────────────────────────
+const CashCard = ({ booking, onCollect }) => {
+  const amount = booking.remainingAmount ?? booking.amountPaid
+
+  return (
+    <div className="st-cash-card">
+      <div className="st-cash-head">
+        <div className="st-cash-icon">
+          <CashIcon />
+        </div>
+        <div className="st-cash-meta">
+          <strong>{booking.memberId?.name ?? 'Walk-in'}</strong>
+          <span>{booking.memberId?.phone ?? 'No phone'}</span>
+        </div>
+        <div className="st-cash-amount">{fmtMoney(amount)}</div>
+      </div>
+
+      <div className="st-cash-body">
+        <div className="st-cash-row">
+          <span>Facility</span>
+          <strong>{booking.facilityId?.name ?? '—'}</strong>
+        </div>
+        <div className="st-cash-row">
+          <span>Date</span>
+          <strong>{fmtDate(booking.date)}</strong>
+        </div>
+        <div className="st-cash-row">
+          <span>Time</span>
+          <strong>
+            {booking.startTime ?? '—'}
+            {booking.endTime && ` – ${booking.endTime}`}
+          </strong>
+        </div>
+      </div>
+
+      <button
+        className="st-btn st-btn-success st-btn-full"
+        onClick={() => onCollect(booking)}
+      >
+        <CheckCircleIcon />
+        Collect & Confirm
+      </button>
+    </div>
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────
+
+const PendingPaymentsPage = () => {
+  const [activeTab,    setActiveTab]    = useState('digital')
+  const [digital,      setDigital]      = useState([])
+  const [cash,         setCash]         = useState([])
+  const [loading,      setLoading]      = useState(true)
+  const [screenshot,   setScreenshot]   = useState(null)
+  const [approveTarget, setApproveTarget] = useState(null)
+  const [rejectTarget,  setRejectTarget]  = useState(null)
+  const [cashTarget,    setCashTarget]    = useState(null)
+  const [rejectReason,  setRejectReason]  = useState('')
+  const [actionLoading, setActionLoading] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [digRes, cashRes] = await Promise.allSettled([
+        getPendingBankTransfersApi({ limit: 50 }),
+        getPendingCashApi({ limit: 50 }),
+      ])
+
+      setDigital(
+        digRes.status === 'fulfilled'
+          ? digRes.value.data?.data?.payments ?? []
+          : []
+      )
+      setCash(
+        cashRes.status === 'fulfilled'
+          ? cashRes.value.data?.data?.bookings ?? []
+          : []
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  // ── Approve digital ──
+  const handleApprove = async () => {
+    if (!approveTarget) return
+    setActionLoading(true)
+    try {
+      await verifyBankTransferApi(approveTarget._id)
+      toast.success('Payment approved — booking confirmed!')
+      setApproveTarget(null)
+      load()
+    } catch (err) {
+      showApiError(err, 'Approval failed')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  // ── Reject digital ──
+  const handleReject = async () => {
+    if (!rejectTarget) return
+    if (!rejectReason.trim()) return toast.error('Enter a rejection reason')
+    setActionLoading(true)
+    try {
+      await rejectBankTransferApi(rejectTarget._id, rejectReason)
+      toast.success('Payment rejected — member notified')
+      setRejectTarget(null)
+      setRejectReason('')
+      load()
+    } catch (err) {
+      showApiError(err, 'Rejection failed')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  // ── Confirm cash ──
+  const handleCashConfirm = async () => {
+    if (!cashTarget) return
+    setActionLoading(true)
+    try {
+      // Find or create payment for this booking
+      // Using confirmCash endpoint via payment route
+      const amount = cashTarget.remainingAmount ?? cashTarget.amountPaid
+      await confirmCashPaymentApi(
+        cashTarget.paymentId || cashTarget._id,
+        amount
+      )
+      toast.success('Cash collected — booking confirmed!')
+      setCashTarget(null)
+      load()
+    } catch (err) {
+      showApiError(err, 'Confirmation failed')
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  const totalDigital = digital.reduce((s, p) => s + p.amount, 0)
+  const totalCash    = cash.reduce((s, b) => s + (b.remainingAmount ?? b.amountPaid ?? 0), 0)
+
+  return (
+    <DashboardShell>
+      <div className="st-root">
+        <div className="st-page">
+
+          {/* ── Header ── */}
+          <div className="st-header">
+            <div className="st-header-left">
+              <span className="st-eyebrow">Staff</span>
+              <h1 className="st-title">Pending Payments</h1>
+              <p className="st-subtitle">
+                {digital.length + cash.length} payment{(digital.length + cash.length) !== 1 ? 's' : ''} need attention
+              </p>
+            </div>
+
+            {/* KPI row */}
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <div className="st-kpi-pill">
+                <span className="st-kpi-pill-label">Digital</span>
+                <span className="st-kpi-pill-value">{digital.length}</span>
+                <span className="st-kpi-pill-amount">{fmtMoney(totalDigital)}</span>
+              </div>
+              <div className="st-kpi-pill">
+                <span className="st-kpi-pill-label">Cash</span>
+                <span className="st-kpi-pill-value">{cash.length}</span>
+                <span className="st-kpi-pill-amount">{fmtMoney(totalCash)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Tabs ── */}
+          <div className="st-tab-bar">
+            {TABS.map((tab) => {
+              const count = tab.id === 'digital' ? digital.length : cash.length
+              return (
+                <button
+                  key={tab.id}
+                  className={`st-tab${activeTab === tab.id ? ' active' : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {tab.label}
+                  {count > 0 && (
+                    <span className="st-tab-badge">{count}</span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {/* ── Content ── */}
+          {loading ? (
+            <div className="st-skeleton-list">
+              {[0,1,2].map((i) => (
+                <div
+                  key={i}
+                  className="st-skeleton-row"
+                  style={{ animationDelay: `${i * 80}ms`, height: 200 }}
+                />
+              ))}
+            </div>
+
+          ) : activeTab === 'digital' ? (
+            digital.length === 0 ? (
+              <div className="st-empty">
+                <div className="st-empty-icon"><PartyIcon /></div>
+                <h3>All caught up!</h3>
+                <p>No digital payments pending verification</p>
+              </div>
+            ) : (
+              <div className="st-cash-grid">
+                {digital.map((payment, i) => (
+                  <div key={payment._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
+                    <DigitalCard
+                      payment={payment}
+                      onApprove={setApproveTarget}
+                      onReject={setRejectTarget}
+                      onViewScreenshot={setScreenshot}
+                    />
+                  </div>
+                ))}
+              </div>
+            )
+
+          ) : (
+            cash.length === 0 ? (
+              <div className="st-empty">
+                <div className="st-empty-icon"><PartyIcon /></div>
+                <h3>All caught up!</h3>
+                <p>No cash payments pending</p>
+              </div>
+            ) : (
+              <div className="st-cash-grid">
+                {cash.map((booking, i) => (
+                  <div key={booking._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
+                    <CashCard
+                      booking={booking}
+                      onCollect={setCashTarget}
+                    />
+                  </div>
+                ))}
+              </div>
+            )
+          )}
+
+        </div>
+      </div>
+
+      {/* ── Screenshot Viewer ── */}
+      {screenshot && (
+        <ScreenshotViewer url={screenshot} onClose={() => setScreenshot(null)} />
+      )}
+
+      {/* ── Approve Modal ── */}
+      {approveTarget && (
+        <ConfirmModal
+          title="Approve Payment"
+          confirmLabel="Approve & Confirm Booking"
+          variant="success"
+          loading={actionLoading}
+          onConfirm={handleApprove}
+          onClose={() => setApproveTarget(null)}
+        >
+          <div className="st-confirm-detail">
+            <div className="st-confirm-row">
+              <span>Member</span>
+              <strong>{approveTarget.memberId?.name ?? '—'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Method</span>
+              <strong style={{ textTransform: 'capitalize' }}>
+                {approveTarget.method?.replace('_', ' ')}
+              </strong>
+            </div>
+            <div className="st-confirm-total">
+              <span>Amount</span>
+              <strong>{fmtMoney(approveTarget.amount)}</strong>
+            </div>
+            <p className="st-confirm-note">
+              <CheckCircleIcon />
+              This will confirm the booking and notify the member.
+            </p>
+          </div>
+        </ConfirmModal>
+      )}
+
+      {/* ── Reject Modal ── */}
+      {rejectTarget && (
+        <ConfirmModal
+          title="Reject Payment"
+          confirmLabel="Reject & Notify Member"
+          variant="danger"
+          loading={actionLoading}
+          onConfirm={handleReject}
+          onClose={() => { setRejectTarget(null); setRejectReason('') }}
+        >
+          <div className="st-confirm-detail">
+            <div className="st-confirm-row">
+              <span>Member</span>
+              <strong>{rejectTarget.memberId?.name ?? '—'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Amount</span>
+              <strong>{fmtMoney(rejectTarget.amount)}</strong>
+            </div>
+            <div className="st-confirm-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+              <span>Reason for rejection *</span>
+              <textarea
+                rows={3}
+                placeholder="e.g. Screenshot unclear, amount mismatch…"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                style={{
+                  width       : '100%',
+                  padding     : '8px 12px',
+                  borderRadius: 8,
+                  border      : '1px solid var(--st-border)',
+                  fontSize    : 13,
+                  fontFamily  : 'inherit',
+                  resize      : 'vertical',
+                  outline     : 'none',
+                }}
+              />
+            </div>
+          </div>
+        </ConfirmModal>
+      )}
+
+      {/* ── Cash Confirm Modal ── */}
+      {cashTarget && (
+        <ConfirmModal
+          title="Confirm Cash Payment"
+          confirmLabel={`Collect ${fmtMoney(cashTarget.remainingAmount ?? cashTarget.amountPaid)}`}
+          variant="success"
+          loading={actionLoading}
+          onConfirm={handleCashConfirm}
+          onClose={() => setCashTarget(null)}
+        >
+          <div className="st-confirm-detail">
+            <div className="st-confirm-row">
+              <span>Member</span>
+              <strong>{cashTarget.memberId?.name ?? 'Walk-in'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Facility</span>
+              <strong>{cashTarget.facilityId?.name ?? '—'}</strong>
+            </div>
+            <div className="st-confirm-total">
+              <span>Collect</span>
+              <strong>{fmtMoney(cashTarget.remainingAmount ?? cashTarget.amountPaid)}</strong>
+            </div>
+            <p className="st-confirm-note">
+              <CheckCircleIcon />
+              Have you received this cash?
+            </p>
+          </div>
+        </ConfirmModal>
+      )}
+    </DashboardShell>
+  )
+}
+
+export default PendingPaymentsPage

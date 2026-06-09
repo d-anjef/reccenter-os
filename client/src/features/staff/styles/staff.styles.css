@@ -3563,3 +3563,84 @@ a.st-stat { cursor: pointer; }
   .st-checkins-stats { grid-template-columns: 1fr; }
   .st-events-grid    { grid-template-columns: 1fr; }
 }
+
+/* ── KPI pill (pending payments header) ── */
+.st-kpi-pill {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  gap            : 2px;
+  padding        : 10px 18px;
+  background     : var(--st-glass-bg);
+  border         : 1px solid var(--st-border);
+  border-radius  : var(--st-r-md);
+  min-width      : 90px;
+}
+
+.st-kpi-pill-label {
+  font-size     : 10px;
+  font-weight   : 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color         : var(--st-text-4);
+}
+
+.st-kpi-pill-value {
+  font-size  : 22px;
+  font-weight: 800;
+  color      : var(--st-text);
+  line-height: 1;
+}
+
+.st-kpi-pill-amount {
+  font-size  : 11px;
+  color      : var(--st-text-4);
+}
+
+/* ── Tab bar ── */
+.st-tab-bar {
+  display  : flex;
+  gap      : 4px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--st-border);
+  padding-bottom: 0;
+}
+
+.st-tab {
+  display    : inline-flex;
+  align-items: center;
+  gap        : 6px;
+  padding    : 10px 16px;
+  font-size  : 13px;
+  font-weight: 500;
+  color      : var(--st-text-3);
+  background : transparent;
+  border     : none;
+  cursor     : pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-family: inherit;
+  transition : color 150ms, border-color 150ms;
+}
+
+.st-tab:hover { color: var(--st-text); }
+
+.st-tab.active {
+  color       : var(--st-text);
+  font-weight : 700;
+  border-color: var(--st-accent);
+}
+
+.st-tab-badge {
+  display        : inline-flex;
+  align-items    : center;
+  justify-content: center;
+  min-width      : 18px;
+  height         : 18px;
+  padding        : 0 5px;
+  border-radius  : 100px;
+  font-size      : 10px;
+  font-weight    : 700;
+  background     : var(--st-accent);
+  color          : #fff;
+}

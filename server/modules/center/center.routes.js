@@ -7,6 +7,15 @@ import resolveTenant           from '../../middleware/tenant.middleware.js'
 import { validate }            from '../../middleware/validate.middleware.js'
 import { upload }              from '../../middleware/upload.middleware.js'
 import * as centerController   from './center.controller.js'
+import {
+  getPaymentSettings,
+  updatePaymentSettings,
+  uploadPaymentQR,
+  deletePaymentQR,
+  addBankAccount,
+  removeBankAccount,
+  toggleBankAccount,
+} from './centerpaymentSettings.js'
 
 const router = Router()
 
@@ -134,5 +143,15 @@ router.post('/current/landing-page/reset',
   verifyRole('owner', 'superadmin'),
   centerController.resetLanding
 )
+
+// ─── Payment Settings (owner only) ───────────────────────────
+router.get   ('/payment-settings',              verifyRole('owner'), getPaymentSettings)
+router.patch ('/payment-settings',              verifyRole('owner'), updatePaymentSettings)
+router.post  ('/payment-qr/:type',  upload.single('qr'), verifyRole('owner'), uploadPaymentQR)
+router.delete('/payment-qr/:type',              verifyRole('owner'), deletePaymentQR)
+router.post  ('/bank-accounts',                 verifyRole('owner'), addBankAccount)
+router.delete('/bank-accounts/:accountId',      verifyRole('owner'), removeBankAccount)
+router.patch ('/bank-accounts/:accountId/toggle', verifyRole('owner'), toggleBankAccount)
+
 
 export default router

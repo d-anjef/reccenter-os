@@ -1,8 +1,9 @@
 // client/src/components/layout/Sidebar.jsx
 
-import { NavLink }     from 'react-router-dom'
-import { useAuth }     from '../../context/AuthContext'
-import toast           from 'react-hot-toast'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { useAuth }              from '../../context/AuthContext'
+import { useState, useEffect }  from 'react'
+import toast                    from 'react-hot-toast'
 import {
   HomeIcon, CalendarIcon, ListIcon, CreditCardIcon,
   UserIcon, UsersIcon, SettingsIcon, BarChartIcon,
@@ -12,7 +13,7 @@ import {
 } from './LayoutIcons'
 import './layout.styles.css'
 
-// ─── Role-based Navigation ────────────────────────────────────────────────────
+// ─── Role-based Navigation ────────────────────────────────────
 
 const ROLE_NAV = {
   member: [
@@ -58,26 +59,26 @@ const ROLE_NAV = {
     ]},
   ],
 
-staff: [
-  { section: 'Main', items: [
-    { to: '/staff/dashboard',      icon: <HomeIcon />,        label: 'Dashboard'        },
-    { to: '/staff/today',          icon: <CalendarIcon />,    label: "Today's Bookings" },
-    { to: '/staff/checkins',       icon: <CheckSquareIcon />, label: "Today's Check-ins"},
-    { to: '/staff/scanner',        icon: <GridIcon />,        label: 'QR Scanner'       },
-    { to: '/staff/check-in',       icon: <UserIcon />,        label: 'Manual Check-in'  },
-    { to: '/staff/walk-in',        icon: <CreditCardIcon />,  label: 'Walk-in Booking'  },
-  ]},
-  { section: 'Manage', items: [
-    { to: '/staff/pending-cash',   icon: <CreditCardIcon />,  label: 'Pending Cash'     },
-    { to: '/staff/bank-transfers', icon: <CreditCardIcon />,  label: 'Bank Transfers'   },
-    { to: '/staff/approvals',      icon: <ClipboardIcon />,   label: 'Approvals'        },
-    { to: '/staff/members',        icon: <UsersIcon />,       label: 'Members'          },
-    { to: '/staff/events',         icon: <CalendarIcon />,    label: 'Events'           },
-  ]},
-  { section: 'Account', items: [
-    { to: '/staff/profile',        icon: <UserIcon />,        label: 'Profile'          },
-  ]},
-],
+  staff: [
+    { section: 'Main', items: [
+      { to: '/staff/dashboard',      icon: <HomeIcon />,        label: 'Dashboard'         },
+      { to: '/staff/today',          icon: <CalendarIcon />,    label: "Today's Bookings"  },
+      { to: '/staff/checkins',       icon: <CheckSquareIcon />, label: "Today's Check-ins" },
+      { to: '/staff/scanner',        icon: <GridIcon />,        label: 'QR Scanner'        },
+      { to: '/staff/check-in',       icon: <UserIcon />,        label: 'Manual Check-in'   },
+      { to: '/staff/walk-in',        icon: <CreditCardIcon />,  label: 'Walk-in Booking'   },
+    ]},
+    { section: 'Manage', items: [
+      { to: '/staff/pending-cash',   icon: <CreditCardIcon />,  label: 'Pending Cash'      },
+      { to: '/staff/bank-transfers', icon: <CreditCardIcon />,  label: 'Bank Transfers'    },
+      { to: '/staff/approvals',      icon: <ClipboardIcon />,   label: 'Approvals'         },
+      { to: '/staff/members',        icon: <UsersIcon />,       label: 'Members'           },
+      { to: '/staff/events',         icon: <CalendarIcon />,    label: 'Events'            },
+    ]},
+    { section: 'Account', items: [
+      { to: '/staff/profile',        icon: <UserIcon />,        label: 'Profile'           },
+    ]},
+  ],
 
   superadmin: [
     { section: 'Platform', items: [
@@ -102,22 +103,111 @@ staff: [
   ],
 }
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
+// ─── Install Icon ─────────────────────────────────────────────
+
+const InstallIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 16V4M8 12l4 4 4-4" />
+    <path d="M4 20h16" />
+  </svg>
+)
+
+// ─── PWA Install Hook ─────────────────────────────────────────
+
+const usePWAInstall = () => {
+  const [deferredPrompt, setDeferredPrompt] = useState(null)
+  const [isInstallable,  setIsInstallable]  = useState(false)
+  const [isInstalled,    setIsInstalled]    = useState(false)
+
+  useEffect(() => {
+    // Already installed (running as standalone)
+    if (window.matchMedia('(display-mode: standalone)').matches) {
+      setIsInstalled(true)
+      return
+    }
+
+    // iOS Safari detection (no beforeinstallprompt)
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    const isInStandaloneMode = 'standalone' in window.navigator && window.navigator.standalone
+    if (isIOS && !isInStandaloneMode) {
+      setIsInstallable(true) // show iOS instructions
+    }
+
+    const handler = (e) => {
+      e.preventDefault()
+      setDeferredPrompt(e)
+      setIsInstallable(true)
+    }
+
+    window.addEventListener('beforeinstallprompt', handler)
+
+    // Listen for successful install
+    window.addEventListener('appinstalled', () => {
+      setIsInstalled(true)
+      setIsInstallable(false)
+      setDeferredPrompt(null)
+    })
+
+    return () => window.removeEventListener('beforeinstallprompt', handler)
+  }, [])
+
+  const triggerInstall = async () => {
+    // Android / Chrome
+    if (deferredPrompt) {
+      deferredPrompt.prompt()
+      const { outcome } = await deferredPrompt.userChoice
+      if (outcome === 'accepted') {
+        setIsInstalled(true)
+        setIsInstallable(false)
+      }
+      setDeferredPrompt(null)
+      return
+    }
+
+    // iOS — show instructions toast
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent)
+    if (isIOS) {
+      toast(
+        'To install: tap the Share button then "Add to Home Screen"',
+        {
+          duration: 5000,
+          icon    : '📱',
+          style   : {
+            fontSize  : 13,
+            fontWeight: 500,
+            maxWidth  : 320,
+          },
+        }
+      )
+    }
+  }
+
+  return { isInstallable, isInstalled, triggerInstall }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────
 
 const getInitials = (name) => {
   if (!name) return '?'
   return name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+// ─── Main Component ───────────────────────────────────────────
 
 const Sidebar = ({ isOpen, onClose }) => {
-  const { user, logout } = useAuth()
-  const navSections      = ROLE_NAV[user?.role] ?? []
+  const { user, logout }                    = useAuth()
+  const { isInstallable, isInstalled, triggerInstall } = usePWAInstall()
+  const navSections                         = ROLE_NAV[user?.role] ?? []
 
   const handleLogout = async () => {
     await logout()
     toast.success('Logged out successfully')
+  }
+
+  const handleInstall = async () => {
+    await triggerInstall()
+    onClose()
   }
 
   return (
@@ -164,6 +254,38 @@ const Sidebar = ({ isOpen, onClose }) => {
               ))}
             </div>
           ))}
+
+          {/* ── PWA Install Button ── */}
+          {isInstallable && !isInstalled && (
+            <div className="sidebar-section">
+              <div className="sidebar-section-label">App</div>
+              <button
+                className="sidebar-install-btn"
+                onClick={handleInstall}
+              >
+                <span className="sidebar-link-icon">
+                  <InstallIcon />
+                </span>
+                <span className="sidebar-install-text">
+                  Install App
+                </span>
+                <span className="sidebar-install-badge">
+                  PWA
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* ── Already installed indicator ── */}
+          {isInstalled && (
+            <div className="sidebar-section">
+              <div className="sidebar-installed-notice">
+                <span style={{ fontSize: 12 }}>✓</span>
+                App installed
+              </div>
+            </div>
+          )}
+
         </nav>
 
         {/* ── Footer ── */}

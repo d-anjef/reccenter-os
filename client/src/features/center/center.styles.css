@@ -937,3 +937,149 @@
     grid-template-rows: auto auto;
   }
 }
+
+
+/* ═══ PAYMENT SETTINGS TAB ═══════════════════════════════════ */
+
+.pmt-toggle-row {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  gap            : 16px;
+  padding        : 14px 0;
+  border-bottom  : 1px solid var(--cs-border);
+  margin-bottom  : 16px;
+}
+
+.pmt-toggle-label {
+  font-size  : 13px;
+  font-weight: 600;
+  color      : var(--cs-text);
+}
+
+.pmt-toggle-desc {
+  font-size  : 12px;
+  color      : var(--cs-text-4);
+  margin-top : 2px;
+}
+
+/* QR upload */
+.pmt-qr-upload-row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+
+.pmt-qr-upload-label {
+  display        : flex;
+  flex-direction : column;
+  align-items    : center;
+  justify-content: center;
+  gap            : 8px;
+  width          : 180px;
+  height         : 180px;
+  border         : 2px dashed var(--cs-border);
+  border-radius  : var(--cs-r-md);
+  cursor         : pointer;
+  text-align     : center;
+  padding        : 16px;
+  transition     : border-color 150ms, background 150ms;
+}
+
+.pmt-qr-upload-label:hover {
+  border-color: var(--cs-border-strong);
+  background  : var(--cs-bg-subtle);
+}
+
+.pmt-qr-upload-icon {
+  width          : 40px;
+  height         : 40px;
+  border-radius  : var(--cs-r-sm);
+  background     : var(--cs-bg-raised);
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+}
+
+.pmt-qr-upload-icon svg { width: 20px; height: 20px; color: var(--cs-text-4); }
+
+.pmt-qr-upload-text {
+  font-size  : 12px;
+  font-weight: 600;
+  color      : var(--cs-text-2);
+}
+
+.pmt-qr-upload-hint {
+  font-size: 11px;
+  color    : var(--cs-text-4);
+  line-height: 1.4;
+}
+
+.pmt-qr-preview-wrap {
+  display       : flex;
+  flex-direction: column;
+  align-items   : flex-start;
+  gap           : 10px;
+}
+
+.pmt-qr-preview {
+  width        : 160px;
+  height       : 160px;
+  object-fit   : contain;
+  border       : 1px solid var(--cs-border);
+  border-radius: var(--cs-r-md);
+  padding      : 6px;
+  background   : #fff;
+}
+
+/* Bank accounts list */
+.pmt-bank-list {
+  display       : flex;
+  flex-direction: column;
+  gap           : 8px;
+  margin-bottom : 20px;
+}
+
+.pmt-bank-item {
+  display        : flex;
+  align-items    : center;
+  justify-content: space-between;
+  gap            : 12px;
+  padding        : 12px 16px;
+  border         : 1px solid var(--cs-border);
+  border-radius  : var(--cs-r-md);
+  background     : var(--cs-bg-subtle);
+}
+
+.pmt-bank-item-left { flex: 1; min-width: 0; }
+
+.pmt-bank-item-name {
+  font-size  : 13px;
+  font-weight: 700;
+  color      : var(--cs-text);
+}
+
+.pmt-bank-item-detail {
+  font-size : 11px;
+  color     : var(--cs-text-4);
+  margin-top: 2px;
+}
+
+.pmt-bank-item-actions {
+  display    : flex;
+  align-items: center;
+  gap        : 10px;
+  flex-shrink: 0;
+}
+
+/* Add bank form */
+.pmt-add-bank {
+  background   : var(--cs-bg-subtle);
+  border       : 1px dashed var(--cs-border);
+  border-radius: var(--cs-r-md);
+  padding      : 16px;
+}
+
+.pmt-add-bank-title {
+  font-size    : 13px;
+  font-weight  : 700;
+  color        : var(--cs-text-2);
+  margin       : 0 0 14px;
+  letter-spacing: -0.02em;
+}

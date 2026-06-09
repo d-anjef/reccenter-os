@@ -1,9 +1,7 @@
-// client/src/features/superadmin/pages/UpgradeRequestsPage.jsx
-
 import { useEffect, useState, useCallback } from 'react'
-import DashboardShell from '../../../components/layout/DashboardShell'
-import { upgradeRequestApi } from '../../billing/services/upgradeRequest.api'
-import UpgradeRequestCard from '../components/UpgradeRequestCard'
+import DashboardShell   from '../../../components/layout/DashboardShell'
+import { adminUpgradeApi } from '../services/upgradeRequest.api'
+import UpgradeRequestCard  from '../components/UpgradeRequestCard'
 import '../superadmin.styles.css'
 
 const TABS = [
@@ -15,18 +13,21 @@ const TABS = [
 
 export default function UpgradeRequestsPage() {
   const [activeTab, setActiveTab] = useState('pending')
-  const [data, setData]           = useState({ requests: [], total: 0, pendingCount: 0 })
-  const [loading, setLoading]     = useState(true)
+  const [data,      setData]      = useState({ requests: [], total: 0, pendingCount: 0 })
+  const [loading,   setLoading]   = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const result = await upgradeRequestApi.getAll({
+      const result = await adminUpgradeApi.getAll({
         status: activeTab || undefined,
-        page: 1,
-        limit: 50,
+        page  : 1,
+        limit : 50,
       })
-      setData(result)
+      setData(result ?? { requests: [], total: 0, pendingCount: 0 })
+    } catch (err) {
+      console.error('[UpgradeRequests] load failed:', err)
+      setData({ requests: [], total: 0, pendingCount: 0 })
     } finally {
       setLoading(false)
     }
@@ -37,6 +38,8 @@ export default function UpgradeRequestsPage() {
   return (
     <DashboardShell>
       <div className="sa-page">
+
+        {/* ── Header ── */}
         <div className="sa-page-header">
           <div>
             <h1>Upgrade Requests</h1>
@@ -51,12 +54,12 @@ export default function UpgradeRequestsPage() {
           )}
         </div>
 
-        {/* Tabs */}
+        {/* ── Tabs ── */}
         <div className="sa-tabs">
           {TABS.map((t) => (
             <button
               key={t.key}
-              className={`sa-tab ${activeTab === t.key ? 'active' : ''}`}
+              className={`sa-tab${activeTab === t.key ? ' active' : ''}`}
               onClick={() => setActiveTab(t.key)}
             >
               {t.label}
@@ -67,13 +70,24 @@ export default function UpgradeRequestsPage() {
           ))}
         </div>
 
+        {/* ── Content ── */}
         {loading ? (
-          <div className="sa-loading">Loading requests...</div>
+          <div className="sa-loading">
+            <div className="sa-spinner" />
+            Loading requests…
+          </div>
         ) : data.requests.length === 0 ? (
           <div className="sa-empty">
-            <div className="sa-empty-icon">📭</div>
+            <div className="sa-empty-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.5" style={{ width: 32, height: 32 }}>
+                <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2" />
+                <rect x="9" y="3" width="6" height="4" rx="1" />
+                <path d="M9 12h6M9 16h4" />
+              </svg>
+            </div>
             <div className="sa-empty-text">
-              No {activeTab || ''} upgrade requests found.
+              No {activeTab || ''} upgrade requests found
             </div>
           </div>
         ) : (
@@ -87,6 +101,7 @@ export default function UpgradeRequestsPage() {
             ))}
           </div>
         )}
+
       </div>
     </DashboardShell>
   )

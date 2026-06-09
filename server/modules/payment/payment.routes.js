@@ -110,4 +110,15 @@ router.patch('/:id/mark-refunded',
   paymentController.markRefunded
 )
 
+// ─── QR Payment (eSewa / Khalti personal number) ─────────────
+router.post('/qr/initiate',
+  validateInitiatePayment, validate,
+  paymentController.initiateQRPayment
+)
+
+router.post('/qr/:id/proof',
+  upload.single('proof'),
+  paymentController.uploadQRProof
+)
+
 export default router

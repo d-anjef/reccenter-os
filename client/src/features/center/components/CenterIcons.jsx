@@ -182,6 +182,31 @@ export const ZumbaIcon = () => (
   </svg>
 )
 
+export const PaymentIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <path d="M2 10h20M6 15h2M10 15h4" />
+  </svg>
+)
+
+export const CashIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <rect x="1" y="4" width="22" height="16" rx="2" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M1 9h4M19 9h4M1 15h4M19 15h4" />
+  </svg>
+)
+
+export const BankIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M8 10v11M12 10v11M16 10v11M20 10v11" />
+  </svg>
+)
+
+
 export const FACILITY_ICON_MAP = {
   futsal  : FutsalIcon,
   gym     : GymIcon,

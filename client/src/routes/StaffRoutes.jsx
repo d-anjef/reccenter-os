@@ -22,6 +22,11 @@ import StaffEvents          from '../features/staff/pages/StaffEvents'
 // ── Account ──
 import StaffProfile         from '../features/staff/pages/StaffProfile'
 
+// Payments
+import PendingPaymentsPage from '../features/staff/pages/PendingPaymentPage'
+
+
+
 const StaffRoutes = () => (
   <Routes>
     <Route element={<PrivateRoute />}>
@@ -45,9 +50,12 @@ const StaffRoutes = () => (
         <Route path="approvals"      element={<PendingApprovalsPage />} />
         <Route path="members"        element={<MembersListPage />}    />
         <Route path="events"         element={<StaffEvents />}        />
+        <Route path="pending-payments" element={<PendingPaymentsPage />} />
 
         {/* Account */}
         <Route path="profile"        element={<StaffProfile />}       />
+
+        
 
       </Route>
     </Route>

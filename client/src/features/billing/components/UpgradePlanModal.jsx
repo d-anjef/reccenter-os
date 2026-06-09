@@ -7,11 +7,11 @@ import {
   CheckSmallIcon,
 } from './BillingIcons'
 
-// ─── Config ───────────────────────────────────────────────────────────────────
+// ─── Plans (match Center model enum) ──────────────────────────
 
 const PLAN_DETAILS = {
-  starter: {
-    name    : 'Starter',
+  basic: {
+    name    : 'Basic',
     price   : 3000,
     popular : false,
     features: ['3 Facilities', '5 Staff members', 'Email support', 'Basic reports'],
@@ -30,7 +30,9 @@ const PLAN_DETAILS = {
   },
 }
 
-const PLAN_ORDER = { trial: 0, starter: 1, pro: 2, enterprise: 3 }
+const PLAN_ORDER = { trial: 0, basic: 1, pro: 2, enterprise: 3 }
+
+// ─── Payment config from env ──────────────────────────────────
 
 const PAYMENT_METHODS = [
   { value: 'bank_transfer', label: 'Bank',   Icon: BankIcon   },
@@ -40,25 +42,27 @@ const PAYMENT_METHODS = [
 
 const BANK_ACCOUNTS = [
   {
-    bank  : 'Nabil Bank',
-    name  : 'RecCenterOS Pvt. Ltd.',
-    number: '0123456789012345',
-    branch: 'Kathmandu Main',
-  },
-  {
-    bank  : 'NIC Asia Bank',
-    name  : 'RecCenterOS Pvt. Ltd.',
-    number: '9876543210987654',
-    branch: 'Lalitpur Branch',
+    bank  : import.meta.env.VITE_BANK_NAME           || 'Bank Name',
+    name  : import.meta.env.VITE_BANK_ACCOUNT_NAME   || 'Account Name',
+    number: import.meta.env.VITE_BANK_ACCOUNT_NUMBER || '0000000000',
+    branch: import.meta.env.VITE_BANK_BRANCH         || 'Branch',
   },
 ]
 
 const DIGITAL_WALLETS = {
-  khalti: { label: 'Khalti', number: '9841234567' },
-  esewa : { label: 'eSewa',  id    : '9841234567' },
+  khalti: {
+    label  : 'Khalti',
+    number : import.meta.env.VITE_KHALTI_NUMBER  || '',
+    qrImage: import.meta.env.VITE_KHALTI_QR_URL  || null,
+  },
+  esewa: {
+    label  : 'eSewa',
+    number : import.meta.env.VITE_ESEWA_NUMBER   || '',
+    qrImage: import.meta.env.VITE_ESEWA_QR_URL   || null,
+  },
 }
 
-// ─── Copy to clipboard ───────────────────────────────────────────────────────
+// ─── Copy hook ────────────────────────────────────────────────
 
 const useCopy = () => {
   const [copied, setCopied] = useState(null)
@@ -71,7 +75,7 @@ const useCopy = () => {
   return { copied, copy }
 }
 
-// ─── Plan Option Card ─────────────────────────────────────────────────────────
+// ─── Plan Card ────────────────────────────────────────────────
 
 const PlanOption = ({ planKey, plan, isSelected, onSelect }) => (
   <div
@@ -81,42 +85,32 @@ const PlanOption = ({ planKey, plan, isSelected, onSelect }) => (
     tabIndex={0}
     onKeyDown={(e) => e.key === 'Enter' && onSelect(planKey)}
   >
-    {plan.popular && (
-      <div className="b-plan-popular">Most Popular</div>
-    )}
-
+    {plan.popular && <div className="b-plan-popular">Most Popular</div>}
     <div className="b-plan-option-name">{plan.name}</div>
-
     <div className="b-plan-option-price">
-      <span className="b-plan-option-amount">
-        NPR {plan.price.toLocaleString()}
-      </span>
+      <span className="b-plan-option-amount">NPR {plan.price.toLocaleString()}</span>
       <span className="b-plan-option-period">/mo</span>
     </div>
-
     <ul className="b-plan-option-features">
       {plan.features.map((f) => (
-        <li key={f}>
-          <CheckSmallIcon />
-          {f}
-        </li>
+        <li key={f}><CheckSmallIcon />{f}</li>
       ))}
     </ul>
   </div>
 )
 
-// ─── Main Modal ───────────────────────────────────────────────────────────────
+// ─── Main Modal ───────────────────────────────────────────────
 
 export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
-  const [step, setStep]             = useState(1)
-  const [selectedPlan, setSelectedPlan] = useState(null)
+  const [step,          setStep]          = useState(1)
+  const [selectedPlan,  setSelectedPlan]  = useState(null)
   const [paymentMethod, setPaymentMethod] = useState('bank_transfer')
   const [transactionId, setTransactionId] = useState('')
-  const [notes, setNotes]           = useState('')
-  const [proofFile, setProofFile]   = useState(null)
-  const [proofPreview, setProofPreview] = useState(null)
-  const [loading, setLoading]       = useState(false)
-  const { copied, copy }            = useCopy()
+  const [notes,         setNotes]         = useState('')
+  const [proofFile,     setProofFile]     = useState(null)
+  const [proofPreview,  setProofPreview]  = useState(null)
+  const [loading,       setLoading]       = useState(false)
+  const { copied, copy } = useCopy()
 
   // ESC to close
   useEffect(() => {
@@ -126,21 +120,15 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
   }, [onClose])
 
   const availablePlans = Object.entries(PLAN_DETAILS).filter(
-    ([key]) => PLAN_ORDER[key] > PLAN_ORDER[currentPlan]
+    ([key]) => (PLAN_ORDER[key] ?? 0) > (PLAN_ORDER[currentPlan] ?? 0)
   )
 
   // File handling
   const handleFile = (e) => {
     const file = e.target.files[0]
     if (!file) return
-    if (!file.type.startsWith('image/')) {
-      toast.error('Please upload an image file')
-      return
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('File must be under 5MB')
-      return
-    }
+    if (!file.type.startsWith('image/')) return toast.error('Upload an image file')
+    if (file.size > 5 * 1024 * 1024) return toast.error('Max 5MB')
     setProofFile(file)
     const reader = new FileReader()
     reader.onload = (ev) => setProofPreview(ev.target.result)
@@ -154,9 +142,9 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
 
   // Submit
   const handleSubmit = async () => {
-    if (!selectedPlan)          return toast.error('Select a plan')
-    if (!transactionId.trim())  return toast.error('Transaction ID is required')
-    if (!proofFile)             return toast.error('Payment proof is required')
+    if (!selectedPlan)         return toast.error('Select a plan')
+    if (!transactionId.trim()) return toast.error('Transaction ID is required')
+    if (!proofFile)            return toast.error('Payment proof is required')
 
     setLoading(true)
     try {
@@ -181,10 +169,8 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
 
   return (
     <div className="b-modal-overlay" onClick={onClose}>
-      <div
-        className="b-modal-sheet"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="b-modal-sheet" onClick={(e) => e.stopPropagation()}>
+
         {/* Handle */}
         <div className="b-modal-handle" />
 
@@ -201,9 +187,7 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
               }
             </span>
           </div>
-
           <div className="b-modal-header-right">
-            {/* Step dots */}
             <div className="b-modal-steps">
               <div className={`b-step-dot${step === 1 ? ' active' : ''}`} />
               <div className={`b-step-dot${step === 2 ? ' active' : ''}`} />
@@ -214,9 +198,9 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
           </div>
         </div>
 
-        {/* ══════════════════════════════════
+        {/* ══════════════════════════════════════════════════════
             STEP 1 — Plan Selection
-        ══════════════════════════════════ */}
+        ══════════════════════════════════════════════════════ */}
         {step === 1 && (
           <>
             <div className="b-modal-body">
@@ -242,14 +226,8 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
                 </div>
               )}
             </div>
-
             <div className="b-modal-footer">
-              <button
-                className="b-btn b-btn-ghost"
-                onClick={onClose}
-              >
-                Cancel
-              </button>
+              <button className="b-btn b-btn-ghost" onClick={onClose}>Cancel</button>
               <div className="b-modal-footer-right">
                 <button
                   className="b-btn b-btn-primary"
@@ -264,14 +242,14 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
           </>
         )}
 
-        {/* ══════════════════════════════════
+        {/* ══════════════════════════════════════════════════════
             STEP 2 — Payment Details
-        ══════════════════════════════════ */}
+        ══════════════════════════════════════════════════════ */}
         {step === 2 && selectedPlanData && (
           <>
             <div className="b-modal-body">
 
-              {/* Summary bar */}
+              {/* Summary */}
               <div className="b-upgrade-summary">
                 <span className="b-upgrade-summary-label">Upgrading to</span>
                 <span className="b-upgrade-summary-value">
@@ -279,7 +257,7 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
                 </span>
               </div>
 
-              {/* ── Payment Method ── */}
+              {/* ── Payment Method Selector ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <span className="b-section-label">Payment Method</span>
                 <div className="b-payment-methods">
@@ -300,47 +278,68 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
               {/* ── Bank Details ── */}
               {paymentMethod === 'bank_transfer' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <span className="b-section-label">Transfer to any account</span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    {BANK_ACCOUNTS.map((acc, i) => (
-                      <div key={i} className="b-account-card">
-                        <div className="b-account-header">
-                          <span className="b-account-bank">{acc.bank}</span>
+                  <span className="b-section-label">Transfer to</span>
+                  {BANK_ACCOUNTS.map((acc, i) => (
+                    <div key={i} className="b-account-card">
+                      <div className="b-account-header">
+                        <span className="b-account-bank">{acc.bank}</span>
+                      </div>
+                      <div className="b-account-body">
+                        <div className="b-account-row">
+                          <span className="b-account-row-label">Account Name</span>
+                          <span className="b-account-row-value">{acc.name}</span>
                         </div>
-                        <div className="b-account-body">
-                          <div className="b-account-row">
-                            <span className="b-account-row-label">Account Name</span>
-                            <span className="b-account-row-value">{acc.name}</span>
-                          </div>
-                          <div className="b-account-row">
-                            <span className="b-account-row-label">Account Number</span>
-                            <span className="b-account-row-value mono">{acc.number}</span>
-                            <button
-                              className="b-copy-btn"
-                              onClick={() => copy(acc.number, `acc-${i}`)}
-                              type="button"
-                            >
-                              <CopyIcon />
-                              {copied === `acc-${i}` ? 'Copied!' : 'Copy'}
-                            </button>
-                          </div>
-                          <div className="b-account-row">
-                            <span className="b-account-row-label">Branch</span>
-                            <span className="b-account-row-value">{acc.branch}</span>
-                          </div>
+                        <div className="b-account-row">
+                          <span className="b-account-row-label">Account Number</span>
+                          <span className="b-account-row-value mono">{acc.number}</span>
+                          <button
+                            className="b-copy-btn"
+                            onClick={() => copy(acc.number, `acc-${i}`)}
+                            type="button"
+                          >
+                            <CopyIcon />
+                            {copied === `acc-${i}` ? 'Copied!' : 'Copy'}
+                          </button>
+                        </div>
+                        <div className="b-account-row">
+                          <span className="b-account-row-label">Branch</span>
+                          <span className="b-account-row-value">{acc.branch}</span>
+                        </div>
+                        {/* Amount reminder */}
+                        <div className="b-account-row" style={{
+                          background: 'var(--b-bg-subtle, #f5f5f5)',
+                          borderRadius: 8,
+                          padding: '8px 12px',
+                          marginTop: 4,
+                        }}>
+                          <span className="b-account-row-label">Transfer exactly</span>
+                          <span className="b-account-row-value" style={{
+                            fontSize: 16, fontWeight: 800,
+                          }}>
+                            NPR {selectedPlanData.price.toLocaleString()}
+                          </span>
+                          <button
+                            className="b-copy-btn"
+                            onClick={() => copy(String(selectedPlanData.price), 'bank-amount')}
+                            type="button"
+                          >
+                            <CopyIcon />
+                            {copied === 'bank-amount' ? 'Copied!' : 'Copy'}
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
-              {/* ── Digital Wallets ── */}
+              {/* ── Digital Wallets (eSewa / Khalti) ── */}
               {(paymentMethod === 'khalti' || paymentMethod === 'esewa') && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <span className="b-section-label">
                     Send NPR {selectedPlanData.price.toLocaleString()} to
                   </span>
+
                   <div className="b-account-card">
                     <div className="b-account-header">
                       <span className="b-account-bank">
@@ -348,33 +347,91 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
                       </span>
                     </div>
                     <div className="b-account-body">
+
+                      {/* ── QR Code ── */}
+                      {DIGITAL_WALLETS[paymentMethod].qrImage && (
+                        <div style={{
+                          display      : 'flex',
+                          flexDirection: 'column',
+                          alignItems   : 'center',
+                          padding      : '20px 0',
+                          gap          : 10,
+                          borderBottom : '1px solid var(--b-border, #e8e8e8)',
+                          marginBottom : 8,
+                        }}>
+                          <img
+                            src={DIGITAL_WALLETS[paymentMethod].qrImage}
+                            alt={`${DIGITAL_WALLETS[paymentMethod].label} QR Code`}
+                            style={{
+                              width       : 200,
+                              height      : 200,
+                              objectFit   : 'contain',
+                              borderRadius: 12,
+                              border      : '1px solid var(--b-border, #e8e8e8)',
+                              padding     : 10,
+                              background  : '#ffffff',
+                            }}
+                          />
+                          <span style={{
+                            fontSize  : 12,
+                            fontWeight: 600,
+                            color     : 'var(--b-text-4, #a3a3a3)',
+                          }}>
+                            Scan with {DIGITAL_WALLETS[paymentMethod].label} app
+                          </span>
+                        </div>
+                      )}
+
+                      {/* ── Number ── */}
                       <div className="b-account-row">
                         <span className="b-account-row-label">
-                          {paymentMethod === 'khalti' ? 'Number' : 'ID'}
+                          {paymentMethod === 'khalti' ? 'Khalti Number' : 'eSewa ID'}
                         </span>
-                        <span className="b-account-row-value mono">
-                          {DIGITAL_WALLETS[paymentMethod].number
-                            ?? DIGITAL_WALLETS[paymentMethod].id}
+                        <span className="b-account-row-value mono" style={{
+                          fontSize: 18, fontWeight: 800, letterSpacing: '0.04em',
+                        }}>
+                          {DIGITAL_WALLETS[paymentMethod].number}
                         </span>
                         <button
                           className="b-copy-btn"
-                          onClick={() =>
-                            copy(
-                              DIGITAL_WALLETS[paymentMethod].number
-                              ?? DIGITAL_WALLETS[paymentMethod].id,
-                              'wallet'
-                            )
-                          }
+                          onClick={() => copy(DIGITAL_WALLETS[paymentMethod].number, 'wallet-num')}
                           type="button"
                         >
                           <CopyIcon />
-                          {copied === 'wallet' ? 'Copied!' : 'Copy'}
+                          {copied === 'wallet-num' ? 'Copied!' : 'Copy'}
                         </button>
                       </div>
+
+                      {/* ── Name ── */}
                       <div className="b-account-row">
                         <span className="b-account-row-label">Name</span>
-                        <span className="b-account-row-value">RecCenterOS Pvt. Ltd.</span>
+                        <span className="b-account-row-value">RecCenterOS</span>
                       </div>
+
+                      {/* ── Amount ── */}
+                      <div className="b-account-row" style={{
+                        background  : 'var(--b-bg-subtle, #f5f5f5)',
+                        borderRadius: 8,
+                        padding     : '10px 12px',
+                        marginTop   : 4,
+                      }}>
+                        <span className="b-account-row-label">Send exactly</span>
+                        <span className="b-account-row-value" style={{
+                          fontSize: 18, fontWeight: 800,
+                          color   : 'var(--b-text, #0a0a0a)',
+                        }}>
+                          NPR {selectedPlanData.price.toLocaleString()}
+                        </span>
+                        <button
+                          className="b-copy-btn"
+                          onClick={() => copy(String(selectedPlanData.price), 'wallet-amount')}
+                          type="button"
+                        >
+                          <CopyIcon />
+                          {copied === 'wallet-amount' ? 'Copied!' : 'Copy'}
+                        </button>
+                      </div>
+
                     </div>
                   </div>
                 </div>
@@ -421,12 +478,8 @@ export default function UpgradePlanModal({ currentPlan, onClose, onSuccess }) {
                     </div>
                   ) : (
                     <>
-                      <div className="b-upload-icon">
-                        <UploadIcon />
-                      </div>
-                      <span className="b-upload-title">
-                        Click to upload screenshot
-                      </span>
+                      <div className="b-upload-icon"><UploadIcon /></div>
+                      <span className="b-upload-title">Click to upload screenshot</span>
                       <span className="b-upload-hint">PNG, JPG up to 5MB</span>
                     </>
                   )}
