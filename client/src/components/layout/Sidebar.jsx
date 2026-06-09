@@ -6,7 +6,7 @@ import {
   HomeIcon, CalendarIcon, ListIcon, CreditCardIcon,
   UserIcon, UsersIcon, SettingsIcon, BarChartIcon,
   ActivityIcon, GridIcon, LogOutIcon, TagIcon,
-  ClipboardIcon, BuildingIcon, CheckSquareIcon,
+  ClipboardIcon, BuildingIcon, CheckSquareIcon, MailIcon,
 } from './LayoutIcons'
 import './layout.styles.css'
 
@@ -72,13 +72,26 @@ const ROLE_NAV = {
   ],
 
   superadmin: [
-    { section: 'Platform', items: [
-      { to: '/admin/overview',    icon: <HomeIcon />,      label: 'Overview'    },
-      { to: '/admin/centers',     icon: <BuildingIcon />,  label: 'Centers'     },
-      { to: '/admin/audit-logs',  icon: <ClipboardIcon />, label: 'Audit Logs'  },
-      {to: '/admin/upgrade-requests', icon: <TagIcon />,   label: 'Upgrade Requests'}
-    ]},
-  ],
+  { section: 'Platform', items: [
+    { to: '/admin/overview',        icon: <HomeIcon />,        label: 'Overview'          },
+  ]},
+  { section: 'Management', items: [
+    { to: '/admin/centers',         icon: <BuildingIcon />,    label: 'Centers'           },
+    { to: '/admin/owners',          icon: <UserIcon />,        label: 'Owners'            },
+    { to: '/admin/users',           icon: <UsersIcon />,       label: 'All Users'         },
+  ]},
+  { section: 'Analytics', items: [
+    { to: '/admin/revenue',         icon: <BarChartIcon />,    label: 'Revenue'           },
+    { to: '/admin/subscriptions',   icon: <CreditCardIcon />,  label: 'Subscriptions'     },
+  ]},
+  { section: 'Billing', items: [
+    { to: '/admin/upgrade-requests',icon: <CreditCardIcon />,  label: 'Upgrade Requests'  },
+    { to: '/admin/broadcast',       icon: <MailIcon />,        label: 'Broadcast Email'   },
+  ]},
+  { section: 'System', items: [
+    { to: '/admin/audit-logs',      icon: <ClipboardIcon />,   label: 'Audit Logs'        },
+  ]},
+],
 }
 
 const Sidebar = ({ isOpen, onClose }) => {
