@@ -36,7 +36,7 @@ const TenantAuthLayout = ({ children, pageType = 'login' }) => {
         <div className="ta-powered">
           <span>Powered by</span>
           <a
-            href="https://reccenteros.com"
+            href="https://reccenteros.xyz"
             target="_blank"
             rel="noreferrer"
             className="ta-powered-link"

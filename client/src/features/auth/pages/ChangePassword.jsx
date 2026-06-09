@@ -252,7 +252,7 @@ const ChangePassword = () => {
         {/* Help text */}
         <p className="cp-help">
           Having trouble?{' '}
-          <a href="mailto:support@reccenteros.com" className="auth-link">
+          <a href="mailto:support@reccenteros.xyz" className="auth-link">
             Contact support
           </a>
         </p>

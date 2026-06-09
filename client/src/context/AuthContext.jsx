@@ -141,7 +141,7 @@ export const AuthProvider = ({ children }) => {
         if (isLocal) {
           window.location.href = 'http://localhost:3001/'
         } else {
-          window.location.href = 'https://reccenteros.com/'
+          window.location.href = 'https://reccenteros.xyz/'
         }
       }
     }

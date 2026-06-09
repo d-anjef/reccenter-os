@@ -5,7 +5,7 @@ import ApiResponse from '../../utils/ApiResponse.js'
 import ApiError from '../../utils/ApiError.js'
 import resendClient from '../../config/resend.js'
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'hello@reccenteros.com'
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'hello@reccenteros.xyz'
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'noreply@anjef.com.np'
 
 // ──────────────────────────────────────────────────────────────
@@ -167,8 +167,8 @@ export const submitDemoRequest = asyncHandler(async (req, res) => {
       <p>Our team will reach out within <strong>24 hours</strong> to schedule a personalized walkthrough of RecCenterOS.</p>
       <p>In the meantime, you can:</p>
       <ul>
-        <li>Browse our <a href="https://reccenteros.com/features">features</a></li>
-        <li>Check our <a href="https://reccenteros.com/pricing">pricing</a></li>
+        <li>Browse our <a href="https://reccenteros.xyz/features">features</a></li>
+        <li>Check our <a href="https://reccenteros.xyz/pricing">pricing</a></li>
         <li>Start a free trial right away — no credit card needed</li>
       </ul>
       <p style="margin-top: 32px;">

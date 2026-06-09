@@ -125,7 +125,7 @@ const generateStaffAccounts = async (center, slug, plainPassword) => {
 
   for (const [index, staffRole] of staffRoles.entries()) {
     
-    const email    = `${staffRole.prefix}@${slug}.reccenteros.com`
+    const email    = `${staffRole.prefix}@${slug}.reccenteros.xyz`
     const username = `${staffRole.prefix}_${slug}`.toLowerCase().slice(0, 40)
 
     console.log(`\n[${index + 1}/${staffRoles.length}] Processing: ${username} | ${email}`)
@@ -521,7 +521,7 @@ export const verifyCompanyEmail = async ({
     message  : 'Company registered successfully. Credentials sent to your email.',
     centerId : center._id,
     slug,
-    subdomain: `${slug}.reccenteros.com`,
+    subdomain: `${slug}.reccenteros.xyz`,
   }
 }
 // ─────────────────────────────────────────────────────────────
@@ -728,7 +728,7 @@ export const approveMember = async (memberId, approvedBy, centerId) => {
       username    : member.username,
       tempPassword,
       centerName  : center?.name ?? 'the center',
-      loginUrl    : 'https://' + (center?.slug ?? '') + '.reccenteros.com/auth/login',
+      loginUrl    : 'https://' + (center?.slug ?? '') + '.reccenteros.xyz/auth/login',
     })
   } catch { /* non-critical */ }
 

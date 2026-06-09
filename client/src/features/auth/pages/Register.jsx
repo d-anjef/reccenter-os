@@ -285,11 +285,11 @@ const Register = () => {
           {/* Terms */}
           <p className="auth-terms-note">
             By registering, you agree to our{' '}
-            <a href="https://reccenteros.com/terms" target="_blank" rel="noreferrer" className="auth-link">
+            <a href="https://reccenteros.xyz/terms" target="_blank" rel="noreferrer" className="auth-link">
               Terms of Service
             </a>{' '}
             and{' '}
-            <a href="https://reccenteros.com/privacy" target="_blank" rel="noreferrer" className="auth-link">
+            <a href="https://reccenteros.xyz/privacy" target="_blank" rel="noreferrer" className="auth-link">
               Privacy Policy
             </a>
             .

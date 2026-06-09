@@ -51,7 +51,7 @@ const TenantGate = ({ children }) => {
         <p>
           {error ?? 'This center does not exist or has been deactivated.'}
         </p>
-        <a href="https://reccenteros.com" className="tenant-gate-link">
+        <a href="https://reccenteros.xyz" className="tenant-gate-link">
           ← Back to RecCenterOS
         </a>
       </div>

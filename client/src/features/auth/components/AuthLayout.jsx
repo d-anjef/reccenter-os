@@ -20,12 +20,12 @@ const AuthLayout = ({ children, brandPanel }) => {
           <div className="al-foot-meta">
             <span>© 2026 RecCenterOS</span>
             <a
-              href="https://reccenteros.com"
+              href="https://reccenteros.xyz"
               href="localhost:3000"
               target="_blank"
               rel="noreferrer"
             >
-              reccenteros.com
+              reccenteros.xyz
             </a>
           </div>
         </div>
@@ -34,7 +34,7 @@ const AuthLayout = ({ children, brandPanel }) => {
       {/* RIGHT: Form panel (white) */}
       <main className="al-form-panel">
         <a
-          href="https://reccenteros.com"
+          href="https://reccenteros.xyz"
           className="al-mobile-brand"
         >
           <div className="al-brand-mark">R</div>

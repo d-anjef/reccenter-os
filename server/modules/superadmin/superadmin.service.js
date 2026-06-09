@@ -865,7 +865,7 @@ ${message}
           <div style="border-top: 1px solid #ededed; padding-top: 20px;">
             <p style="color: #8a8a8a; font-size: 12px; margin: 0;">
               This message was sent by the RecCenterOS team to all platform users.
-              If you have questions, contact <a href="mailto:support@reccenteros.com" style="color: #0a0a0a;">support@reccenteros.com</a>.
+              If you have questions, contact <a href="mailto:support@reccenteros.xyz" style="color: #0a0a0a;">support@reccenteros.xyz</a>.
             </p>
           </div>
         </div>

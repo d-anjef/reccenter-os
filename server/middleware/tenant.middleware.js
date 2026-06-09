@@ -7,10 +7,10 @@ import { ROLES } from '../constants/roles.js'
 import { getDomainByHost } from '../modules/domain/domain.service.js'
 
 const CENTER_SUBDOMAIN_BASE =
-  process.env.CENTER_SUBDOMAIN_BASE ?? 'reccenteros.com'
+  process.env.CENTER_SUBDOMAIN_BASE ?? 'reccenteros.xyz'
 
 const APP_DOMAIN =
-  process.env.APP_DOMAIN ?? 'reccenteros.com'
+  process.env.APP_DOMAIN ?? 'reccenteros.xyz'
 
 const resolveTenant = asyncHandler(async (req, res, next) => {
   if (req.user?.role === ROLES.SUPER_ADMIN) {
@@ -59,8 +59,8 @@ const resolveTenant = asyncHandler(async (req, res, next) => {
   // ─────────────────────────────────────────────────────────────
   // Method 4: Subdomain Resolution
   // Example:
-  // taukhel.reccenteros.com
-  // abc.reccenteros.com
+  // taukhel.reccenteros.xyz
+  // abc.reccenteros.xyz
   // ─────────────────────────────────────────────────────────────
   if (!center && host.endsWith(APP_DOMAIN)) {
     const subdomain = host.replace(`.${APP_DOMAIN}`, '')

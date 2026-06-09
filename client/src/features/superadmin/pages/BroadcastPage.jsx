@@ -232,7 +232,7 @@ export default function BroadcastPage() {
                   </div>
                   <div className="sa-preview-footer">
                     This message was sent by the RecCenterOS team.
-                    Contact support@reccenteros.com for questions.
+                    Contact support@reccenteros.xyz for questions.
                   </div>
                 </div>
               )}

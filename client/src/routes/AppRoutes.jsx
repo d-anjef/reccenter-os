@@ -6,14 +6,14 @@ import TenantAppRoutes from './TenantAppRoutes'
 const isTenantOnlyRoute = (path) => {
   return path.startsWith('/staff')
       || path.startsWith('/member')
-      || path.startsWith('/tenant-auth') // ✅ Lock to tenant view
+      || path.startsWith('/tenant-auth') 
 }
 
 const isMainOnlyRoute = (path) => {
   return path.startsWith('/admin')
       || path.startsWith('/owner')
       || path.startsWith('/impersonate')
-      || path.startsWith('/auth') // ✅ Lock to main view
+      || path.startsWith('/auth') 
 }
 
 const getHostType = () => {
@@ -22,7 +22,11 @@ const getHostType = () => {
   const path = window.location.pathname
 
   if (host !== 'localhost' && host !== '127.0.0.1') {
-    if (host === 'reccenteros.com' || host === 'www.reccenteros.com') return 'main'
+    if (
+  host === 'reccenteros.com'      || host === 'www.reccenteros.com'      ||
+  host === 'reccenteros.xyz'      || host === 'www.reccenteros.xyz'      ||
+  host === 'app.reccenteros.xyz'  || host === 'app.reccenteros.com'
+) return 'main'
     return 'tenant'
   }
 

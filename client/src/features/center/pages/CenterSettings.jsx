@@ -905,7 +905,7 @@ const DomainTab = ({ center, onUpdate }) => {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  const subdomain = `${center?.slug}.reccenteros.com`
+  const subdomain = `${center?.slug}.reccenteros.xyz`
 
   return (
     <div>
@@ -922,7 +922,7 @@ const DomainTab = ({ center, onUpdate }) => {
         <div className="domain-display">
           <span className="domain-display-protocol">https://</span>
           <span className="domain-display-name">{center?.slug}</span>
-          <span className="domain-display-protocol">.reccenteros.com</span>
+          <span className="domain-display-protocol">.reccenteros.xyz</span>
         </div>
 
         <button
@@ -1029,7 +1029,7 @@ const DomainTab = ({ center, onUpdate }) => {
                 {[
                   ['Type',  'CNAME'],
                   ['Name',  '@ (or your subdomain)'],
-                  ['Value', 'centers.reccenteros.com'],
+                  ['Value', 'centers.reccenteros.xyz'],
                   ['TTL',   '3600'],
                 ].map(([key, val]) => (
                   <div key={key} className="dns-record-row">

@@ -5,7 +5,6 @@ import axiosInstance from '../services/axiosInstance'
 
 const TenantContext = createContext(null)
 
-// ✅ FIX: Separated main auth routes from tenant auth routes
 const SKIP_FETCH_PATHS = ['/staff', '/owner', '/member', '/admin', '/auth']
 
 const resolveSlug = () => {
@@ -26,8 +25,11 @@ const resolveSlug = () => {
     return fromSession ?? fromLocal ?? null
   }
 
-  if (host.endsWith('.reccenteros.com')) {
-    const slug = host.replace('.reccenteros.com', '')
+if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) {
+  const slug = host
+    .replace('.reccenteros.xyz', '')
+    .replace('.reccenteros.com', '')
+
     if (slug === 'www' || slug === 'app') return null
     return slug
   }
@@ -38,8 +40,8 @@ const resolveSlug = () => {
 const isMainDomain = () => {
   const host = window.location.hostname
   return (
-    host === 'reccenteros.com'      ||
-    host === 'www.reccenteros.com'  ||
+    host === 'reccenteros.xyz'      ||
+    host === 'www.reccenteros.xyz'  ||
     host === 'localhost'            ||
     host === '127.0.0.1'
   )
