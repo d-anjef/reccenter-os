@@ -1,89 +1,87 @@
-﻿import { useState, useEffect } from 'react'
-import DashboardShell from '../../../components/layout/DashboardShell'
-import axiosInstance from '../../../services/axiosInstance'
-import FutsalBookingForm from '../components/FutsalBookingForm'
-import SwimmingBookingForm from '../components/SwimmingBookingForm'
-import GymMembershipForm from '../components/GymMembershipForm'
+﻿import { useState, useEffect }   from 'react'
+import DashboardShell            from '../../../components/layout/DashboardShell'
+import axiosInstance             from '../../../services/axiosInstance'
+import FutsalBookingForm         from '../components/FutsalBookingForm'
+import SwimmingBookingForm       from '../components/SwimmingBookingForm'
+import GymMembershipForm         from '../components/GymMembershipForm'
+import {
+  FutsalIcon, SwimmingIcon, GymIcon,
+  CardioIcon, ZumbaIcon, CalendarIcon,
+} from '../components/BookingIcons'
+import '../booking.styles.css'
 import '../booking.forms.css'
 
+// ─── Tab Config ───────────────────────────────────────────────────────────────
+
 const FACILITY_TABS = [
-  {
-    type: 'futsal',
-    label: 'Futsal',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 2a14.5 14.5 0 0 0 0 20M12 2a14.5 14.5 0 0 1 0 20M2 12h20" />
-      </svg>
-    ),
-  },
-  {
-    type: 'swimming',
-    label: 'Swimming',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0M2 6c2-2 4-2 6 0s4 2 6 0 4-2 6 0" />
-      </svg>
-    ),
-  },
-  {
-    type: 'gym',
-    label: 'Gym',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M6.5 6.5h11M6.5 17.5h11M3 9v6M21 9v6M7 7v10M17 7v10" />
-      </svg>
-    ),
-  },
-  {
-    type: 'cardio',
-    label: 'Cardio',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-      </svg>
-    ),
-  },
-  {
-    type: 'zumba',
-    label: 'Zumba',
-    icon: (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M9 18V5l12-2v13" />
-        <circle cx="6" cy="18" r="3" />
-        <circle cx="18" cy="16" r="3" />
-      </svg>
-    ),
-  },
+  { type: 'futsal',   label: 'Futsal',   Icon: FutsalIcon   },
+  { type: 'swimming', label: 'Swimming', Icon: SwimmingIcon },
+  { type: 'gym',      label: 'Gym',      Icon: GymIcon      },
+  { type: 'cardio',   label: 'Cardio',   Icon: CardioIcon   },
+  { type: 'zumba',    label: 'Zumba',    Icon: ZumbaIcon    },
 ]
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const BookingSkeleton = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    {/* Tab bar skeleton */}
+    <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+      {[100, 90, 70, 80, 70].map((w, i) => (
+        <div
+          key={i}
+          style={{
+            width         : w,
+            height        : 44,
+            borderRadius  : 10,
+            background    : 'linear-gradient(90deg,#f5f5f5 25%,#fafafa 50%,#f5f5f5 75%)',
+            backgroundSize: '800px 100%',
+            animation     : `bk-shimmer 1.4s ease-in-out ${i * 80}ms infinite`,
+          }}
+        />
+      ))}
+    </div>
+    {/* Form card skeleton */}
+    <div
+      style={{
+        height        : 500,
+        borderRadius  : 16,
+        background    : 'linear-gradient(90deg,#f5f5f5 25%,#fafafa 50%,#f5f5f5 75%)',
+        backgroundSize: '800px 100%',
+        animation     : 'bk-shimmer 1.4s ease-in-out infinite',
+      }}
+    />
+  </div>
+)
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const BookingPage = () => {
   const [facilities, setFacilities] = useState([])
   const [activeType, setActiveType] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [loading, setLoading]       = useState(true)
+  const [error, setError]           = useState(null)
 
   useEffect(() => {
     const fetchFacilities = async () => {
       try {
-        const response = await axiosInstance.get('/facilities')
-        const data = response.data?.data
-        let facilitiesList = []
-        if (Array.isArray(data)) facilitiesList = data
-        else if (Array.isArray(data?.facilities)) facilitiesList = data.facilities
-        else if (Array.isArray(data?.items)) facilitiesList = data.items
+        const res  = await axiosInstance.get('/facilities')
+        const data = res.data?.data
 
-        setFacilities(facilitiesList)
+        let list = []
+        if (Array.isArray(data))             list = data
+        else if (Array.isArray(data?.facilities)) list = data.facilities
+        else if (Array.isArray(data?.items)) list = data.items
 
-        // auto-select first available type
-        const firstType = FACILITY_TABS.find((t) =>
-          facilitiesList.some((f) => f.type === t.type)
+        setFacilities(list)
+
+        // Auto-select first available type
+        const first = FACILITY_TABS.find((t) =>
+          list.some((f) => f.type === t.type)
         )?.type
-        setActiveType(firstType || null)
+        setActiveType(first ?? null)
       } catch (err) {
-        console.error('Failed to fetch facilities:', err)
         setError(err.response?.data?.message || 'Failed to load facilities')
-        setFacilities([])
       } finally {
         setLoading(false)
       }
@@ -91,75 +89,102 @@ const BookingPage = () => {
     fetchFacilities()
   }, [])
 
+  // Facility for the active tab
   const facilityForType = facilities.find((f) => f.type === activeType)
-  const availableTypes = FACILITY_TABS.map((t) => ({
+
+  // Tab list with availability flag
+  const tabs = FACILITY_TABS.map((t) => ({
     ...t,
     available: facilities.some((f) => f.type === t.type),
   }))
 
-  if (loading) {
-    return (
-      <DashboardShell>
-        <div className="booking-loading">
-          <div className="spinner-dark" />
-          <p>Loading facilities...</p>
-        </div>
-      </DashboardShell>
-    )
-  }
-
-  if (error) {
-    return (
-      <DashboardShell>
-        <div className="booking-error">
-          <strong>Error:</strong> {error}
-        </div>
-      </DashboardShell>
-    )
-  }
-
   return (
     <DashboardShell>
-      <div className="booking-page">
-        {/* Facility Tabs */}
-        <div className="facility-tabs">
-          {availableTypes.map((tab) => (
-            <button
-              key={tab.type}
-              type="button"
-              className={`facility-tab ${activeType === tab.type ? 'is-active' : ''} ${
-                !tab.available ? 'is-disabled' : ''
-              }`}
-              onClick={() => tab.available && setActiveType(tab.type)}
-              disabled={!tab.available}
-            >
-              <span className="facility-tab-icon">{tab.icon}</span>
-              <span className="facility-tab-label">{tab.label}</span>
-              {activeType === tab.type && <span className="facility-tab-dot" />}
-            </button>
-          ))}
-        </div>
+      <div className="bk-root">
+        <div className="bk-page">
 
-        {/* Active Form */}
-        {!facilityForType ? (
-          <div className="booking-empty">
-            <div className="booking-empty-icon">🏟️</div>
-            <h3>No facility available</h3>
-            <p>This facility type is not yet configured for your center.</p>
+          {/* ── Header ── */}
+          <div className="bk-header">
+            <div className="bk-header-left">
+              <span className="bk-eyebrow">Member</span>
+              <h1 className="bk-title">Book a Facility</h1>
+              <p className="bk-subtitle">
+                Choose a facility type and complete your booking
+              </p>
+            </div>
           </div>
-        ) : (
-          <>
-            {facilityForType.type === 'futsal' && (
-              <FutsalBookingForm facility={facilityForType} />
-            )}
-            {facilityForType.type === 'swimming' && (
-              <SwimmingBookingForm facility={facilityForType} />
-            )}
-            {['gym', 'cardio', 'zumba'].includes(facilityForType.type) && (
-              <GymMembershipForm facility={facilityForType} />
-            )}
-          </>
-        )}
+
+          {/* ── Content ── */}
+          {loading ? (
+            <BookingSkeleton />
+          ) : error ? (
+            <div
+              style={{
+                padding     : '20px 24px',
+                background  : '#fef2f2',
+                border      : '1px solid #fecaca',
+                borderRadius: 12,
+                color       : '#dc2626',
+                fontSize    : 13,
+                fontWeight  : 500,
+              }}
+            >
+              {error}
+            </div>
+          ) : (
+            <>
+              {/* ── Facility Tab Bar ── */}
+              <div className="bk-facility-tabs">
+                {tabs.map(({ type, label, Icon, available }) => (
+                  <button
+                    key={type}
+                    type="button"
+                    className={[
+                      'bk-facility-tab',
+                      activeType === type  ? 'active'   : '',
+                      !available           ? 'disabled'  : '',
+                    ].join(' ').trim()}
+                    onClick={() => available && setActiveType(type)}
+                    disabled={!available}
+                    title={!available ? `${label} not available` : label}
+                  >
+                    <div className="bk-facility-tab-icon">
+                      <Icon />
+                    </div>
+                    <span className="bk-facility-tab-label">{label}</span>
+                    {!available && (
+                      <span className="bk-facility-tab-na">N/A</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {/* ── Form Area ── */}
+              {!facilityForType ? (
+                <div className="bk-empty">
+                  <div className="bk-empty-icon"><CalendarIcon /></div>
+                  <div className="bk-empty-title">Facility not available</div>
+                  <div className="bk-empty-desc">
+                    This facility type hasn't been configured for your center yet.
+                  </div>
+                </div>
+              ) : (
+                <div className="bk-form-area">
+                  {facilityForType.type === 'futsal' && (
+                    <FutsalBookingForm facility={facilityForType} />
+                  )}
+                  {facilityForType.type === 'swimming' && (
+                    <SwimmingBookingForm facility={facilityForType} />
+                  )}
+                  {['gym', 'cardio', 'zumba'].includes(facilityForType.type) && (
+                    <GymMembershipForm facility={facilityForType} />
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+        </div>
       </div>
     </DashboardShell>
   )

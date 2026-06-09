@@ -1,21 +1,139 @@
-﻿import { useState, useEffect } from 'react'
-import DashboardShell          from '../../../components/layout/DashboardShell.jsx'
-import FacilityFormModal       from '../components/FacilityFormModal.jsx'
-import toast                   from 'react-hot-toast'
+﻿import { useState, useEffect, useCallback } from 'react'
+import DashboardShell    from '../../../components/layout/DashboardShell.jsx'
+import FacilityFormModal from '../components/FacilityFormModal.jsx'
+import toast             from 'react-hot-toast'
 import {
   getFacilitiesApi,
   toggleFacilityApi,
   deleteFacilityApi,
 } from '../services/facility.api.js'
+import {
+  getFacilityIcon,
+  PlusIcon, EditIcon, TrashIcon,
+  CapacityIcon, ClockIcon, PricingIcon,
+} from '../components/FacilityIcons.jsx'
 import '../facility.styles.css'
 
-const FACILITY_ICONS = {
-  futsal  : '⚽',
-  gym     : '🏋️',
-  swimming: '🏊',
-  cardio  : '🏃',
-  zumba   : '💃',
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+const getFirstPrice = (f) => {
+  if (f.pricingTiers?.length)     return `Rs. ${f.pricingTiers[0].price}`
+  if (f.dayPassPrice)             return `Rs. ${f.dayPassPrice} / day`
+  if (f.ticketPricing?.length)    return `From Rs. ${f.ticketPricing[0].price}`
+  return 'Custom pricing'
 }
+
+// ─── Skeleton Card ────────────────────────────────────────────────────────────
+
+const FacilityCardSkeleton = () => (
+  <div className="manage-facility-card" style={{ cursor: 'default' }}>
+    <div className="manage-facility-card-header">
+      <div className="facility-card-identity">
+        <div className="f-skeleton" style={{ width: 44, height: 44, borderRadius: 10 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="f-skeleton" style={{ width: 120, height: 14 }} />
+          <div className="f-skeleton" style={{ width: 60,  height: 10 }} />
+        </div>
+      </div>
+      <div className="f-skeleton" style={{ width: 64, height: 22, borderRadius: 100 }} />
+    </div>
+    <div className="facility-metrics-row">
+      {[0,1,2,3].map((i) => (
+        <div key={i} className="facility-metric-cell">
+          <div className="f-skeleton" style={{ width: 48, height: 10, marginBottom: 4 }} />
+          <div className="f-skeleton" style={{ width: 72, height: 16 }} />
+        </div>
+      ))}
+    </div>
+    <div className="facility-card-actions">
+      <div className="f-skeleton" style={{ flex: 1, height: 32, borderRadius: 7 }} />
+      <div className="f-skeleton" style={{ flex: 1, height: 32, borderRadius: 7 }} />
+      <div className="f-skeleton" style={{ width: 32,  height: 32, borderRadius: 7 }} />
+    </div>
+  </div>
+)
+
+// ─── Facility Card ────────────────────────────────────────────────────────────
+
+const FacilityCard = ({ facility, onEdit, onToggle, onDelete }) => {
+  const Icon  = getFacilityIcon(facility.type)
+  const price = getFirstPrice(facility)
+
+  return (
+    <div className="manage-facility-card">
+      {/* Header */}
+      <div className="manage-facility-card-header">
+        <div className="facility-card-identity">
+          <div className="facility-type-icon-wrap">
+            <Icon />
+          </div>
+          <div className="facility-card-name-group">
+            <span className="facility-card-name">{facility.name}</span>
+            <span className="facility-card-type">{facility.type}</span>
+          </div>
+        </div>
+        <span className={`f-status-badge ${facility.isActive ? 'f-status-active' : 'f-status-inactive'}`}>
+          {facility.isActive ? 'Active' : 'Inactive'}
+        </span>
+      </div>
+
+      {/* Metrics */}
+      <div className="facility-metrics-row">
+        <div className="facility-metric-cell">
+          <span className="facility-metric-label">Capacity</span>
+          <span className="facility-metric-value">{facility.capacity}</span>
+        </div>
+        <div className="facility-metric-cell">
+          <span className="facility-metric-label">Slot</span>
+          <span className="facility-metric-value">
+            {facility.slotDurationMinutes ?? 60}m
+          </span>
+        </div>
+        <div className="facility-metric-cell">
+          <span className="facility-metric-label">Advance</span>
+          <span className="facility-metric-value">
+            {facility.advanceBookingDays ?? 7}d
+          </span>
+        </div>
+        <div className="facility-metric-cell">
+          <span className="facility-metric-label">Price</span>
+          <span className="facility-metric-value" style={{ fontSize: 13 }}>
+            {price}
+          </span>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="facility-card-actions">
+        <button
+          className="f-btn f-btn-ghost"
+          onClick={() => onEdit(facility)}
+          style={{ flex: 1 }}
+        >
+          <EditIcon />
+          Edit
+        </button>
+
+        <button
+          className={`f-btn ${facility.isActive ? 'f-btn-disable' : 'f-btn-enable'}`}
+          onClick={() => onToggle(facility._id)}
+        >
+          {facility.isActive ? 'Disable' : 'Enable'}
+        </button>
+
+        <button
+          className="f-btn f-btn-danger f-btn-icon"
+          onClick={() => onDelete(facility._id, facility.name)}
+          title="Delete facility"
+        >
+          <TrashIcon />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const ManageFacilities = () => {
   const [facilities, setFacilities] = useState([])
@@ -23,22 +141,20 @@ const ManageFacilities = () => {
   const [modalOpen, setModalOpen]   = useState(false)
   const [editTarget, setEditTarget] = useState(null)
 
-  const fetchFacilities = async () => {
-  try {
-    const res = await getFacilitiesApi({ limit: 50, showInactive: 'true' })
-    console.log('FULL RESPONSE:', res.data)  // ← debug
-    const list = res.data?.data?.facilities ?? []
-    console.log('FACILITIES LIST:', list)    // ← debug
-    setFacilities(Array.isArray(list) ? list : [])
-  } catch (err) {
-    toast.error(err.response?.data?.message ?? 'Failed to load facilities')
-    setFacilities([])
-  } finally {
-    setIsLoading(false)
-  }
-}
+  const fetchFacilities = useCallback(async () => {
+    try {
+      const res  = await getFacilitiesApi({ limit: 50, showInactive: 'true' })
+      const list = res.data?.data?.facilities ?? []
+      setFacilities(Array.isArray(list) ? list : [])
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to load facilities')
+      setFacilities([])
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
 
-  useEffect(() => { fetchFacilities() }, [])
+  useEffect(() => { fetchFacilities() }, [fetchFacilities])
 
   const handleToggle = async (id) => {
     try {
@@ -46,12 +162,12 @@ const ManageFacilities = () => {
       toast.success(res.data?.message ?? 'Facility updated')
       fetchFacilities()
     } catch (err) {
-      toast.error(err.response?.data?.message ?? 'Failed to toggle')
+      toast.error(err.response?.data?.message ?? 'Toggle failed')
     }
   }
 
   const handleDelete = async (id, name) => {
-    if (!confirm('Delete "' + name + '"? This cannot be undone.')) return
+    if (!window.confirm(`Delete "${name}"? This cannot be undone.`)) return
     try {
       await deleteFacilityApi(id)
       toast.success('Facility deleted')
@@ -61,126 +177,88 @@ const ManageFacilities = () => {
     }
   }
 
-  const openCreate = () => {
-    setEditTarget(null)
-    setModalOpen(true)
-  }
+  const openCreate = () => { setEditTarget(null); setModalOpen(true) }
+  const openEdit   = (f) => { setEditTarget(f);   setModalOpen(true) }
+  const closeModal = ()  => { setModalOpen(false); setEditTarget(null) }
+  const handleSaved = () => { closeModal(); fetchFacilities() }
 
-  const openEdit = (facility) => {
-    setEditTarget(facility)
-    setModalOpen(true)
-  }
-
-  const closeModal = () => {
-    setModalOpen(false)
-    setEditTarget(null)
-  }
-
-  const handleSaved = () => {
-    closeModal()
-    fetchFacilities()
-  }
+  const activeCount   = facilities.filter((f) => f.isActive).length
+  const inactiveCount = facilities.length - activeCount
 
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">Manage Facilities</h1>
-        <button className="btn btn-primary" onClick={openCreate}>
-          + Add Facility
-        </button>
-      </div>
+      <div style={{ padding: '32px', maxWidth: 1400, margin: '0 auto' }}>
 
-      {isLoading ? (
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
-        </div>
-      ) : facilities.length > 0 ? (
-        <div className="manage-facility-grid">
-          {facilities.map((facility) => (
-            <div key={facility._id} className="manage-facility-card">
-              <div className="manage-facility-card-header">
-                <div className="flex items-center" style={{ gap: '10px' }}>
-                  <span style={{ fontSize: '24px' }}>
-                    {FACILITY_ICONS[facility.type] ?? '🏟️'}
-                  </span>
-                  <div>
-                    <div style={{ fontWeight: 700, color: 'var(--color-text)' }}>
-                      {facility.name}
-                    </div>
-                    <div className="text-xs text-muted" style={{ textTransform: 'uppercase' }}>
-                      {facility.type}
-                    </div>
-                  </div>
-                </div>
-                <span className={'badge ' + (facility.isActive ? 'badge-success' : 'badge-danger')}>
-                  {facility.isActive ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-
-              <div className="facility-info-grid" style={{ marginBottom: '16px' }}>
-                <div className="facility-info-item">
-                  <span className="facility-info-label">Capacity</span>
-                  <span className="facility-info-value">{facility.capacity}</span>
-                </div>
-                <div className="facility-info-item">
-                  <span className="facility-info-label">Slot</span>
-                  <span className="facility-info-value">
-                    {facility.slotDurationMinutes ?? 60} min
-                  </span>
-                </div>
-                {facility.dayPassPrice && (
-                  <div className="facility-info-item">
-                    <span className="facility-info-label">Day Pass</span>
-                    <span className="facility-info-value">Rs. {facility.dayPassPrice}</span>
-                  </div>
-                )}
-                {facility.advanceBookingDays && (
-                  <div className="facility-info-item">
-                    <span className="facility-info-label">Advance</span>
-                    <span className="facility-info-value">
-                      {facility.advanceBookingDays} days
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-gap-2">
-                <button
-                  className="btn btn-ghost btn-sm flex-1"
-                  onClick={() => openEdit(facility)}
-                >
-                  Edit
-                </button>
-                <button
-                  className={'btn btn-sm flex-1 ' + (facility.isActive ? 'btn-danger' : 'btn-primary')}
-                  onClick={() => handleToggle(facility._id)}
-                >
-                  {facility.isActive ? 'Disable' : 'Enable'}
-                </button>
-                <button
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => handleDelete(facility._id, facility.name)}
-                  title="Delete"
-                >
-                  🗑️
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state card">
-          <div className="empty-state-icon">🏟️</div>
-          <h3 style={{ color: 'var(--color-text)' }}>No facilities yet</h3>
-          <p className="text-muted text-sm">
-            Add your first facility to start accepting bookings.
-          </p>
-          <button className="btn btn-primary mt-4" onClick={openCreate}>
-            + Add Your First Facility
+        {/* ── Header ── */}
+        <div className="facility-page-header">
+          <div className="facility-page-title-group">
+            <span className="facility-page-eyebrow">Management</span>
+            <h1 className="facility-page-title">Facilities</h1>
+            {!isLoading && facilities.length > 0 && (
+              <p className="facility-page-subtitle">
+                {activeCount} active · {inactiveCount} inactive
+              </p>
+            )}
+          </div>
+          <button className="f-btn f-btn-primary" onClick={openCreate}
+            style={{ height: 40, padding: '0 18px', fontSize: 13, gap: 6 }}>
+            <PlusIcon />
+            Add Facility
           </button>
         </div>
-      )}
 
+        {/* ── Grid ── */}
+        {isLoading ? (
+          <div className="manage-facility-grid">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <FacilityCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : facilities.length > 0 ? (
+          <div className="manage-facility-grid">
+            {facilities.map((facility) => (
+              <FacilityCard
+                key={facility._id}
+                facility={facility}
+                onEdit={openEdit}
+                onToggle={handleToggle}
+                onDelete={handleDelete}
+              />
+            ))}
+
+            {/* Add card placeholder */}
+            <button
+              className="manage-facility-add-card"
+              onClick={openCreate}
+            >
+              <div className="manage-facility-add-icon">
+                <PlusIcon />
+              </div>
+              <span className="manage-facility-add-text">Add New Facility</span>
+            </button>
+          </div>
+        ) : (
+          <div className="f-empty-state">
+            <div className="f-empty-icon">
+              <CapacityIcon />
+            </div>
+            <div className="f-empty-title">No facilities yet</div>
+            <div className="f-empty-desc">
+              Add your first facility to start accepting bookings from members.
+            </div>
+            <button
+              className="f-btn f-btn-primary"
+              onClick={openCreate}
+              style={{ marginTop: 16, height: 40, padding: '0 20px' }}
+            >
+              <PlusIcon />
+              Add Your First Facility
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ── Modal ── */}
       {modalOpen && (
         <FacilityFormModal
           facility={editTarget}

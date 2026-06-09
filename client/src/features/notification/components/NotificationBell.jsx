@@ -1,39 +1,45 @@
-// client/src/features/notification/components/NotificationBell.jsx
-
-import { useRef, useState }    from 'react'
-import { useNotifications }    from '../../../context/NotificationContext'
-import NotificationDropdown    from './NotificationDropdown'
+import { useRef, useState, useEffect, useCallback } from 'react'
+import { useNotifications } from '../../../context/NotificationContext'
+import NotificationDropdown from './NotificationDropdown'
+import { BellIcon }         from './NotificationIcons'
 import './notification.bell.css'
 
 export default function NotificationBell() {
-  const { unreadCount }  = useNotifications()
-  const [open, setOpen]  = useState(false)
-  const ref              = useRef(null)
+  const { unreadCount } = useNotifications()
+  const [open, setOpen] = useState(false)
+  const wrapperRef      = useRef(null)
 
-  // Close on outside click
-  function handleClickOutside(e) {
-    if (ref.current && !ref.current.contains(e.target)) {
+  // ── Close on outside click ──
+  const handleClickOutside = useCallback((e) => {
+    if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
       setOpen(false)
     }
-  }
+  }, [])
 
-  // Attach/detach listener
-  if (typeof document !== 'undefined') {
-    if (open) {
-      document.addEventListener('mousedown', handleClickOutside)
-    } else {
+  // ── Close on ESC ──
+  const handleKeyDown = useCallback((e) => {
+    if (e.key === 'Escape') setOpen(false)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
     }
-  }
+  }, [open, handleClickOutside, handleKeyDown])
 
   return (
-    <div className="notif-bell-wrapper" ref={ref}>
+    <div className="notif-bell-wrapper" ref={wrapperRef}>
       <button
         className="notif-bell-btn"
         onClick={() => setOpen((prev) => !prev)}
         aria-label="Notifications"
+        aria-expanded={open}
       >
-        🔔
+        <BellIcon />
         {unreadCount > 0 && (
           <span className="notif-badge">
             {unreadCount > 99 ? '99+' : unreadCount}

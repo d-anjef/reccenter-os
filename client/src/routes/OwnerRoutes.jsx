@@ -17,6 +17,7 @@ import PendingApprovals     from '../features/user/pages/PendingApprovals'
 import OwnerEvents          from '../features/event/pages/OwnersEvents'
 import OwnerBilling         from '../features/billing/pages/OwnerBilling'
 
+
 const OwnerRoutes = () => (
   <Routes>
     <Route element={<PrivateRoute />}>
@@ -35,6 +36,7 @@ const OwnerRoutes = () => (
         <Route path="approvals"              element={<PendingApprovals />} />
         <Route path="events"                 element={<OwnerEvents />} />
         <Route path="billing"                element={<OwnerBilling />} />
+        <Route path="trainers" element={<ManageTrainers />} />
       </Route>
     </Route>
   </Routes>

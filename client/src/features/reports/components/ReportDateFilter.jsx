@@ -1,7 +1,10 @@
+import { useState } from 'react'
+import '../reports.styles.css'
+
 const PRESETS = [
-  { label: '7 days',  days: 7   },
-  { label: '30 days', days: 30  },
-  { label: '90 days', days: 90  },
+  { label: '7 days',   days: 7   },
+  { label: '30 days',  days: 30  },
+  { label: '90 days',  days: 90  },
   { label: '6 months', days: 180 },
 ]
 
@@ -9,70 +12,77 @@ const ReportDateFilter = ({
   from, to, groupBy,
   onFromChange, onToChange, onGroupByChange,
 }) => {
+  const [activePreset, setActivePreset] = useState(1)
 
-  const handlePreset = (days) => {
-    const toDate   = new Date()
-    const fromDate = new Date()
-    fromDate.setDate(fromDate.getDate() - days)
-
-    onFromChange(fromDate.toISOString().split('T')[0])
-    onToChange(toDate.toISOString().split('T')[0])
+  const handlePreset = (days, index) => {
+    const end   = new Date()
+    const start = new Date()
+    start.setDate(start.getDate() - days)
+    onFromChange(start.toISOString().split('T')[0])
+    onToChange(end.toISOString().split('T')[0])
+    setActivePreset(index)
   }
+return (
+  <div className="report-controls">
 
-  return (
-    <div className="report-filter">
-      <div className="report-filter-dates">
-        <div className="report-date-group">
-          <span className="report-date-label">From</span>
-          <input
-            type="date"
-            className="report-date-input"
-            value={from}
-            onChange={(e) => onFromChange(e.target.value)}
-          />
-        </div>
-
-        <div className="report-date-group">
-          <span className="report-date-label">To</span>
-          <input
-            type="date"
-            className="report-date-input"
-            value={to}
-            onChange={(e) => onToChange(e.target.value)}
-          />
-        </div>
-
-        {onGroupByChange && (
-          <div className="report-date-group">
-            <span className="report-date-label">Group</span>
-            <select
-              className="report-date-input"
-              value={groupBy}
-              onChange={(e) => onGroupByChange(e.target.value)}
-              style={{ paddingRight: '4px' }}
-            >
-              <option value="day">Daily</option>
-              <option value="week">Weekly</option>
-              <option value="month">Monthly</option>
-            </select>
-          </div>
-        )}
-      </div>
-
-      <div className="report-presets">
-        {PRESETS.map((p) => (
-          <button
-            key={p.days}
-            type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={() => handlePreset(p.days)}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
+    {/* Presets — LEFT */}
+    <div className="report-presets">
+      {PRESETS.map((p, i) => (
+        <button
+          key={p.days}
+          className={`report-preset-btn${activePreset === i ? ' active' : ''}`}
+          onClick={() => handlePreset(p.days, i)}
+        >
+          {p.label}
+        </button>
+      ))}
     </div>
-  )
+
+    <div className="report-controls-sep" />
+
+    {/* From */}
+    <div className="report-date-group">
+      <span className="report-date-label">From</span>
+      <input
+        type="date"
+        className="report-date-input"
+        value={from}
+        onChange={(e) => { onFromChange(e.target.value); setActivePreset(-1) }}
+      />
+    </div>
+
+    {/* To */}
+    <div className="report-date-group">
+      <span className="report-date-label">To</span>
+      <input
+        type="date"
+        className="report-date-input"
+        value={to}
+        onChange={(e) => { onToChange(e.target.value); setActivePreset(-1) }}
+      />
+    </div>
+
+    {/* Group by — RIGHT */}
+    {onGroupByChange && (
+      <>
+        <div className="report-controls-sep" />
+        <div className="report-date-group">
+          <span className="report-date-label">Group</span>
+          <select
+            className="report-date-input"
+            value={groupBy}
+            onChange={(e) => onGroupByChange(e.target.value)}
+          >
+            <option value="day">Daily</option>
+            <option value="week">Weekly</option>
+            <option value="month">Monthly</option>
+          </select>
+        </div>
+      </>
+    )}
+
+  </div>
+)
 }
 
 export default ReportDateFilter

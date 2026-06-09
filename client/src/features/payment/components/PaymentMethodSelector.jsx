@@ -1,15 +1,60 @@
 import { useState, useEffect } from 'react'
 import { getPaymentMethodsApi } from '../services/payment.api'
+import {
+  WalletIcon, BankIcon, CashIcon, AlertIcon,
+} from './PaymentIcons'
 import '../payment.styles.css'
 
-const METHOD_META = {
-  khalti        : { label: 'Khalti',         desc: 'Pay with Khalti wallet',     icon: '💜', color: 'khalti' },
-  esewa         : { label: 'eSewa',          desc: 'Pay with eSewa wallet',      icon: '💚', color: 'esewa'  },
-  bank_transfer : { label: 'Bank Transfer',  desc: 'Upload payment proof',       icon: '🏦', color: 'bank'   },
-  cash          : { label: 'Pay at Counter', desc: 'Cash payment on arrival',    icon: '💵', color: 'cash'   },
+// ─── Config ───────────────────────────────────────────────────────────────────
+
+const METHOD_CONFIG = {
+  khalti: {
+    label    : 'Khalti',
+    desc     : 'Pay instantly with Khalti wallet',
+    colorCls : 'khalti',
+    Icon     : WalletIcon,
+  },
+  esewa: {
+    label    : 'eSewa',
+    desc     : 'Pay instantly with eSewa wallet',
+    colorCls : 'esewa',
+    Icon     : WalletIcon,
+  },
+  bank_transfer: {
+    label    : 'Bank Transfer',
+    desc     : 'Upload payment screenshot for verification',
+    colorCls : 'bank',
+    Icon     : BankIcon,
+  },
+  cash: {
+    label    : 'Pay at Counter',
+    desc     : 'Pay cash when you arrive',
+    colorCls : 'cash',
+    Icon     : CashIcon,
+  },
 }
 
-const PaymentMethodSelector = ({ value, onChange, showCash = true, dark = false }) => {
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const MethodSkeleton = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    {[0,1,2].map((i) => (
+      <div
+        key={i}
+        className="pay-skeleton"
+        style={{ height: 68, borderRadius: 12, animationDelay: `${i * 80}ms` }}
+      />
+    ))}
+  </div>
+)
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+const PaymentMethodSelector = ({
+  value,
+  onChange,
+  showCash = true,
+}) => {
   const [methods, setMethods] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -20,47 +65,52 @@ const PaymentMethodSelector = ({ value, onChange, showCash = true, dark = false 
       .finally(() => setLoading(false))
   }, [])
 
-  if (loading) {
-    return <div className={`pmt-loading ${dark ? 'is-dark' : ''}`}>Loading payment options…</div>
-  }
-
+  if (loading) return <MethodSkeleton />
   if (!methods) return null
 
-  // Build list of available methods (using snake_case keys matching backend)
+  // Build available list
   const available = []
   if (methods.khalti)       available.push('khalti')
   if (methods.esewa)        available.push('esewa')
-  if (methods.bankTransfer) available.push('bank_transfer') // API returns camelCase, we use snake_case internally
+  if (methods.bankTransfer) available.push('bank_transfer')
   if (showCash && methods.cash) available.push('cash')
 
   if (available.length === 0) {
     return (
-      <div className={`pmt-empty ${dark ? 'is-dark' : ''}`}>
-        ⚠️ No payment methods are currently available
+      <div className="pmt-empty">
+        <AlertIcon />
+        No payment methods are currently available
       </div>
     )
   }
 
   return (
-    <div className={`pmt-selector ${dark ? 'is-dark' : ''}`}>
+    <div className="pmt-selector">
       {available.map((key) => {
-        const meta = METHOD_META[key]
+        const cfg      = METHOD_CONFIG[key]
         const isActive = value === key
+        const { Icon } = cfg
+
         return (
           <button
             key={key}
             type="button"
-            className={`pmt-option pmt-${meta.color} ${isActive ? 'is-active' : ''}`}
+            className={`pmt-option${isActive ? ' is-active' : ''}`}
             onClick={() => onChange(key)}
           >
-            <span className="pmt-option-icon">{meta.icon}</span>
-            <div className="pmt-option-info">
-              <span className="pmt-option-label">{meta.label}</span>
-              <span className="pmt-option-desc">{meta.desc}</span>
+            {/* Icon */}
+            <div className={`pmt-option-icon-wrap ${cfg.colorCls}`}>
+              <Icon />
             </div>
-            <span className="pmt-option-check">
-              {isActive && '✓'}
-            </span>
+
+            {/* Info */}
+            <div className="pmt-option-info">
+              <span className="pmt-option-label">{cfg.label}</span>
+              <span className="pmt-option-desc">{cfg.desc}</span>
+            </div>
+
+            {/* Radio */}
+            <div className="pmt-option-radio" />
           </button>
         )
       })}

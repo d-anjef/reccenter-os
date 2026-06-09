@@ -1,14 +1,29 @@
-// client/src/features/center/components/landing/LandingFormControls.jsx
-// Reusable form controls for all landing editor sub-tabs
+// ═══════════════════════════════════════════════════════════════
+// Landing Page Form Controls
+// Shared UI primitives for all landing page editors
+// ═══════════════════════════════════════════════════════════════
 
 import { useRef, useState } from 'react'
-import toast from 'react-hot-toast'
 import { uploadLandingImageApi } from '../../services/landingPage.api'
+import toast from 'react-hot-toast'
 
-// ─── Text Field ──────────────────────────────────────────────────────────────
-export const LeTextField = ({ label, value, onChange, placeholder, hint, type = 'text', maxLength }) => (
+// ─── Text Field ───────────────────────────────────────────────────────────────
+
+export const LeTextField = ({
+  label, value, onChange, placeholder,
+  hint, maxLength, type = 'text',
+}) => (
   <div className="le-field">
-    {label && <label className="le-label">{label}</label>}
+    {label && (
+      <label className="le-label">
+        {label}
+        {maxLength && (
+          <span className="le-label-hint">
+            {(value ?? '').length} / {maxLength}
+          </span>
+        )}
+      </label>
+    )}
     <input
       type={type}
       className="le-input"
@@ -21,46 +36,65 @@ export const LeTextField = ({ label, value, onChange, placeholder, hint, type = 
   </div>
 )
 
-// ─── Text Area ───────────────────────────────────────────────────────────────
-export const LeTextArea = ({ label, value, onChange, placeholder, hint, rows = 4, maxLength }) => (
+// ─── Text Area ────────────────────────────────────────────────────────────────
+
+export const LeTextArea = ({
+  label, value, onChange, placeholder,
+  hint, rows = 4, maxLength,
+}) => (
   <div className="le-field">
-    {label && <label className="le-label">{label}</label>}
+    {label && (
+      <label className="le-label">
+        {label}
+        {maxLength && (
+          <span className="le-label-hint">
+            {(value ?? '').length} / {maxLength}
+          </span>
+        )}
+      </label>
+    )}
     <textarea
-      className="le-textarea"
+      className="le-input le-textarea"
+      rows={rows}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      rows={rows}
       maxLength={maxLength}
+      style={{ resize: 'vertical' }}
     />
     {hint && <span className="le-hint">{hint}</span>}
   </div>
 )
 
-// ─── Toggle Switch ───────────────────────────────────────────────────────────
-export const LeToggle = ({ label, checked, onChange, hint }) => (
-  <label className="le-toggle">
-    <div className="le-toggle-body">
-      <span className="le-toggle-label">{label}</span>
-      {hint && <span className="le-toggle-hint">{hint}</span>}
+// ─── Toggle ───────────────────────────────────────────────────────────────────
+
+export const LeToggle = ({ label, hint, checked, onChange }) => (
+  <div className="le-toggle-wrap">
+    <div className="le-toggle-info">
+      <div className="le-toggle-label">{label}</div>
+      {hint && <div className="le-toggle-hint">{hint}</div>}
     </div>
-    <span className={'le-toggle-switch' + (checked ? ' is-on' : '')}>
-      <input
-        type="checkbox"
-        checked={!!checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span className="le-toggle-thumb" />
-    </span>
-  </label>
+    <div
+      className={`le-switch${checked ? ' on' : ''}`}
+      onClick={() => onChange(!checked)}
+      role="switch"
+      aria-checked={checked}
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && onChange(!checked)}
+    />
+  </div>
 )
 
-// ─── Image Uploader ──────────────────────────────────────────────────────────
-export const LeImageUpload = ({ label, folder, value, onChange, hint, aspect = '16/9' }) => {
-  const inputRef                  = useRef(null)
-  const [isUploading, setUploading] = useState(false)
+// ─── Image Upload ─────────────────────────────────────────────────────────────
 
-  const handleSelect = async (e) => {
+export const LeImageUpload = ({
+  label, folder, value, onChange,
+  hint, aspect = '16/9',
+}) => {
+  const inputRef            = useRef(null)
+  const [uploading, setUploading] = useState(false)
+
+  const handleFile = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
 
@@ -69,12 +103,14 @@ export const LeImageUpload = ({ label, folder, value, onChange, hint, aspect = '
       return
     }
 
+    setUploading(true)
     try {
-      setUploading(true)
-      const response = await uploadLandingImageApi(folder, file)
-      const url      = response.data?.data?.url
-      onChange(url)
-      toast.success('Image uploaded')
+      const res = await uploadLandingImageApi(folder, file)
+      const url = res.data?.data?.url ?? res.data?.data
+      if (url) {
+        onChange(url)
+        toast.success('Image uploaded')
+      }
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Upload failed')
     } finally {
@@ -87,70 +123,81 @@ export const LeImageUpload = ({ label, folder, value, onChange, hint, aspect = '
     <div className="le-field">
       {label && <label className="le-label">{label}</label>}
 
-      <div className="le-uploader" style={{ aspectRatio: aspect }}>
+      <label
+        className={`le-image-upload-zone${value ? ' has-image' : ''}`}
+        style={{ cursor: uploading ? 'wait' : 'pointer' }}
+      >
         {value ? (
           <>
-            <img src={value} alt={label} className="le-uploader-preview" />
-            <div className="le-uploader-overlay">
+            <img
+              src={value}
+              alt="Preview"
+              className="le-image-preview"
+              style={{ aspectRatio: aspect }}
+            />
+            <div className="le-image-actions">
+              <span className="le-btn le-btn-sm le-btn-secondary">
+                Change image
+              </span>
               <button
                 type="button"
-                className="le-btn le-btn-secondary le-btn-sm"
-                onClick={() => inputRef.current?.click()}
-                disabled={isUploading}
-              >
-                {isUploading ? 'Uploading...' : 'Replace'}
-              </button>
-              <button
-                type="button"
-                className="le-btn le-btn-danger le-btn-sm"
-                onClick={() => onChange(null)}
-                disabled={isUploading}
+                className="le-btn le-btn-sm le-btn-danger"
+                onClick={(e) => { e.preventDefault(); onChange(null) }}
               >
                 Remove
               </button>
             </div>
           </>
         ) : (
-          <button
-            type="button"
-            className="le-uploader-empty"
-            onClick={() => inputRef.current?.click()}
-            disabled={isUploading}
-          >
-            <span className="le-uploader-icon">+</span>
-            <span>{isUploading ? 'Uploading...' : 'Click to upload image'}</span>
-            <span className="le-uploader-meta">JPG, PNG, WebP — Max 5MB</span>
-          </button>
+          <div className="le-image-upload-placeholder">
+            <div className="le-image-upload-icon">
+              {uploading ? '⏳' : '📷'}
+            </div>
+            <div className="le-image-upload-text">
+              {uploading ? 'Uploading…' : 'Click to upload'}
+            </div>
+            <div className="le-image-upload-hint">
+              JPG, PNG, WebP · max 5MB
+            </div>
+          </div>
         )}
-
         <input
           ref={inputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
-          onChange={handleSelect}
+          onChange={handleFile}
+          disabled={uploading}
           style={{ display: 'none' }}
         />
-      </div>
+      </label>
 
       {hint && <span className="le-hint">{hint}</span>}
     </div>
   )
 }
 
-// ─── Repeatable List (for stats, faqs, testimonials, etc.) ───────────────────
-export const LeRepeater = ({ label, items, onChange, renderItem, addLabel = 'Add Item', emptyText, maxItems }) => {
+// ─── Repeater ─────────────────────────────────────────────────────────────────
 
-  const addItem = (template) => {
+export const LeRepeater = ({
+  label, items = [], onChange,
+  addLabel = 'Add Item',
+  emptyText = 'No items yet',
+  maxItems,
+  renderItem,
+}) => {
+  const template = renderItem.template ?? {}
+
+  const addItem = () => {
     if (maxItems && items.length >= maxItems) {
       toast.error(`Maximum ${maxItems} items allowed`)
       return
     }
-    onChange([...(items ?? []), template])
+    onChange([...items, { ...template }])
   }
 
-  const updateItem = (index, newValue) => {
+  const updateItem = (index, updated) => {
     const next = [...items]
-    next[index] = newValue
+    next[index] = updated
     onChange(next)
   }
 
@@ -159,7 +206,7 @@ export const LeRepeater = ({ label, items, onChange, renderItem, addLabel = 'Add
   }
 
   const moveItem = (index, direction) => {
-    const next = [...items]
+    const next   = [...items]
     const target = index + direction
     if (target < 0 || target >= next.length) return
     ;[next[index], next[target]] = [next[target], next[index]]
@@ -167,26 +214,26 @@ export const LeRepeater = ({ label, items, onChange, renderItem, addLabel = 'Add
   }
 
   return (
-    <div className="le-repeater">
+    <div className="le-field">
       {label && <label className="le-label">{label}</label>}
 
-      {(items ?? []).length === 0 ? (
+      {items.length === 0 ? (
         <div className="le-repeater-empty">
-          {emptyText ?? 'No items yet. Click "Add" to get started.'}
+          <p className="le-repeater-empty-text">{emptyText}</p>
         </div>
       ) : (
         <div className="le-repeater-list">
-          {items.map((item, index) => (
-            <div key={index} className="le-repeater-item">
+          {items.map((item, i) => (
+            <div key={i} className="le-repeater-item">
               <div className="le-repeater-item-body">
-                {renderItem(item, (newValue) => updateItem(index, newValue), index)}
+                {renderItem(item, (updated) => updateItem(i, updated), i)}
               </div>
               <div className="le-repeater-controls">
                 <button
                   type="button"
                   className="le-icon-btn"
-                  onClick={() => moveItem(index, -1)}
-                  disabled={index === 0}
+                  onClick={() => moveItem(i, -1)}
+                  disabled={i === 0}
                   title="Move up"
                 >
                   ↑
@@ -194,19 +241,20 @@ export const LeRepeater = ({ label, items, onChange, renderItem, addLabel = 'Add
                 <button
                   type="button"
                   className="le-icon-btn"
-                  onClick={() => moveItem(index, 1)}
-                  disabled={index === items.length - 1}
+                  onClick={() => moveItem(i, 1)}
+                  disabled={i === items.length - 1}
                   title="Move down"
                 >
                   ↓
                 </button>
                 <button
                   type="button"
-                  className="le-icon-btn le-icon-btn-danger"
-                  onClick={() => removeItem(index)}
+                  className="le-icon-btn"
+                  onClick={() => removeItem(i)}
                   title="Remove"
+                  style={{ color: 'var(--le-red)', borderColor: 'var(--le-red-border)' }}
                 >
-                  ×
+                  ✕
                 </button>
               </div>
             </div>
@@ -216,40 +264,44 @@ export const LeRepeater = ({ label, items, onChange, renderItem, addLabel = 'Add
 
       <button
         type="button"
-        className="le-btn le-btn-secondary le-btn-sm le-repeater-add"
-        onClick={() => addItem(renderItem.template ?? {})}
+        className="le-add-btn"
+        onClick={addItem}
+        disabled={!!(maxItems && items.length >= maxItems)}
+        style={{ marginTop: items.length ? 8 : 0 }}
       >
         + {addLabel}
+        {maxItems && <span style={{ marginLeft: 4, opacity: 0.5 }}>({items.length}/{maxItems})</span>}
       </button>
     </div>
   )
 }
 
-// ─── Save Bar (sticky footer for sub-tabs) ───────────────────────────────────
-export const LeSaveBar = ({ onSave, onCancel, isDirty, isSaving }) => {
-  if (!isDirty) return null
+// ─── Save Bar ─────────────────────────────────────────────────────────────────
 
-  return (
-    <div className="le-savebar">
-      <span className="le-savebar-text">You have unsaved changes</span>
-      <div className="le-savebar-actions">
-        <button
-          type="button"
-          className="le-btn le-btn-ghost"
-          onClick={onCancel}
-          disabled={isSaving}
-        >
-          Discard
-        </button>
-        <button
-          type="button"
-          className="le-btn le-btn-primary"
-          onClick={onSave}
-          disabled={isSaving}
-        >
-          {isSaving ? 'Saving...' : 'Save Changes'}
-        </button>
-      </div>
-    </div>
-  )
-}
+export const LeSaveBar = ({ isDirty, isSaving, onSave, onCancel }) => (
+  <div className="le-save-bar">
+    {isDirty && (
+      <span className="le-save-bar-dirty">
+        Unsaved changes
+      </span>
+    )}
+    {isDirty && (
+      <button
+        type="button"
+        className="le-btn le-btn-ghost le-btn-sm"
+        onClick={onCancel}
+        disabled={isSaving}
+      >
+        Discard
+      </button>
+    )}
+    <button
+      type="button"
+      className="le-btn le-btn-primary le-btn-sm"
+      onClick={onSave}
+      disabled={isSaving || !isDirty}
+    >
+      {isSaving ? 'Saving…' : 'Save'}
+    </button>
+  </div>
+)

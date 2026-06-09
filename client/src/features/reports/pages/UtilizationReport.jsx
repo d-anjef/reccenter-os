@@ -1,213 +1,218 @@
 ﻿import { useState, useEffect } from 'react'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip, ResponsiveContainer,
 } from 'recharts'
-import DashboardShell         from '../../../components/layout/DashboardShell'
-import ReportDateFilter       from '../components/ReportDateFilter'
-import axiosInstance           from '../../../services/axiosInstance'
+import DashboardShell    from '../../../components/layout/DashboardShell'
+import ReportDateFilter  from '../components/ReportDateFilter'
+import { CountTooltip }  from '../components/ReportTooltip'
+import { GridIcon, EmptyChartIcon } from '../components/ReportIcons'
+import axiosInstance     from '../../../services/axiosInstance'
 import '../reports.styles.css'
 
 const getDefaultDates = () => {
   const to   = new Date()
   const from = new Date()
   from.setDate(from.getDate() - 30)
-  return { from: from.toISOString().split('T')[0], to: to.toISOString().split('T')[0] }
+  return {
+    from: from.toISOString().split('T')[0],
+    to  : to.toISOString().split('T')[0],
+  }
 }
+
+const fmtMoney = (v) => `Rs ${Number(v ?? 0).toLocaleString('en-IN')}`
+
+const NoData = ({ label }) => (
+  <div className="report-no-data">
+    <div className="report-no-data-icon"><EmptyChartIcon /></div>
+    <div className="report-no-data-title">No data</div>
+    <div className="report-no-data-desc">{label}</div>
+  </div>
+)
 
 const UtilizationReport = () => {
   const defaults = getDefaultDates()
 
-  const [from, setFrom]         = useState(defaults.from)
-  const [to, setTo]             = useState(defaults.to)
-  const [isLoading, setIsLoading] = useState(true)
-  const [data, setData]         = useState({
+  const [from,    setFrom]    = useState(defaults.from)
+  const [to,      setTo]      = useState(defaults.to)
+  const [loading, setLoading] = useState(true)
+  const [data,    setData]    = useState({
     bookingsByFacility: [],
     hourlyHeatmap     : [],
   })
 
   useEffect(() => {
-    const fetchReport = async () => {
-      setIsLoading(true)
-      try {
-        const response = await axiosInstance.get('/reports/utilization', {
-          params: { from, to },
-        })
-        setData(response.data?.data ?? { bookingsByFacility: [], hourlyHeatmap: [] })
-      } catch {
-        setData({ bookingsByFacility: [], hourlyHeatmap: [] })
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    fetchReport()
+    setLoading(true)
+    axiosInstance.get('/reports/utilization', { params: { from, to } })
+      .then((res) => setData(res.data?.data ?? data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [from, to])
 
-  const facilityChartData = data.bookingsByFacility.map((item) => ({
-    name    : item.facilityName,
-    bookings: item.totalBookings,
-    revenue : item.totalRevenue,
+  // Derived
+  const facilityData = data.bookingsByFacility.map((d) => ({
+    name    : d.facilityName,
+    bookings: d.totalBookings,
+    revenue : d.totalRevenue,
   }))
 
-  const heatmapData = Array.from({ length: 24 }, (_, hour) => {
-    const hourStr = hour.toString().padStart(2, '0')
-    const match   = data.hourlyHeatmap.find((h) => h._id === hourStr)
-    return {
-      hour : hourStr + ':00',
-      count: match?.count ?? 0,
-    }
+  // 24-hour heatmap
+  const heatmapData = Array.from({ length: 24 }, (_, h) => {
+    const key   = h.toString().padStart(2, '0')
+    const match = data.hourlyHeatmap.find((x) => x._id === key)
+    return { hour: `${key}:00`, count: match?.count ?? 0 }
   })
 
-  const maxHeatmapCount = Math.max(...heatmapData.map((h) => h.count), 1)
+  const maxCount = Math.max(...heatmapData.map((h) => h.count), 1)
 
-  const getHeatmapLevel = (count) => {
+  const getLevel = (count) => {
     if (count === 0) return 0
-    const ratio = count / maxHeatmapCount
-    if (ratio < 0.2) return 1
-    if (ratio < 0.4) return 2
-    if (ratio < 0.6) return 3
-    if (ratio < 0.8) return 4
+    const r = count / maxCount
+    if (r < 0.2) return 1
+    if (r < 0.4) return 2
+    if (r < 0.6) return 3
+    if (r < 0.8) return 4
     return 5
   }
 
-  const totalBookings = data.bookingsByFacility.reduce(
-    (sum, f) => sum + (f.totalBookings ?? 0), 0
-  )
-
-  const totalRevenue = data.bookingsByFacility.reduce(
-    (sum, f) => sum + (f.totalRevenue ?? 0), 0
-  )
+  const totalBookings = data.bookingsByFacility.reduce((s, f) => s + (f.totalBookings ?? 0), 0)
+  const totalRevenue  = data.bookingsByFacility.reduce((s, f) => s + (f.totalRevenue  ?? 0), 0)
+  const peakHour      = heatmapData.reduce((max, h) => h.count > max.count ? h : max, heatmapData[0])
 
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">Utilization Report</h1>
-      </div>
+      <div className="rp-root">
+        <div className="rp-page">
 
-      <ReportDateFilter
-        from={from}
-        to={to}
-        onFromChange={setFrom}
-        onToChange={setTo}
-      />
+          <div className="rp-header">
+            <div className="rp-header-left">
+              <span className="rp-eyebrow">Reports</span>
+              <h1 className="rp-title">Utilization Report</h1>
+            </div>
+          </div>
 
-      {isLoading ? (
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
+          <ReportDateFilter
+            from={from} to={to}
+            onFromChange={setFrom} onToChange={setTo}
+          />
+
+          {loading ? (
+            <div className="rp-loading"><div className="rp-spinner" /></div>
+          ) : (
+            <>
+              {/* KPIs */}
+              <div className="report-summary-grid"
+                style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Total Bookings</div>
+                  <div className="report-summary-value">{totalBookings}</div>
+                </div>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Total Revenue</div>
+                  <div className="report-summary-value" style={{ fontSize: 22 }}>
+                    {fmtMoney(totalRevenue)}
+                  </div>
+                </div>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Peak Hour</div>
+                  <div className="report-summary-value">
+                    {peakHour?.count > 0 ? peakHour.hour : '—'}
+                  </div>
+                  <div className="report-summary-sub">
+                    {peakHour?.count > 0 ? `${peakHour.count} bookings` : ''}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bookings by Facility */}
+              <div className="report-chart-card">
+                <div className="report-chart-title">Bookings by Facility</div>
+                {facilityData.length > 0 ? (
+                  <>
+                    <div className="report-chart-wrapper">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={facilityData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                          <XAxis
+                            dataKey="name"
+                            stroke="#d1d1d1"
+                            fontSize={11}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            stroke="#d1d1d1"
+                            fontSize={10}
+                            tickLine={false}
+                            allowDecimals={false}
+                          />
+                          <Tooltip content={<CountTooltip />} />
+                          <Bar
+                            dataKey="bookings"
+                            name="Bookings"
+                            fill="#0a0a0a"
+                            radius={[4, 4, 0, 0]}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="report-breakdown-list">
+                      {data.bookingsByFacility.map((f) => (
+                        <div key={f.facilityName} className="report-breakdown-item">
+                          <div className="report-breakdown-left">
+                            <span className="report-breakdown-label">{f.facilityName}</span>
+                            <span className="report-breakdown-count">({f.facilityType})</span>
+                          </div>
+                          <div className="report-breakdown-right">
+                            <span className="report-breakdown-value">
+                              {f.totalBookings} bookings
+                            </span>
+                            <span className="report-breakdown-count">
+                              {fmtMoney(f.totalRevenue)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <NoData label="No booking data for this period" />
+                )}
+              </div>
+
+              {/* Peak Hours Heatmap */}
+              <div className="report-chart-card">
+                <div className="report-chart-title">Peak Hours Heatmap</div>
+
+                <div className="heatmap-grid">
+                  {heatmapData.map((item) => (
+                    <div
+                      key={item.hour}
+                      className={`heatmap-cell heatmap-${getLevel(item.count)}`}
+                      title={`${item.hour} — ${item.count} bookings`}
+                    >
+                      <span className="heatmap-cell-label">{item.hour}</span>
+                      <span className="heatmap-cell-count">{item.count}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="heatmap-legend">
+                  <span>Less</span>
+                  {[0,1,2,3,4,5].map((level) => (
+                    <div
+                      key={level}
+                      className={`heatmap-legend-swatch heatmap-${level}`}
+                    />
+                  ))}
+                  <span>More</span>
+                </div>
+              </div>
+            </>
+          )}
+
         </div>
-      ) : (
-        <>
-          {/* Summary */}
-          <div className="report-summary-grid">
-            <div className="report-summary-item">
-              <div className="report-summary-label">Total Bookings</div>
-              <div className="report-summary-value">{totalBookings}</div>
-            </div>
-            <div className="report-summary-item">
-              <div className="report-summary-label">Total Revenue</div>
-              <div className="report-summary-value" style={{ color: 'var(--color-primary-light)' }}>
-                Rs. {totalRevenue.toLocaleString()}
-              </div>
-            </div>
-            <div className="report-summary-item">
-              <div className="report-summary-label">Active Facilities</div>
-              <div className="report-summary-value">{data.bookingsByFacility.length}</div>
-            </div>
-          </div>
-
-          {/* Bookings by Facility Chart */}
-          <div className="report-chart-card">
-            <div className="report-chart-title">Bookings by Facility</div>
-            {facilityChartData.length > 0 ? (
-              <div className="report-chart-wrapper">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={facilityChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#273449" />
-                    <XAxis
-                      dataKey="name"
-                      stroke="#475569"
-                      fontSize={11}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      stroke="#475569"
-                      fontSize={11}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: 'var(--color-surface)',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                      }}
-                    />
-                    <Bar dataKey="bookings" name="Bookings" fill="#0f766e" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="report-no-data">
-                <div className="report-no-data-icon">📊</div>
-                <p>No booking data for this period</p>
-              </div>
-            )}
-          </div>
-
-          {/* Hourly Heatmap */}
-          <div className="report-chart-card">
-            <div className="report-chart-title">Peak Hours Heatmap</div>
-            <div className="heatmap-grid">
-              {heatmapData.map((item) => (
-                <div
-                  key={item.hour}
-                  className={'heatmap-cell heatmap-' + getHeatmapLevel(item.count)}
-                  title={item.hour + ' — ' + item.count + ' bookings'}
-                >
-                  <span className="heatmap-cell-label">{item.hour}</span>
-                  {item.count}
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center flex-gap-3 mt-4" style={{ justifyContent: 'center' }}>
-              <span className="text-xs text-muted">Less</span>
-              {[0, 1, 2, 3, 4, 5].map((level) => (
-                <div
-                  key={level}
-                  className={'heatmap-' + level}
-                  style={{ width: 16, height: 16, borderRadius: 3 }}
-                />
-              ))}
-              <span className="text-xs text-muted">More</span>
-            </div>
-          </div>
-
-          {/* Facility Breakdown */}
-          <div className="report-chart-card">
-            <div className="report-chart-title">Facility Breakdown</div>
-            <div className="report-breakdown-list">
-              {data.bookingsByFacility.map((facility) => (
-                <div key={facility.facilityName} className="report-breakdown-item">
-                  <div>
-                    <span className="report-breakdown-label">{facility.facilityName}</span>
-                    <span className="report-breakdown-count">
-                      ({facility.facilityType})
-                    </span>
-                  </div>
-                  <div>
-                    <span className="report-breakdown-value">
-                      {facility.totalBookings} bookings
-                    </span>
-                    <span className="report-breakdown-count">
-                      • Rs. {facility.totalRevenue?.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
+      </div>
     </DashboardShell>
   )
 }

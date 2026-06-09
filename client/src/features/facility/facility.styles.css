@@ -1,338 +1,1372 @@
-/* ── Facility Cards ────────────────────────────────────────────────────────── */
-.facility-cards {
-  display              : grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap                  : var(--space-4);
+/* ═══════════════════════════════════════════════════════════════
+   FACILITY MODULE — Design System
+   White / Black — Modern SaaS — All screen sizes
+   320px → 1920px
+═══════════════════════════════════════════════════════════════ */
+
+/* ─── FACILITY TYPE COLORS ───────────────────────────────────── */
+:root {
+  --f-futsal-color  : #0a0a0a;
+  --f-futsal-bg     : #f5f5f5;
+  --f-gym-color     : #0a0a0a;
+  --f-gym-bg        : #f5f5f5;
+  --f-swimming-color: #0a0a0a;
+  --f-swimming-bg   : #f5f5f5;
+  --f-cardio-color  : #0a0a0a;
+  --f-cardio-bg     : #f5f5f5;
+  --f-zumba-color   : #0a0a0a;
+  --f-zumba-bg      : #f5f5f5;
+
+  /* Shared facility tokens */
+  --f-card-radius   : 14px;
+  --f-gap           : 16px;
+  --f-transition    : 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.facility-card {
-  background   : var(--color-surface);
-  border       : 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow     : hidden;
-  transition   : all var(--transition-fast);
-  cursor       : pointer;
+/* ═══════════════════════════════════════════════════════════════
+   OWNER — MANAGE FACILITIES PAGE
+═══════════════════════════════════════════════════════════════ */
+
+/* ─── Page Header ────────────────────────────────────────────── */
+.facility-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
 }
 
-.facility-card:hover {
-  border-color: var(--color-primary);
-  transform   : translateY(-2px);
-  box-shadow  : var(--shadow-card);
+.facility-page-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.facility-card-image {
-  width        : 100%;
-  height       : 180px;
-  background   : var(--color-surface-2);
-  display      : flex;
-  align-items  : center;
-  justify-content: center;
-  font-size    : 48px;
-  position     : relative;
-}
-
-.facility-card-image img {
-  width      : 100%;
-  height     : 100%;
-  object-fit : cover;
-}
-
-.facility-type-badge {
-  position     : absolute;
-  top          : 12px;
-  right        : 12px;
-  padding      : 4px 10px;
-  background   : rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
-  border-radius: var(--radius-full);
-  font-size    : 11px;
-  font-weight  : 600;
-  color        : #fff;
+.facility-page-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: #a3a3a3;
 }
 
-.facility-card-body {
-  padding: var(--space-4) var(--space-5);
+.facility-page-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #0a0a0a;
+  line-height: 1.1;
+}
+
+.facility-page-subtitle {
+  font-size: 13px;
+  color: #737373;
+  letter-spacing: -0.01em;
+}
+
+/* ─── Manage Grid ────────────────────────────────────────────── */
+.manage-facility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--f-gap);
+  animation: f-page-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes f-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
+}
+
+/* ─── Manage Facility Card ───────────────────────────────────── */
+.manage-facility-card {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid #e8e8e8;
+  border-radius: var(--f-card-radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition:
+    box-shadow var(--f-transition),
+    transform  var(--f-transition),
+    border-color var(--f-transition);
+  animation: f-card-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.manage-facility-card:nth-child(1) { animation-delay: 0ms;   }
+.manage-facility-card:nth-child(2) { animation-delay: 60ms;  }
+.manage-facility-card:nth-child(3) { animation-delay: 120ms; }
+.manage-facility-card:nth-child(4) { animation-delay: 180ms; }
+.manage-facility-card:nth-child(5) { animation-delay: 240ms; }
+.manage-facility-card:nth-child(6) { animation-delay: 300ms; }
+
+@keyframes f-card-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+.manage-facility-card:hover {
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.06),
+    0 12px 32px rgba(0,0,0,0.08);
+  transform: translateY(-2px);
+  border-color: #d1d1d1;
+}
+
+/* Card accent bar at top — type-specific */
+.manage-facility-card::before {
+  content: '';
+  display: block;
+  height: 3px;
+  background: #0a0a0a;
+  transition: background var(--f-transition);
+}
+
+/* ─── Card Header ────────────────────────────────────────────── */
+.manage-facility-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 20px 16px;
+  gap: 12px;
+}
+
+.facility-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.facility-type-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #f5f5f5;
+  border: 1px solid #e8e8e8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.facility-type-icon-wrap svg {
+  width: 22px;
+  height: 22px;
+  color: #0a0a0a;
+}
+
+.facility-card-name-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .facility-card-name {
-  font-size  : 16px;
+  font-size: 15px;
   font-weight: 700;
-  color      : var(--color-text);
-  margin-bottom: 4px;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.facility-card-type {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+}
+
+/* Status badge */
+.f-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 100px;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.f-status-badge::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.f-status-active {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid #bbf7d0;
+}
+
+.f-status-inactive {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+/* ─── Card Metrics ───────────────────────────────────────────── */
+.facility-metrics-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: #f0f0f0;
+  border-top: 1px solid #f0f0f0;
+  border-bottom: 1px solid #f0f0f0;
+  margin: 0 0 16px;
+}
+
+.facility-metric-cell {
+  background: #fafafa;
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.facility-metric-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+}
+
+.facility-metric-value {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
+}
+
+/* ─── Card Actions ───────────────────────────────────────────── */
+.facility-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 20px 20px;
+  margin-top: auto;
+}
+
+.f-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: none;
+  cursor: pointer;
+  letter-spacing: -0.01em;
+  transition:
+    background  var(--f-transition),
+    color       var(--f-transition),
+    box-shadow  var(--f-transition),
+    transform   var(--f-transition);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.f-btn:active { transform: scale(0.96); }
+
+.f-btn svg { width: 13px; height: 13px; }
+
+.f-btn-ghost {
+  background: transparent;
+  color: #525252;
+  border: 1px solid #e8e8e8;
+}
+.f-btn-ghost:hover {
+  background: #f5f5f5;
+  border-color: #d1d1d1;
+}
+
+.f-btn-primary {
+  background: #0a0a0a;
+  color: #ffffff;
+  flex: 1;
+}
+.f-btn-primary:hover {
+  background: #262626;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.f-btn-danger {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+.f-btn-danger:hover {
+  background: #dc2626;
+  color: white;
+  border-color: #dc2626;
+}
+
+.f-btn-enable {
+  background: #f0fdf4;
+  color: #16a34a;
+  border: 1px solid #bbf7d0;
+  flex: 1;
+}
+.f-btn-enable:hover {
+  background: #16a34a;
+  color: white;
+}
+
+.f-btn-disable {
+  background: #fafafa;
+  color: #737373;
+  border: 1px solid #e8e8e8;
+  flex: 1;
+}
+.f-btn-disable:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.f-btn-icon {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+/* ─── Add Facility Card (placeholder) ───────────────────────── */
+.manage-facility-add-card {
+  border: 2px dashed #e8e8e8;
+  border-radius: var(--f-card-radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 20px;
+  cursor: pointer;
+  transition:
+    border-color var(--f-transition),
+    background   var(--f-transition);
+  min-height: 200px;
+  background: transparent;
+  text-decoration: none;
+}
+
+.manage-facility-add-card:hover {
+  border-color: #0a0a0a;
+  background: #fafafa;
+}
+
+.manage-facility-add-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--f-transition);
+}
+
+.manage-facility-add-card:hover .manage-facility-add-icon {
+  background: #0a0a0a;
+  color: white;
+}
+
+.manage-facility-add-icon svg {
+  width: 20px;
+  height: 20px;
+  color: #737373;
+  transition: color var(--f-transition);
+}
+
+.manage-facility-add-card:hover .manage-facility-add-icon svg {
+  color: white;
+}
+
+.manage-facility-add-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: #737373;
+  letter-spacing: -0.01em;
+}
+
+.manage-facility-add-card:hover .manage-facility-add-text {
+  color: #0a0a0a;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MEMBER — FACILITIES BROWSE PAGE
+═══════════════════════════════════════════════════════════════ */
+
+/* ─── Filter Bar ─────────────────────────────────────────────── */
+.facility-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 28px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.facility-filter-bar::-webkit-scrollbar { display: none; }
+
+.facility-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 100px;
+  border: 1px solid #e8e8e8;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: #525252;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background    var(--f-transition),
+    color         var(--f-transition),
+    border-color  var(--f-transition);
+}
+
+.facility-filter-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.facility-filter-btn:hover {
+  background: #f5f5f5;
+  border-color: #d1d1d1;
+}
+
+.facility-filter-btn.active {
+  background: #0a0a0a;
+  color: #ffffff;
+  border-color: #0a0a0a;
+}
+
+/* ─── Member Facility Cards Grid ─────────────────────────────── */
+.facility-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+  animation: f-page-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ─── Member Facility Card ───────────────────────────────────── */
+.facility-card {
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: var(--f-card-radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  transition:
+    box-shadow   var(--f-transition),
+    transform    var(--f-transition),
+    border-color var(--f-transition);
+  animation: f-card-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.facility-card:hover {
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.06),
+    0 12px 32px rgba(0,0,0,0.08);
+  transform: translateY(-3px);
+  border-color: #d1d1d1;
+}
+
+/* ─── Card Image Area ────────────────────────────────────────── */
+.facility-card-image {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #f5f5f5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.facility-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.facility-card:hover .facility-card-image img {
+  transform: scale(1.04);
+}
+
+.facility-card-image-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.facility-card-image-placeholder svg {
+  width: 48px;
+  height: 48px;
+  color: #d1d1d1;
+}
+
+/* Type badge on image */
+.facility-type-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  background: rgba(10, 10, 10, 0.85);
+  color: white;
+  border-radius: 100px;
+  backdrop-filter: blur(8px);
+}
+
+/* ─── Card Body ──────────────────────────────────────────────── */
+.facility-card-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.facility-card-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
 }
 
 .facility-card-desc {
-  font-size  : 13px;
-  color      : var(--color-text-muted);
-  margin-bottom: var(--space-3);
-  display    : -webkit-box;
+  font-size: 12px;
+  color: #737373;
+  line-height: 1.5;
+  display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
-  overflow   : hidden;
+  overflow: hidden;
+  letter-spacing: -0.01em;
 }
 
+/* ─── Card Meta Row ──────────────────────────────────────────── */
 .facility-card-meta {
-  display    : flex;
+  display: flex;
   align-items: center;
-  gap        : var(--space-4);
-  font-size  : 12px;
-  color      : var(--color-text-faint);
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f0;
 }
 
 .facility-card-meta-item {
-  display    : flex;
+  display: inline-flex;
   align-items: center;
-  gap        : 4px;
+  gap: 4px;
+  font-size: 11px;
+  color: #a3a3a3;
+  font-weight: 500;
+}
+
+.facility-card-meta-item svg {
+  width: 12px;
+  height: 12px;
 }
 
 .facility-card-price {
-  margin-left : auto;
-  font-size   : 14px;
-  font-weight : 700;
-  color       : var(--color-primary-light);
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0a0a0a;
+  letter-spacing: -0.02em;
 }
 
-/* ── Facility Detail ───────────────────────────────────────────────────────── */
-.facility-detail-header {
-  display        : flex;
-  gap            : var(--space-8);
-  margin-bottom  : var(--space-8);
-  flex-wrap      : wrap;
+/* ─── Card hover CTA ─────────────────────────────────────────── */
+.facility-card-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-top: 1px solid #f0f0f0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0a0a0a;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity   var(--f-transition),
+    transform var(--f-transition);
+}
+
+.facility-card-cta svg {
+  width: 14px;
+  height: 14px;
+}
+
+.facility-card:hover .facility-card-cta {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FACILITY DETAIL PAGE (MEMBER)
+═══════════════════════════════════════════════════════════════ */
+
+.facility-detail-wrap {
+  max-width: 900px;
+  animation: f-page-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.facility-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #737373;
+  text-decoration: none;
+  margin-bottom: 24px;
+  transition: color var(--f-transition);
+}
+
+.facility-detail-back svg { width: 14px; height: 14px; }
+.facility-detail-back:hover { color: #0a0a0a; }
+
+/* ─── Detail Header ──────────────────────────────────────────── */
+.facility-detail-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+  margin-bottom: 32px;
+  align-items: start;
 }
 
 .facility-detail-image {
-  width        : 400px;
-  height       : 280px;
-  border-radius: var(--radius-md);
-  background   : var(--color-surface-2);
-  display      : flex;
-  align-items  : center;
+  aspect-ratio: 4 / 3;
+  background: #f5f5f5;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #e8e8e8;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  font-size    : 64px;
-  flex-shrink  : 0;
-  overflow     : hidden;
 }
 
 .facility-detail-image img {
-  width      : 100%;
-  height     : 100%;
-  object-fit : cover;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.facility-detail-image svg {
+  width: 64px;
+  height: 64px;
+  color: #d1d1d1;
 }
 
 .facility-detail-info {
-  flex: 1;
-  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.facility-detail-name {
-  font-size  : 28px;
-  font-weight: 800;
-  color      : var(--color-text);
-  margin-bottom: var(--space-2);
-}
-
-.facility-detail-type {
-  display       : inline-block;
-  padding       : 4px 12px;
-  background    : rgba(15, 118, 110, 0.1);
-  color         : var(--color-primary-light);
-  border-radius : var(--radius-full);
-  font-size     : 12px;
-  font-weight   : 600;
+.facility-detail-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom : var(--space-4);
+  color: #737373;
+  background: #f5f5f5;
+  padding: 4px 12px;
+  border-radius: 100px;
+  border: 1px solid #e8e8e8;
+  width: fit-content;
 }
 
+.facility-detail-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #0a0a0a;
+  line-height: 1.1;
+}
+
+.facility-detail-desc {
+  font-size: 13px;
+  color: #737373;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+}
+
+/* ─── Info Grid ──────────────────────────────────────────────── */
 .facility-info-grid {
-  display              : grid;
-  grid-template-columns: 1fr 1fr;
-  gap                  : var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: #e8e8e8;
+  border: 1px solid #e8e8e8;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .facility-info-item {
-  display       : flex;
+  background: #fafafa;
+  padding: 14px 16px;
+  display: flex;
   flex-direction: column;
-  gap           : 2px;
+  gap: 3px;
 }
 
 .facility-info-label {
-  font-size  : 11px;
-  font-weight: 500;
-  color      : var(--color-text-faint);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: #a3a3a3;
 }
 
 .facility-info-value {
-  font-size  : 14px;
-  font-weight: 600;
-  color      : var(--color-text);
-}
-
-/* ── Slot Grid ─────────────────────────────────────────────────────────────── */
-.slot-grid {
-  display              : grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap                  : var(--space-3);
-  margin-top           : var(--space-4);
-}
-
-.slot-card {
-  display        : flex;
-  flex-direction : column;
-  align-items    : center;
-  padding        : var(--space-3) var(--space-4);
-  background     : var(--color-surface);
-  border         : 1.5px solid var(--color-border);
-  border-radius  : var(--radius-sm);
-  cursor         : pointer;
-  transition     : all var(--transition-fast);
-  gap            : 4px;
-}
-
-.slot-card:hover:not(.slot-booked):not(.slot-selected) {
-  border-color   : var(--color-primary-light);
-  background     : var(--color-surface-2);
-}
-
-.slot-card.slot-selected {
-  border-color   : var(--color-primary);
-  background     : rgba(15, 118, 110, 0.1);
-}
-
-.slot-card.slot-booked {
-  opacity       : 0.4;
-  cursor        : not-allowed;
-  background    : var(--color-surface-2);
-}
-
-.slot-time {
-  font-size  : 14px;
+  font-size: 15px;
   font-weight: 700;
-  color      : var(--color-text);
-  font-family: var(--font-mono);
+  color: #0a0a0a;
+  letter-spacing: -0.02em;
 }
 
-.slot-price {
-  font-size  : 12px;
+/* ─── Pricing Section ────────────────────────────────────────── */
+.facility-pricing-section {
+  background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid #e8e8e8;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.facility-pricing-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.facility-pricing-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0a0a0a;
+}
+
+.facility-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 1px;
+  background: #f0f0f0;
+}
+
+.facility-pricing-cell {
+  background: #fff;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pricing-cell-label {
+  font-size: 11px;
   font-weight: 600;
-  color      : var(--color-primary-light);
+  color: #a3a3a3;
+  text-transform: capitalize;
 }
 
-.slot-status {
-  font-size  : 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.pricing-cell-time {
+  font-size: 11px;
+  color: #d1d1d1;
+  font-variant-numeric: tabular-nums;
 }
 
-.slot-card.slot-booked .slot-status {
-  color: var(--color-danger);
+.pricing-cell-price {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #0a0a0a;
 }
 
-.slot-card.slot-selected .slot-status {
-  color: var(--color-success);
+.pricing-cell-unit {
+  font-size: 11px;
+  color: #a3a3a3;
 }
 
-/* ── Manage Facility Form ──────────────────────────────────────────────────── */
-.manage-facility-grid {
-  display              : grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap                  : var(--space-4);
-}
-
-.manage-facility-card {
-  background   : var(--color-surface);
-  border       : 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding      : var(--space-5);
-}
-
-.manage-facility-card-header {
-  display        : flex;
-  align-items    : center;
-  justify-content: space-between;
-  margin-bottom  : var(--space-4);
-}
-
-.manage-facility-status {
-  display    : flex;
+/* ─── Book CTA ───────────────────────────────────────────────── */
+.facility-book-cta {
+  display: inline-flex;
   align-items: center;
-  gap        : var(--space-2);
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  background: #0a0a0a;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  border-radius: 10px;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition:
+    background  var(--f-transition),
+    box-shadow  var(--f-transition),
+    transform   var(--f-transition);
 }
 
-@media (max-width: 768px) {
-  .facility-detail-header {
-    flex-direction: column;
-  }
+.facility-book-cta:hover {
+  background: #262626;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  transform: translateY(-1px);
+}
 
-  .facility-detail-image {
-    width : 100%;
-    height: 200px;
-  }
+.facility-book-cta:active { transform: scale(0.98); }
 
-  .facility-info-grid {
+.facility-book-cta svg { width: 16px; height: 16px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   FACILITY FORM MODAL
+═══════════════════════════════════════════════════════════════ */
+
+/* ─── Overlay ────────────────────────────────────────────────── */
+.f-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  animation: f-overlay-in 200ms ease both;
+}
+
+@keyframes f-overlay-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* On desktop → centered modal */
+@media (min-width: 640px) {
+  .f-modal-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+}
+
+/* ─── Modal Sheet ────────────────────────────────────────────── */
+.f-modal-sheet {
+  background: #fff;
+  width: 100%;
+  max-width: 680px;
+  border-radius: 20px 20px 0 0;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: f-sheet-up 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes f-sheet-up {
+  from { transform: translateY(40px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@media (min-width: 640px) {
+  .f-modal-sheet {
+    border-radius: 16px;
+    animation: f-modal-in 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes f-modal-in {
+  from { transform: scale(0.97) translateY(8px); opacity: 0; }
+  to   { transform: scale(1)    translateY(0);   opacity: 1; }
+}
+
+/* ─── Modal Header ───────────────────────────────────────────── */
+.f-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+}
+
+/* Drag handle — mobile */
+.f-modal-handle {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 4px;
+  background: #e8e8e8;
+  border-radius: 2px;
+}
+
+@media (min-width: 640px) {
+  .f-modal-handle { display: none; }
+}
+
+.f-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.f-modal-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #0a0a0a;
+}
+
+.f-modal-subtitle {
+  font-size: 12px;
+  color: #a3a3a3;
+  letter-spacing: -0.01em;
+}
+
+.f-modal-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e8e8e8;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #737373;
+  transition:
+    background  var(--f-transition),
+    color       var(--f-transition);
+  flex-shrink: 0;
+}
+
+.f-modal-close:hover {
+  background: #f5f5f5;
+  color: #0a0a0a;
+}
+
+.f-modal-close svg { width: 15px; height: 15px; }
+
+/* ─── Modal Body ─────────────────────────────────────────────── */
+.f-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #e8e8e8 transparent;
+}
+
+.f-modal-body::-webkit-scrollbar { width: 4px; }
+.f-modal-body::-webkit-scrollbar-track { background: transparent; }
+.f-modal-body::-webkit-scrollbar-thumb { background: #e8e8e8; border-radius: 2px; }
+
+/* ─── Form Sections ──────────────────────────────────────────── */
+.f-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.f-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #a3a3a3;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.f-field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.f-field-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+/* ─── Form Field ─────────────────────────────────────────────── */
+.f-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.f-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #404040;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.f-label-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: #a3a3a3;
+}
+
+.f-input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #0a0a0a;
+  background: #fff;
+  font-family: inherit;
+  transition:
+    border-color var(--f-transition),
+    box-shadow   var(--f-transition);
+  outline: none;
+  width: 100%;
+}
+
+.f-input::placeholder { color: #c4c4c4; }
+
+.f-input:focus {
+  border-color: #0a0a0a;
+  box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.08);
+}
+
+.f-input.error {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.f-textarea {
+  padding: 10px 12px;
+  height: auto;
+  resize: vertical;
+  min-height: 72px;
+}
+
+.f-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23a3a3a3' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+
+.f-error {
+  font-size: 11px;
+  color: #dc2626;
+  letter-spacing: -0.01em;
+}
+
+/* ─── Type Selector Grid ─────────────────────────────────────── */
+.f-type-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.f-type-option { position: relative; }
+
+.f-type-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.f-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border: 1.5px solid #e8e8e8;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #fafafa;
+  transition:
+    border-color var(--f-transition),
+    background   var(--f-transition),
+    box-shadow   var(--f-transition);
+}
+
+.f-type-card:hover {
+  border-color: #d1d1d1;
+  background: #fff;
+}
+
+.f-type-option input:checked + .f-type-card {
+  border-color: #0a0a0a;
+  background: #0a0a0a;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.f-type-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f0f0f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--f-transition);
+}
+
+.f-type-icon svg { width: 18px; height: 18px; color: #525252; }
+
+.f-type-option input:checked + .f-type-card .f-type-icon {
+  background: rgba(255,255,255,0.15);
+}
+
+.f-type-option input:checked + .f-type-card .f-type-icon svg {
+  color: white;
+}
+
+.f-type-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #525252;
+  letter-spacing: -0.01em;
+}
+
+.f-type-option input:checked + .f-type-card .f-type-label {
+  color: white;
+}
+
+/* ─── Pricing Tier Row ───────────────────────────────────────── */
+.f-tier-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.f-tier-row {
+  display: grid;
+  grid-template-columns: 1fr 90px 90px 90px 32px;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  background: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+
+.f-tier-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px dashed #d1d1d1;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: #737373;
+  cursor: pointer;
+  transition:
+    border-color var(--f-transition),
+    color        var(--f-transition),
+    background   var(--f-transition);
+  width: 100%;
+  justify-content: center;
+}
+
+.f-tier-add-btn:hover {
+  border-color: #0a0a0a;
+  color: #0a0a0a;
+  background: #f5f5f5;
+}
+
+.f-tier-add-btn svg { width: 13px; height: 13px; }
+
+.f-tier-remove {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--f-transition);
+  flex-shrink: 0;
+}
+
+.f-tier-remove:hover { background: #dc2626; color: white; }
+.f-tier-remove svg { width: 13px; height: 13px; }
+
+/* ─── Modal Footer ───────────────────────────────────────────── */
+.f-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid #f0f0f0;
+  flex-shrink: 0;
+  background: #fafafa;
+}
+
+/* ─── Empty State ────────────────────────────────────────────── */
+.f-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 40px;
+  text-align: center;
+  gap: 12px;
+}
+
+.f-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: #f5f5f5;
+  border: 1px solid #e8e8e8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.f-empty-icon svg {
+  width: 26px;
+  height: 26px;
+  color: #c4c4c4;
+}
+
+.f-empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #404040;
+  letter-spacing: -0.02em;
+}
+
+.f-empty-desc {
+  font-size: 13px;
+  color: #a3a3a3;
+  max-width: 280px;
+  line-height: 1.5;
+}
+
+/* ─── Skeleton ───────────────────────────────────────────────── */
+@keyframes f-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
+
+.f-skeleton {
+  background: linear-gradient(90deg, #f0f0f0 25%, #fafafa 50%, #f0f0f0 75%);
+  background-size: 800px 100%;
+  animation: f-shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* ─── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .manage-facility-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+  .facility-detail-hero {
     grid-template-columns: 1fr;
   }
 }
 
-/* ─── Facility Type Selector ───────────────────────────────────────────────── */
-.facility-type-grid {
-  display              : grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap                  : 10px;
-  margin-top           : 8px;
-}
-
-.facility-type-option {
-  cursor: pointer;
-}
-
-.facility-type-option input {
-  position: absolute;
-  opacity : 0;
-}
-
-.facility-type-card {
-  padding      : 16px;
-  border       : 2px solid var(--color-surface-2);
-  border-radius: 10px;
-  text-align   : center;
-  transition   : all 0.2s;
-  background   : var(--color-surface);
-}
-
-.facility-type-option input:checked + .facility-type-card {
-  border-color: var(--color-primary);
-  background  : rgba(15, 118, 110, 0.1);
-}
-
-.facility-type-icon {
-  font-size: 28px;
-  margin-bottom: 6px;
-}
-
-.facility-type-label {
-  font-size  : 0.85rem;
-  color      : var(--color-text);
-  font-weight: 600;
-}
-
-/* ─── Pricing Tier Row ─────────────────────────────────────────────────────── */
-.pricing-tier-row {
-  display              : grid;
-  grid-template-columns: 1fr 100px 100px 100px 40px;
-  gap                  : 8px;
-  margin-bottom        : 8px;
-  align-items          : center;
-}
-
-@media (max-width: 600px) {
-  .pricing-tier-row {
+@media (max-width: 768px) {
+  .f-type-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .f-tier-row {
+    grid-template-columns: 1fr 70px 70px 70px 28px;
+    gap: 6px;
+  }
+  .f-field-row-3 {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .facility-filter-bar { gap: 4px; }
+
+  .facility-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .manage-facility-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .f-type-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .f-field-row,
+  .f-field-row-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .f-tier-row {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto;
+  }
+
+  .f-modal-body { padding: 16px; }
+  .f-modal-header { padding: 20px 16px 14px; }
+  .f-modal-footer { padding: 12px 16px; }
+}
+
+@media (max-width: 380px) {
+  .f-type-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }

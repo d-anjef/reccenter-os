@@ -1,10 +1,17 @@
-import { useState, useEffect } from 'react'
+import { useState }    from 'react'
 import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
+import toast           from 'react-hot-toast'
 import { createBookingApi } from '../services/booking.api'
-import { showApiError } from '../../../utils/showApiError'
-import { initiateKhaltiApi, initiateEsewaApi } from '../../payment/services/payment.api'
+import { showApiError }     from '../../../utils/showApiError'
+import {
+  initiateKhaltiApi,
+  initiateEsewaApi,
+} from '../../payment/services/payment.api'
 import PaymentMethodSelector from '../../payment/components/PaymentMethodSelector'
+import { ClockIcon, CalendarIcon, RepeatIcon } from './BookingIcons'
+import '../booking.forms.css'
+
+// ─── Config ───────────────────────────────────────────────────────────────────
 
 const DAYS = [
   { key: 'SUN', label: 'Sun' },
@@ -17,87 +24,131 @@ const DAYS = [
 ]
 
 const DURATION_OPTIONS = [
-  { months: 1, label: '1 month',  days: 30  },
-  { months: 3, label: '3 months', days: 90  },
-  { months: 6, label: '6 months', days: 180 },
-  { months: 12, label: '1 year',  days: 365 },
+  { months: 1,  label: '1 Month',  days: 30,  discount: 0    },
+  { months: 3,  label: '3 Months', days: 90,  discount: 0.10 },
+  { months: 6,  label: '6 Months', days: 180, discount: 0.15 },
+  { months: 12, label: '1 Year',   days: 365, discount: 0.20 },
 ]
+
+const estimateSlots = (startDate, endDate, daysOfWeek) => {
+  if (!startDate || !endDate || !daysOfWeek.length) return 0
+  const dayMap = ['SUN','MON','TUE','WED','THU','FRI','SAT']
+  let count = 0
+  let cur   = new Date(startDate)
+  const end = new Date(endDate)
+  while (cur <= end) {
+    if (daysOfWeek.includes(dayMap[cur.getDay()])) count++
+    cur.setDate(cur.getDate() + 1)
+  }
+  return count
+}
+
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  }) : '—'
+
+const submitEsewaForm = (action, fields) => {
+  const form = document.createElement('form')
+  form.method = 'POST'; form.action = action
+  Object.entries(fields).forEach(([k, v]) => {
+    const inp = document.createElement('input')
+    inp.type = 'hidden'; inp.name = k; inp.value = v
+    form.appendChild(inp)
+  })
+  document.body.appendChild(form)
+  form.submit()
+}
+
+// ─── Summary Row ─────────────────────────────────────────────────────────────
+
+const SummaryRow = ({ label, value }) => (
+  <div className="bk-summary-row">
+    <span className="bk-summary-label">{label}</span>
+    <span className="bk-summary-value">{value}</span>
+  </div>
+)
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const RecurringFutsalForm = ({ facility, onBack }) => {
   const navigate = useNavigate()
 
-  const [daysOfWeek, setDaysOfWeek] = useState(['MON', 'THU', 'SAT'])
-  const [startTime, setStartTime] = useState('19:00')
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0])
+  const [daysOfWeek,     setDaysOfWeek]     = useState(['MON','THU','SAT'])
+  const [startTime,      setStartTime]      = useState('19:00')
+  const [startDate,      setStartDate]      = useState(new Date().toISOString().split('T')[0])
   const [durationMonths, setDurationMonths] = useState(3)
-  const [paymentMethod, setPaymentMethod] = useState('cash')
-  const [advanceAmount, setAdvanceAmount] = useState(500)
-  const [loading, setLoading] = useState(false)
+  const [paymentMethod,  setPaymentMethod]  = useState('cash')
+  const [advanceAmount,  setAdvanceAmount]  = useState(500)
+  const [loading,        setLoading]        = useState(false)
 
-  const durationConfig = DURATION_OPTIONS.find((d) => d.months === durationMonths)
-  const endDate = new Date(
-    new Date(startDate).getTime() + durationConfig.days * 24 * 60 * 60 * 1000
+  const durConfig  = DURATION_OPTIONS.find((d) => d.months === durationMonths)
+  const endDate    = new Date(
+    new Date(startDate).getTime() + durConfig.days * 86400000
   ).toISOString().split('T')[0]
 
-  const pricePerSlot = facility.pricingTiers?.[0]?.price || 800
-  const totalSlots = estimateSlots(startDate, endDate, daysOfWeek)
-  const subtotal = pricePerSlot * totalSlots
-  const discount = Math.round(subtotal * 0.10)
-  const total = subtotal - discount
+  const pricePerSlot = facility.pricingTiers?.[0]?.price ?? 800
+  const totalSlots   = estimateSlots(startDate, endDate, daysOfWeek)
+  const subtotal     = pricePerSlot * totalSlots
+  const discount     = Math.round(subtotal * durConfig.discount)
+  const total        = subtotal - discount
 
-  const toggleDay = (day) => {
+  const toggleDay = (day) =>
     setDaysOfWeek((prev) =>
       prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
     )
-  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-
-    if (daysOfWeek.length === 0) {
-      toast.error('Pick at least one day of the week')
-      return
-    }
-
-    if (paymentMethod === 'cash' && advanceAmount < 500) {
-      toast.error('Minimum advance payment is Rs 500')
-      return
-    }
+    if (!daysOfWeek.length)                   return toast.error('Pick at least one day')
+    if (paymentMethod === 'cash' && advanceAmount < 500)
+      return toast.error('Minimum advance is Rs 500')
 
     setLoading(true)
     try {
       const res = await createBookingApi({
-        facilityId: facility._id,
-        bookingType: 'futsal_recurring',
-        date: startDate,
+        facilityId  : facility._id,
+        bookingType : 'futsal_recurring',
+        date        : startDate,
         startTime,
         daysOfWeek,
         endDate,
         paymentMethod,
-        advancePaid: paymentMethod === 'cash' ? advanceAmount : 0,
+        advancePaid : paymentMethod === 'cash' ? advanceAmount : 0,
       })
 
-      const booking = res.data?.data?.booking
-      const finalAmount = res.data?.data?.amount || total
+      const booking     = res.data?.data?.booking
+      const finalAmount = res.data?.data?.amount ?? total
 
       if (paymentMethod === 'cash') {
         toast.success(`Recurring booking created! ${totalSlots} sessions scheduled.`)
-        navigate('/member/bookings')
-        return
+        return navigate('/member/bookings')
       }
 
       if (paymentMethod === 'bank_transfer') {
-        navigate('/member/payment/bank-transfer', {
-          state: {
-            bookingId: booking._id,
-            referenceType: 'booking',
-            amount: finalAmount,
-          },
+        return navigate('/member/payment/bank-transfer', {
+          state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
         })
-        return
       }
 
-      await routePayment(paymentMethod, booking, finalAmount)
+      if (paymentMethod === 'khalti') {
+        const gRes = await initiateKhaltiApi({
+          referenceType: 'booking',
+          referenceId  : booking._id,
+          amount       : finalAmount,
+          description  : `Recurring futsal — ${daysOfWeek.join(', ')} at ${startTime}`,
+        })
+        return (window.location.href = gRes.data.data.paymentUrl)
+      }
+
+      if (paymentMethod === 'esewa') {
+        const gRes = await initiateEsewaApi({
+          referenceType: 'booking',
+          referenceId  : booking._id,
+          amount       : finalAmount,
+        })
+        submitEsewaForm(gRes.data.data.gatewayUrl, gRes.data.data.formData)
+      }
     } catch (err) {
       showApiError(err, 'Recurring booking failed')
     } finally {
@@ -105,48 +156,19 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
     }
   }
 
-  const routePayment = async (method, booking, amount) => {
-    if (method === 'khalti') {
-      const res = await initiateKhaltiApi({
-        referenceType: 'booking',
-        referenceId: booking._id,
-        amount,
-        description: `Recurring futsal — ${daysOfWeek.join(', ')} at ${startTime}`,
-      })
-      window.location.href = res.data.data.paymentUrl
-      return
-    }
-    if (method === 'esewa') {
-      const res = await initiateEsewaApi({
-        referenceType: 'booking',
-        referenceId: booking._id,
-        amount,
-      })
-      const form = document.createElement('form')
-      form.method = 'POST'
-      form.action = res.data.data.gatewayUrl
-      Object.entries(res.data.data.formData).forEach(([key, value]) => {
-        const input = document.createElement('input')
-        input.type = 'hidden'
-        input.name = key
-        input.value = value
-        form.appendChild(input)
-      })
-      document.body.appendChild(form)
-      form.submit()
-    }
-  }
-
   return (
     <form onSubmit={handleSubmit} className="bk-card">
-      {/* Header */}
+
+      {/* ── Header ── */}
       <div className="bk-card-head">
         <div>
           <div className="bk-card-title-row">
             <span className="bk-accent" />
-            <h2 className="bk-title">Recurring Futsal</h2>
+            <h2 className="bk-card-title">Recurring Futsal</h2>
           </div>
-          <p className="bk-subtitle">Lock in your weekly slot · save 10%</p>
+          <p className="bk-card-subtitle">
+            Lock in your weekly slot · save {Math.round((durConfig.discount ?? 0.1) * 100)}%
+          </p>
         </div>
         <button type="button" className="bk-back-btn" onClick={onBack}>
           ← Back
@@ -155,36 +177,35 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
 
       <div className="bk-divider" />
 
-      {/* Days of week */}
-      <div className="bk-field">
-        <label className="bk-label bk-label-lg">Pick your days</label>
-        <p className="bk-hint" style={{ marginBottom: '0.75rem' }}>
-          Select the days you want to play every week
-        </p>
+      {/* ── Days of Week ── */}
+      <div className="bk-field" style={{ padding: '20px 24px 0' }}>
+        <label className="bk-label bk-label-lg">Your weekly days</label>
+        <span className="bk-hint" style={{ marginBottom: 8, display: 'block' }}>
+          Select the days you'll play every week
+        </span>
         <div className="bk-days-grid">
-          {DAYS.map((d) => (
+          {DAYS.map(({ key, label }) => (
             <button
-              key={d.key}
+              key={key}
               type="button"
-              className={`bk-day ${daysOfWeek.includes(d.key) ? 'is-selected' : ''}`}
-              onClick={() => toggleDay(d.key)}
+              className={`bk-day${daysOfWeek.includes(key) ? ' is-selected' : ''}`}
+              onClick={() => toggleDay(key)}
             >
-              <span className="bk-day-label">{d.label}</span>
-              {daysOfWeek.includes(d.key) && <span className="bk-day-check">✓</span>}
+              <span className="bk-day-label">{label}</span>
+              {daysOfWeek.includes(key) && (
+                <span className="bk-day-check">✓</span>
+              )}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Time + Start Date */}
-      <div className="bk-grid-2">
-        <div className="bk-field">
+      {/* ── Time + Start Date ── */}
+      <div className="bk-grid-2" style={{ padding: '0 24px', marginBottom: 0 }}>
+        <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
           <label className="bk-label">Time slot</label>
           <div className="bk-input-wrap">
-            <svg className="bk-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
+            <span className="bk-input-icon"><ClockIcon /></span>
             <input
               type="time"
               className="bk-input"
@@ -195,15 +216,10 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
           </div>
         </div>
 
-        <div className="bk-field">
+        <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
           <label className="bk-label">Start date</label>
           <div className="bk-input-wrap">
-            <svg className="bk-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
+            <span className="bk-input-icon"><CalendarIcon /></span>
             <input
               type="date"
               className="bk-input"
@@ -216,102 +232,103 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
         </div>
       </div>
 
-      {/* Duration */}
-      <div className="bk-field">
+      {/* ── Duration ── */}
+      <div className="bk-field" style={{ padding: '16px 24px 0' }}>
         <label className="bk-label bk-label-lg">Duration</label>
         <div className="bk-tile-grid">
-          {DURATION_OPTIONS.map((d) => (
+          {DURATION_OPTIONS.map((opt) => (
             <button
-              key={d.months}
+              key={opt.months}
               type="button"
-              className={`bk-tile ${durationMonths === d.months ? 'is-selected' : ''}`}
-              onClick={() => setDurationMonths(d.months)}
+              className={`bk-tile${durationMonths === opt.months ? ' is-selected' : ''}`}
+              onClick={() => setDurationMonths(opt.months)}
             >
-              <div className="bk-tile-title">{d.label}</div>
-              {durationMonths === d.months && <span className="bk-tile-check">✓</span>}
+              <div className="bk-tile-title">{opt.label}</div>
+              {opt.discount > 0 && (
+                <div className="bk-tile-price">
+                  Save {Math.round(opt.discount * 100)}%
+                </div>
+              )}
+              {durationMonths === opt.months && (
+                <span className="bk-tile-check">✓</span>
+              )}
             </button>
           ))}
         </div>
-        <p className="bk-hint" style={{ marginTop: '0.5rem' }}>
-          Ends on {new Date(endDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-        </p>
+        <span className="bk-hint">
+          Ends {fmtDate(endDate)} · {totalSlots} sessions estimated
+        </span>
       </div>
 
-      <div className="bk-divider" />
+      <div className="bk-divider" style={{ margin: '16px 24px' }} />
 
-      {/* Payment method */}
-      <div className="bk-field">
-        <label className="bk-label bk-label-lg">Choose payment method</label>
-        <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} dark />
+      {/* ── Payment ── */}
+      <div className="bk-field" style={{ padding: '0 24px' }}>
+        <label className="bk-label bk-label-lg">Payment method</label>
+        <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
       </div>
 
       {paymentMethod === 'cash' && (
-        <div className="bk-field">
-          <label className="bk-label">Advance amount (min Rs 500)</label>
-          <div className="bk-input-wrap">
-            <input
-              type="number"
-              className="bk-input"
-              value={advanceAmount}
-              onChange={(e) => setAdvanceAmount(Number(e.target.value))}
-              min={500}
-              max={total}
-              required
-            />
-          </div>
-          <small className="bk-hint">Remaining Rs {total - advanceAmount} paid per session at venue</small>
+        <div className="bk-field" style={{ padding: '0 24px' }}>
+          <label className="bk-label">
+            Advance amount
+            <span style={{ fontWeight: 400, color: 'var(--bf-text-4)', marginLeft: 6, fontSize: 11 }}>
+              min Rs 500
+            </span>
+          </label>
+          <input
+            type="number"
+            className="bk-input"
+            style={{ paddingLeft: 12 }}
+            value={advanceAmount}
+            onChange={(e) => setAdvanceAmount(Number(e.target.value))}
+            min={500}
+            max={total}
+          />
+          <span className="bk-hint">
+            Remaining Rs {(total - advanceAmount).toLocaleString()} paid per session at venue
+          </span>
         </div>
       )}
 
-      {/* Summary */}
-      <div className="bk-summary">
-        <SummaryRow label="Activity" value="Recurring Futsal" />
-        <SummaryRow label="Days" value={daysOfWeek.length > 0 ? daysOfWeek.join(', ') : '—'} />
-        <SummaryRow label="Time" value={startTime} />
-        <SummaryRow label="Duration" value={`${durationMonths} month(s)`} />
-        <SummaryRow label="Total sessions" value={totalSlots} />
-        <SummaryRow label="Per session" value={`Rs ${pricePerSlot}`} />
-        <SummaryRow label="Subtotal" value={`Rs ${subtotal.toLocaleString()}`} />
-        <SummaryRow label="Discount (10%)" value={`- Rs ${discount.toLocaleString()}`} />
-        <div className="bk-summary-total">
-          <span>Total</span>
-          <span className="bk-summary-total-value">Rs {total.toLocaleString()}</span>
+      {/* ── Summary ── */}
+      <div style={{ padding: '16px 24px 0' }}>
+        <div className="bk-summary" style={{ margin: 0 }}>
+          <SummaryRow label="Activity"       value="Recurring Futsal"           />
+          <SummaryRow label="Days"           value={daysOfWeek.join(', ') || '—'} />
+          <SummaryRow label="Time"           value={startTime}                  />
+          <SummaryRow label="Duration"       value={`${durationMonths} month${durationMonths > 1 ? 's' : ''}`} />
+          <SummaryRow label="Total sessions" value={totalSlots}                 />
+          <SummaryRow label="Per session"    value={`Rs ${pricePerSlot}`}       />
+          <SummaryRow label="Subtotal"       value={`Rs ${subtotal.toLocaleString()}`} />
+          {discount > 0 && (
+            <SummaryRow label={`Discount (${Math.round(durConfig.discount * 100)}%)`} value={`− Rs ${discount.toLocaleString()}`} />
+          )}
+          <div className="bk-summary-total">
+            <span>Total</span>
+            <span className="bk-summary-total-value">
+              Rs {total.toLocaleString()}
+            </span>
+          </div>
         </div>
       </div>
 
-      {/* Confirm */}
+      {/* ── Confirm ── */}
       <button
         type="submit"
         className="bk-confirm-btn"
-        disabled={loading || daysOfWeek.length === 0 || totalSlots === 0}
+        style={{ margin: '16px 24px 24px' }}
+        disabled={loading || !daysOfWeek.length || totalSlots === 0}
       >
-        {loading ? 'Creating recurring booking…' : `Confirm · Rs ${total.toLocaleString()}`}
+        <RepeatIcon />
+        {loading
+          ? 'Creating recurring booking…'
+          : `Confirm · Rs ${total.toLocaleString()}`
+        }
       </button>
+
     </form>
   )
 }
-
-// Helper: estimate total slots for the given date range and days
-const estimateSlots = (startDate, endDate, daysOfWeek) => {
-  if (!startDate || !endDate || daysOfWeek.length === 0) return 0
-
-  let count = 0
-  let current = new Date(startDate)
-  const end = new Date(endDate)
-  const dayMap = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
-
-  while (current <= end) {
-    if (daysOfWeek.includes(dayMap[current.getDay()])) count++
-    current.setDate(current.getDate() + 1)
-  }
-  return count
-}
-
-const SummaryRow = ({ label, value }) => (
-  <div className="bk-summary-row">
-    <span className="bk-summary-label">{label}</span>
-    <span className="bk-summary-value">{value}</span>
-  </div>
-)
 
 export default RecurringFutsalForm

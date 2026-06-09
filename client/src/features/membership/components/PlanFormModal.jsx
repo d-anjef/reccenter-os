@@ -1,33 +1,49 @@
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import { yupResolver } from '@hookform/resolvers/yup'
-import * as yup from 'yup'
-import toast from 'react-hot-toast'
+import { useState, useEffect } from 'react'
+import { useForm }             from 'react-hook-form'
+import { yupResolver }         from '@hookform/resolvers/yup'
+import * as yup                from 'yup'
+import toast                   from 'react-hot-toast'
 import { createPlanApi, updatePlanApi } from '../services/membership.api'
+import {
+  CloseIcon, PlusIcon, TrashIcon, CheckIcon,
+  FutsalIcon, GymIcon, SwimmingIcon, CardioIcon, ZumbaIcon,
+} from './MembershipIcons.jsx'
+
+// ─── Config ───────────────────────────────────────────────────────────────────
 
 const FACILITY_TYPES = [
-  { value: 'futsal',   label: 'Futsal'   },
-  { value: 'gym',      label: 'Gym'      },
-  { value: 'swimming', label: 'Swimming' },
-  { value: 'cardio',   label: 'Cardio'   },
-  { value: 'zumba',    label: 'Zumba'    },
+  { value: 'futsal',   label: 'Futsal',   Icon: FutsalIcon   },
+  { value: 'gym',      label: 'Gym',      Icon: GymIcon      },
+  { value: 'swimming', label: 'Swimming', Icon: SwimmingIcon },
+  { value: 'cardio',   label: 'Cardio',   Icon: CardioIcon   },
+  { value: 'zumba',    label: 'Zumba',    Icon: ZumbaIcon    },
 ]
 
 const schema = yup.object({
   name                : yup.string().min(2).max(100).required('Plan name is required'),
   planType            : yup.string().oneOf(['monthly','quarterly','yearly']).required(),
   price               : yup.number().min(0).required('Price is required'),
-  description         : yup.string().max(500),
-  maxFreezeDaysPerYear: yup.number().min(0).max(90).nullable(),
+  description         : yup.string().max(500).optional(),
+  maxFreezeDaysPerYear: yup.number().min(0).max(90).nullable()
+    .transform((v) => (isNaN(v) ? null : v)),
 })
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const PlanFormModal = ({ plan, onClose, onSaved }) => {
   const isEdit = !!plan
-  const [isLoading, setIsLoading]               = useState(false)
-  const [selectedFacilities, setSelectedFacilities] = useState(plan?.facilityTypes ?? [])
-  const [features, setFeatures]                 = useState(plan?.features ?? [''])
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const [isLoading,    setIsLoading]    = useState(false)
+  const [selectedFacs, setSelectedFacs] = useState(plan?.facilityTypes ?? [])
+  const [features,     setFeatures]     = useState(
+    plan?.features?.length ? plan.features : ['']
+  )
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
     resolver: yupResolver(schema),
     defaultValues: {
       name                : plan?.name                ?? '',
@@ -38,23 +54,27 @@ const PlanFormModal = ({ plan, onClose, onSaved }) => {
     },
   })
 
-  const toggleFacility = (type) => {
-    setSelectedFacilities((prev) =>
+  // ESC to close
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const toggleFacility = (type) =>
+    setSelectedFacs((prev) =>
       prev.includes(type) ? prev.filter((f) => f !== type) : [...prev, type]
     )
+
+  const updateFeature = (i, v) => {
+    const next = [...features]; next[i] = v; setFeatures(next)
   }
 
-  const updateFeature = (i, value) => {
-    const updated = [...features]
-    updated[i] = value
-    setFeatures(updated)
-  }
-
-  const addFeature   = () => setFeatures([...features, ''])
+  const addFeature    = () => setFeatures([...features, ''])
   const removeFeature = (i) => setFeatures(features.filter((_, idx) => idx !== i))
 
   const onSubmit = async (data) => {
-    if (selectedFacilities.length === 0) {
+    if (!selectedFacs.length) {
       toast.error('Select at least one facility')
       return
     }
@@ -63,8 +83,8 @@ const PlanFormModal = ({ plan, onClose, onSaved }) => {
     try {
       const payload = {
         ...data,
-        facilityTypes: selectedFacilities,
-        features    : features.filter((f) => f.trim().length > 0),
+        facilityTypes: selectedFacs,
+        features     : features.filter((f) => f.trim().length > 0),
       }
 
       if (isEdit) {
@@ -84,128 +104,221 @@ const PlanFormModal = ({ plan, onClose, onSaved }) => {
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div className="mem-modal-overlay" onClick={onClose}>
       <div
-        className="modal-card"
+        className="mem-modal"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: '600px', maxHeight: '90vh', overflowY: 'auto' }}
       >
-        <h3 className="modal-title">{isEdit ? 'Edit Plan' : 'Create Plan'}</h3>
+        {/* Handle */}
+        <div className="mem-modal-handle" />
 
-        <form onSubmit={handleSubmit(onSubmit)}>
-
-          <div className="auth-field-row">
-            <div className="auth-field">
-              <label className="auth-label">Plan Name</label>
-              <input
-                {...register('name')}
-                className={'auth-input' + (errors.name ? ' has-error' : '')}
-                placeholder="Monthly Gym"
-              />
-              {errors.name && <span className="auth-field-error">{errors.name.message}</span>}
+        {/* ── Header ── */}
+        <div className="mem-modal-head">
+          <div>
+            <div className="mem-modal-title">
+              {isEdit ? `Edit — ${plan.name}` : 'Create Plan'}
             </div>
-
-            <div className="auth-field">
-              <label className="auth-label">Duration</label>
-              <select
-                {...register('planType')}
-                className="auth-input"
-              >
-                <option value="monthly">Monthly</option>
-                <option value="quarterly">Quarterly</option>
-                <option value="yearly">Yearly</option>
-              </select>
+            <div className="mem-modal-subtitle">
+              {isEdit
+                ? 'Update plan details, pricing, and facilities'
+                : 'Configure a new membership plan for your members'
+              }
             </div>
           </div>
+          <button
+            className="mem-modal-close"
+            onClick={onClose}
+            type="button"
+          >
+            <CloseIcon />
+          </button>
+        </div>
 
-          <div className="auth-field-row">
-            <div className="auth-field">
-              <label className="auth-label">Price (Rs.)</label>
-              <input
-                type="number"
-                {...register('price')}
-                className={'auth-input' + (errors.price ? ' has-error' : '')}
-                placeholder="2500"
-              />
-              {errors.price && <span className="auth-field-error">{errors.price.message}</span>}
+        {/* ── Body ── */}
+        <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'contents' }}>
+          <div className="mem-modal-body">
+
+            {/* ── Section: Basic ── */}
+            <div className="mem-section-divider">
+              <span className="mem-section-title">Plan Details</span>
+              <div className="mem-section-line" />
             </div>
 
-            <div className="auth-field">
-              <label className="auth-label">Max Freeze Days/Year</label>
-              <input
-                type="number"
-                {...register('maxFreezeDaysPerYear')}
-                className="auth-input"
-                placeholder="30"
-              />
-            </div>
-          </div>
+            <div className="mem-grid-2">
+              <div className="mem-field">
+                <label className="mem-label">
+                  Plan Name *
+                  {errors.name && (
+                    <span className="mem-error">{errors.name.message}</span>
+                  )}
+                </label>
+                <input
+                  {...register('name')}
+                  className={`mem-input${errors.name ? ' error' : ''}`}
+                  placeholder="Monthly Gym"
+                  autoFocus
+                />
+              </div>
 
-          <div className="auth-field">
-            <label className="auth-label">Description</label>
-            <textarea
-              {...register('description')}
-              className="auth-input"
-              rows={2}
-              placeholder="Short description"
-              style={{ resize: 'vertical' }}
-            />
-          </div>
-
-          {/* Facility Selection */}
-          <div className="auth-field">
-            <label className="auth-label">Included Facilities</label>
-            <div className="plan-facility-grid">
-              {FACILITY_TYPES.map((ft) => (
-                <div
-                  key={ft.value}
-                  className={'plan-facility-pick' + (selectedFacilities.includes(ft.value) ? ' selected' : '')}
-                  onClick={() => toggleFacility(ft.value)}
+              <div className="mem-field">
+                <label className="mem-label">Duration *</label>
+                <select
+                  {...register('planType')}
+                  className="mem-input mem-select"
                 >
-                  {ft.label}
+                  <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                  <option value="yearly">Yearly</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mem-grid-2">
+              <div className="mem-field">
+                <label className="mem-label">
+                  Price *
+                  <span className="mem-label-hint">Rs.</span>
+                </label>
+                <input
+                  type="number"
+                  {...register('price')}
+                  className={`mem-input${errors.price ? ' error' : ''}`}
+                  placeholder="2500"
+                  min="0"
+                />
+                {errors.price && (
+                  <span className="mem-error">{errors.price.message}</span>
+                )}
+              </div>
+
+              <div className="mem-field">
+                <label className="mem-label">
+                  Max Freeze Days
+                  <span className="mem-label-hint">per year</span>
+                </label>
+                <input
+                  type="number"
+                  {...register('maxFreezeDaysPerYear')}
+                  className="mem-input"
+                  placeholder="30"
+                  min="0"
+                  max="90"
+                />
+              </div>
+            </div>
+
+            <div className="mem-field">
+              <label className="mem-label">
+                Description
+                <span className="mem-label-hint">Optional</span>
+              </label>
+              <textarea
+                {...register('description')}
+                className="mem-input mem-textarea"
+                rows={2}
+                placeholder="Short description visible to members…"
+              />
+            </div>
+
+            {/* ── Section: Facilities ── */}
+            <div className="mem-section-divider">
+              <span className="mem-section-title">Included Facilities</span>
+              <div className="mem-section-line" />
+            </div>
+
+            <div className="mem-field">
+              <div className="plan-facility-grid">
+                {FACILITY_TYPES.map(({ value, label, Icon }) => {
+                  const selected = selectedFacs.includes(value)
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`plan-facility-pick${selected ? ' selected' : ''}`}
+                      onClick={() => toggleFacility(value)}
+                    >
+                      <div className="plan-facility-pick-icon">
+                        <Icon />
+                      </div>
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+              {selectedFacs.length === 0 && (
+                <span className="mem-error" style={{ marginTop: 4 }}>
+                  Select at least one facility
+                </span>
+              )}
+            </div>
+
+            {/* ── Section: Features ── */}
+            <div className="mem-section-divider">
+              <span className="mem-section-title">Features</span>
+              <div className="mem-section-line" />
+              <button
+                type="button"
+                className="mem-btn mem-btn-ghost mem-btn-sm"
+                onClick={addFeature}
+              >
+                <PlusIcon />
+                Add
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {features.map((feat, i) => (
+                <div key={i} className="mem-feature-row">
+                  <input
+                    className="mem-input"
+                    placeholder="e.g. Unlimited access"
+                    value={feat}
+                    onChange={(e) => updateFeature(i, e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="mem-btn mem-btn-danger mem-btn-sm"
+                    onClick={() => removeFeature(i)}
+                    style={{ flexShrink: 0 }}
+                  >
+                    <TrashIcon />
+                  </button>
                 </div>
               ))}
+
+              {features.length === 0 && (
+                <p style={{ fontSize: 12, color: 'var(--mem-text-4)', margin: 0 }}>
+                  No features added — members will see a basic plan card.
+                </p>
+              )}
             </div>
+
           </div>
 
-          {/* Features */}
-          <div className="auth-field">
-            <label className="auth-label">
-              Features
-              <button type="button" className="btn btn-ghost btn-sm" onClick={addFeature}>
-                + Add
-              </button>
-            </label>
-            {features.map((feat, i) => (
-              <div key={i} className="flex flex-gap-2" style={{ marginBottom: '8px' }}>
-                <input
-                  className="auth-input"
-                  placeholder="e.g. Unlimited access"
-                  value={feat}
-                  onChange={(e) => updateFeature(i, e.target.value)}
-                  style={{ flex: 1 }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-danger btn-sm"
-                  onClick={() => removeFeature(i)}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="modal-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>
+          {/* ── Footer ── */}
+          <div className="mem-modal-foot">
+            <button
+              type="button"
+              className="mem-btn mem-btn-ghost"
+              onClick={onClose}
+              disabled={isLoading}
+            >
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary" disabled={isLoading}>
-              {isLoading ? 'Saving...' : (isEdit ? 'Update Plan' : 'Create Plan')}
+            <button
+              type="submit"
+              className="mem-btn mem-btn-primary"
+              disabled={isLoading}
+              style={{ minWidth: 120 }}
+            >
+              {isLoading
+                ? 'Saving…'
+                : isEdit ? 'Update Plan' : 'Create Plan'
+              }
             </button>
           </div>
-
         </form>
+
       </div>
     </div>
   )

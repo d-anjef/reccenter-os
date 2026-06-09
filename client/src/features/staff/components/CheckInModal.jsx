@@ -6,24 +6,23 @@ import {
   manualCheckInApi,
   getFacilitiesApi,
 } from '../services/staff.api'
-import { showApiError } from '../../../utils/showApiError'
-
-const FACILITY_ICONS = {
-  futsal: '⚽', swimming: '🏊', gym: '💪', cardio: '🏃', zumba: '💃',
-}
+import { showApiError }      from '../../../utils/showApiError'
+import {
+  CloseIcon, CheckCircleIcon, AlertIcon,
+  getFacilityIcon,
+} from './StaffIcons'
 
 /**
- * CheckInModal — used for both QR scan and manual search.
+ * CheckInModal — for QR scan + manual search check-ins.
  *
  * Props:
- *   mode: 'qr' | 'manual'           — which check-in API to call
- *   qrPayload: string                — for QR mode (JSON string)
- *   memberId: string                 — for both modes (to display member info)
- *   searchQuery: string              — for manual mode
- *   bookingId: string                — optional, links to specific booking
- *   suggestedFacilityId: string      — pre-select facility (from booking context)
- *   onClose: fn
- *   onSuccess: fn
+ *   mode               : 'qr' | 'manual'
+ *   qrPayload          : string (QR mode)
+ *   memberId           : string
+ *   searchQuery        : string (manual mode)
+ *   bookingId          : optional booking link
+ *   suggestedFacilityId: pre-select facility
+ *   onClose, onSuccess
  */
 const CheckInModal = ({
   mode = 'qr',
@@ -35,14 +34,21 @@ const CheckInModal = ({
   onClose,
   onSuccess,
 }) => {
-  const [member, setMember] = useState(null)
-  const [facilities, setFacilities] = useState([])
+  const [member,           setMember]           = useState(null)
+  const [facilities,       setFacilities]       = useState([])
   const [selectedFacility, setSelectedFacility] = useState(suggestedFacilityId)
-  const [loading, setLoading] = useState(true)
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState(null)
+  const [loading,          setLoading]          = useState(true)
+  const [confirming,       setConfirming]       = useState(false)
+  const [error,            setError]            = useState(null)
 
-  // Load member + facilities in parallel
+  // ESC to close
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Load member + facilities
   useEffect(() => {
     const load = async () => {
       const promises = [getFacilitiesApi()]
@@ -53,21 +59,24 @@ const CheckInModal = ({
       // Facilities
       if (results[0].status === 'fulfilled') {
         const data = results[0].value.data?.data
-        const list = Array.isArray(data) ? data : data?.facilities || data?.items || []
+        const list = Array.isArray(data)
+          ? data
+          : data?.facilities ?? data?.items ?? []
         setFacilities(list)
 
-        // Auto-select if only one facility OR pre-suggested
+        // Auto-select if single OR pre-suggested
         if (!suggestedFacilityId && list.length === 1) {
           setSelectedFacility(list[0]._id)
         }
       }
 
-      // Member (manual mode might not have memberId pre-loaded)
+      // Member
       if (memberId && results[1]?.status === 'fulfilled') {
         setMember(results[1].value.data?.data)
       } else if (memberId && results[1]?.status === 'rejected') {
         setError(
-          results[1].reason?.response?.data?.message || 'Could not load member'
+          results[1].reason?.response?.data?.message
+          ?? 'Could not load member info'
         )
       }
 
@@ -84,18 +93,15 @@ const CheckInModal = ({
 
     setConfirming(true)
     try {
-      let response
-      if (mode === 'qr') {
-        response = await qrCheckInApi(qrPayload, selectedFacility, bookingId)
-      } else {
-        response = await manualCheckInApi(searchQuery, selectedFacility)
-      }
+      const res = mode === 'qr'
+        ? await qrCheckInApi(qrPayload, selectedFacility, bookingId)
+        : await manualCheckInApi(searchQuery, selectedFacility)
 
-      const result = response.data?.data
-      const memberName = result?.memberId?.name || member?.name || 'Member'
-      const facilityName = result?.facilityId?.name || 'facility'
-      toast.success(`✓ ${memberName} checked in to ${facilityName}`)
+      const result       = res.data?.data
+      const memberName   = result?.memberId?.name   ?? member?.name ?? 'Member'
+      const facilityName = result?.facilityId?.name ?? 'facility'
 
+      toast.success(`${memberName} checked in to ${facilityName}`)
       onSuccess?.(result)
       onClose()
     } catch (err) {
@@ -106,25 +112,34 @@ const CheckInModal = ({
   }
 
   const initials = member?.name
-    ?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() || '?'
+    ?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() ?? '?'
+
+  const statusLabel = member?.approvalStatus ?? member?.status ?? 'Active'
+  const isApproved  = ['approved', 'active', 'Active'].includes(statusLabel)
 
   return (
     <div className="st-modal-overlay" onClick={onClose}>
       <div className="st-modal" onClick={(e) => e.stopPropagation()}>
+
+        {/* Header */}
         <div className="st-modal-head">
           <h2>Check-in Member</h2>
-          <button className="st-modal-close" onClick={onClose}>×</button>
+          <button className="st-modal-close" onClick={onClose} type="button">
+            <CloseIcon />
+          </button>
         </div>
 
+        {/* Body */}
         <div className="st-modal-body">
+
           {loading ? (
             <div className="st-modal-loading">
               <div className="st-spinner" />
-              <p>Loading…</p>
+              <p>Loading member info…</p>
             </div>
           ) : error ? (
             <div className="st-modal-error">
-              <div className="st-modal-error-icon">⚠️</div>
+              <div className="st-modal-error-icon"><AlertIcon /></div>
               <strong>Cannot check in this member</strong>
               <p>{error}</p>
             </div>
@@ -136,11 +151,12 @@ const CheckInModal = ({
                   <div className="st-modal-avatar">{initials}</div>
                   <h3>{member.name}</h3>
                   <p className="st-modal-email">{member.email}</p>
+
                   <div className="st-modal-meta">
-                    <span>{member.phone || 'No phone'}</span>
-                    <span className="st-dot-sep">•</span>
-                    <span className={`st-pill ${member.approvalStatus === 'approved' || member.status === 'approved' ? 'on' : 'off'}`}>
-                      {member.approvalStatus || member.status || 'Active'}
+                    <span>{member.phone ?? 'No phone'}</span>
+                    <span className="st-dot-sep">·</span>
+                    <span className={`st-pill ${isApproved ? 'on' : 'off'}`}>
+                      {statusLabel}
                     </span>
                   </div>
                 </div>
@@ -151,44 +167,61 @@ const CheckInModal = ({
                 <label className="st-checkin-label">
                   Which facility are they entering?
                 </label>
+
                 {facilities.length === 0 ? (
                   <div className="st-modal-error">
                     <p>No facilities available</p>
                   </div>
                 ) : (
                   <div className="st-checkin-facility-grid">
-                    {facilities.map((f) => (
-                      <button
-                        key={f._id}
-                        type="button"
-                        className={`st-checkin-facility ${selectedFacility === f._id ? 'is-selected' : ''}`}
-                        onClick={() => setSelectedFacility(f._id)}
-                      >
-                        <span className="st-checkin-facility-icon">
-                          {FACILITY_ICONS[f.type] || '🏟️'}
-                        </span>
-                        <span className="st-checkin-facility-name">{f.name}</span>
-                      </button>
-                    ))}
+                    {facilities.map((f) => {
+                      const Icon       = getFacilityIcon(f.type)
+                      const isSelected = selectedFacility === f._id
+
+                      return (
+                        <button
+                          key={f._id}
+                          type="button"
+                          className={`st-checkin-facility${isSelected ? ' is-selected' : ''}`}
+                          onClick={() => setSelectedFacility(f._id)}
+                        >
+                          <div className="st-checkin-facility-icon">
+                            <Icon />
+                          </div>
+                          <span className="st-checkin-facility-name">
+                            {f.name}
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
             </>
           )}
+
         </div>
 
+        {/* Footer */}
         <div className="st-modal-foot">
-          <button className="st-btn st-btn-ghost" onClick={onClose} disabled={confirming}>
+          <button
+            className="st-btn st-btn-ghost"
+            onClick={onClose}
+            disabled={confirming}
+          >
             Cancel
           </button>
           <button
             className="st-btn st-btn-success"
             onClick={handleConfirm}
             disabled={loading || !!error || confirming || !selectedFacility}
+            style={{ minWidth: 140 }}
           >
-            {confirming ? 'Checking in…' : '✓ Confirm Check-in'}
+            <CheckCircleIcon />
+            {confirming ? 'Checking in…' : 'Confirm Check-in'}
           </button>
         </div>
+
       </div>
     </div>
   )

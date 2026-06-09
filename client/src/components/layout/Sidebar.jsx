@@ -1,14 +1,18 @@
 // client/src/components/layout/Sidebar.jsx
-import { NavLink, useLocation } from 'react-router-dom'
-import { useAuth }              from '../../context/AuthContext'
-import toast                    from 'react-hot-toast'
+
+import { NavLink }     from 'react-router-dom'
+import { useAuth }     from '../../context/AuthContext'
+import toast           from 'react-hot-toast'
 import {
   HomeIcon, CalendarIcon, ListIcon, CreditCardIcon,
   UserIcon, UsersIcon, SettingsIcon, BarChartIcon,
   ActivityIcon, GridIcon, LogOutIcon, TagIcon,
   ClipboardIcon, BuildingIcon, CheckSquareIcon, MailIcon,
+  BrandIcon,
 } from './LayoutIcons'
 import './layout.styles.css'
+
+// ─── Role-based Navigation ────────────────────────────────────────────────────
 
 const ROLE_NAV = {
   member: [
@@ -29,79 +33,87 @@ const ROLE_NAV = {
 
   owner: [
     { section: 'Overview', items: [
-      { to: '/owner/dashboard',    icon: <HomeIcon />,        label: 'Dashboard'   },
+      { to: '/owner/dashboard',           icon: <HomeIcon />,        label: 'Dashboard'       },
     ]},
-    { section: 'Management', items: [
-      { to: '/owner/approvals',    icon: <CheckSquareIcon />, label: 'Approvals'   },
-      { to: '/owner/facilities',   icon: <GridIcon />,        label: 'Facilities'  },
-      { to: '/owner/events',       icon: <CalendarIcon />,    label: 'Events'      },
-      { to: '/owner/plans',        icon: <TagIcon />,         label: 'Plans'       },
-      { to: '/owner/members',      icon: <UsersIcon />,       label: 'Members'     },
-      { to: '/owner/trainers',     icon: <ActivityIcon />,    label: 'Trainers'    },
-      { to: '/owner/payments',     icon: <CreditCardIcon />,  label: 'Payments'    },
-      { to: '/owner/billing',      icon: <CreditCardIcon />,  label: 'Billing'     },
+    { section: 'Operations', items: [
+      { to: '/owner/approvals',           icon: <CheckSquareIcon />, label: 'Approvals'       },
+      { to: '/owner/facilities',          icon: <GridIcon />,        label: 'Facilities'      },
+      { to: '/owner/members',             icon: <UsersIcon />,       label: 'Members'         },
+      { to: '/owner/trainers',            icon: <ActivityIcon />,    label: 'Trainers'        },
+      { to: '/owner/events',              icon: <CalendarIcon />,    label: 'Events'          },
+      { to: '/owner/plans',               icon: <TagIcon />,         label: 'Plans'           },
     ]},
-    { section: 'Reports', items: [
-      { to: '/owner/reports/revenue',      icon: <BarChartIcon />,    label: 'Revenue'     },
-      { to: '/owner/reports/utilization',  icon: <BarChartIcon />,    label: 'Utilization' },
-      { to: '/owner/reports/members',      icon: <ClipboardIcon />,   label: 'Members'     },
-      { to: '/owner/reports/attendance',   icon: <CheckSquareIcon />, label: 'Attendance'  },
+    { section: 'Finance', items: [
+      { to: '/owner/payments',            icon: <CreditCardIcon />,  label: 'Payments'        },
+      { to: '/owner/billing',             icon: <CreditCardIcon />,  label: 'Billing'         },
+    ]},
+    { section: 'Analytics', items: [
+      { to: '/owner/reports/revenue',     icon: <BarChartIcon />,    label: 'Revenue'         },
+      { to: '/owner/reports/utilization', icon: <BarChartIcon />,    label: 'Utilization'     },
+      { to: '/owner/reports/members',     icon: <ClipboardIcon />,   label: 'Members'         },
+      { to: '/owner/reports/attendance',  icon: <CheckSquareIcon />, label: 'Attendance'      },
     ]},
     { section: 'Settings', items: [
-      { to: '/owner/settings',     icon: <SettingsIcon />,    label: 'Center Settings' },
+      { to: '/owner/settings',            icon: <SettingsIcon />,    label: 'Center Settings' },
     ]},
   ],
 
-  staff: [
-    { section: 'Main', items: [
-      { to: '/staff/dashboard',      icon: <HomeIcon />,        label: 'Dashboard'        },
-      { to: '/staff/today',          icon: <CalendarIcon />,    label: "Today's Bookings" },
-      { to: '/staff/scanner',        icon: <GridIcon />,        label: 'QR Scanner'       },
-      { to: '/staff/check-in',       icon: <CheckSquareIcon />, label: 'Manual Check-in'  },
-    ]},
-    { section: 'Manage', items: [
-      { to: '/staff/pending-cash',   icon: <CreditCardIcon />,  label: 'Pending Cash'     },
-      { to: '/staff/approvals',      icon: <ClipboardIcon />,   label: 'Approvals'        },
-      { to: '/staff/members',        icon: <UsersIcon />,       label: 'Members'          },
-      { to: '/staff/events',         icon: <CalendarIcon />,    label: 'Events'           },
-      { to: '/staff/bank-transfers', icon: <CreditCardIcon />,  label: 'Bank Transfers'   },
-    ]},
-    { section: 'Account', items: [
-      { to: '/staff/profile',        icon: <UserIcon />,        label: 'Profile'          },
-    ]},
-  ],
-
-  superadmin: [
-  { section: 'Platform', items: [
-    { to: '/admin/overview',        icon: <HomeIcon />,        label: 'Overview'          },
+staff: [
+  { section: 'Main', items: [
+    { to: '/staff/dashboard',      icon: <HomeIcon />,        label: 'Dashboard'        },
+    { to: '/staff/today',          icon: <CalendarIcon />,    label: "Today's Bookings" },
+    { to: '/staff/checkins',       icon: <CheckSquareIcon />, label: "Today's Check-ins"},
+    { to: '/staff/scanner',        icon: <GridIcon />,        label: 'QR Scanner'       },
+    { to: '/staff/check-in',       icon: <UserIcon />,        label: 'Manual Check-in'  },
+    { to: '/staff/walk-in',        icon: <CreditCardIcon />,  label: 'Walk-in Booking'  },
   ]},
-  { section: 'Management', items: [
-    { to: '/admin/centers',         icon: <BuildingIcon />,    label: 'Centers'           },
-    { to: '/admin/owners',          icon: <UserIcon />,        label: 'Owners'            },
-    { to: '/admin/users',           icon: <UsersIcon />,       label: 'All Users'         },
+  { section: 'Manage', items: [
+    { to: '/staff/pending-cash',   icon: <CreditCardIcon />,  label: 'Pending Cash'     },
+    { to: '/staff/bank-transfers', icon: <CreditCardIcon />,  label: 'Bank Transfers'   },
+    { to: '/staff/approvals',      icon: <ClipboardIcon />,   label: 'Approvals'        },
+    { to: '/staff/members',        icon: <UsersIcon />,       label: 'Members'          },
+    { to: '/staff/events',         icon: <CalendarIcon />,    label: 'Events'           },
   ]},
-  { section: 'Analytics', items: [
-    { to: '/admin/revenue',         icon: <BarChartIcon />,    label: 'Revenue'           },
-    { to: '/admin/subscriptions',   icon: <CreditCardIcon />,  label: 'Subscriptions'     },
-  ]},
-  { section: 'Billing', items: [
-    { to: '/admin/upgrade-requests',icon: <CreditCardIcon />,  label: 'Upgrade Requests'  },
-    { to: '/admin/broadcast',       icon: <MailIcon />,        label: 'Broadcast Email'   },
-  ]},
-  { section: 'System', items: [
-    { to: '/admin/audit-logs',      icon: <ClipboardIcon />,   label: 'Audit Logs'        },
+  { section: 'Account', items: [
+    { to: '/staff/profile',        icon: <UserIcon />,        label: 'Profile'          },
   ]},
 ],
+
+  superadmin: [
+    { section: 'Platform', items: [
+      { to: '/admin/overview',         icon: <HomeIcon />,        label: 'Overview'         },
+    ]},
+    { section: 'Management', items: [
+      { to: '/admin/centers',          icon: <BuildingIcon />,    label: 'Centers'          },
+      { to: '/admin/owners',           icon: <UserIcon />,        label: 'Owners'           },
+      { to: '/admin/users',            icon: <UsersIcon />,       label: 'All Users'        },
+    ]},
+    { section: 'Analytics', items: [
+      { to: '/admin/revenue',          icon: <BarChartIcon />,    label: 'Revenue'          },
+      { to: '/admin/subscriptions',    icon: <CreditCardIcon />,  label: 'Subscriptions'    },
+    ]},
+    { section: 'Billing', items: [
+      { to: '/admin/upgrade-requests', icon: <CreditCardIcon />,  label: 'Upgrade Requests' },
+      { to: '/admin/broadcast',        icon: <MailIcon />,        label: 'Broadcast Email'  },
+    ]},
+    { section: 'System', items: [
+      { to: '/admin/audit-logs',       icon: <ClipboardIcon />,   label: 'Audit Logs'       },
+    ]},
+  ],
 }
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+const getInitials = (name) => {
+  if (!name) return '?'
+  return name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const Sidebar = ({ isOpen, onClose }) => {
   const { user, logout } = useAuth()
   const navSections      = ROLE_NAV[user?.role] ?? []
-
-  const getInitials = (name) => {
-    if (!name) return '?'
-    return name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
-  }
 
   const handleLogout = async () => {
     await logout()
@@ -110,13 +122,20 @@ const Sidebar = ({ isOpen, onClose }) => {
 
   return (
     <>
+      {/* Mobile overlay */}
       <div
-        className={'sidebar-overlay' + (isOpen ? ' visible' : '')}
+        className={`sidebar-overlay${isOpen ? ' visible' : ''}`}
         onClick={onClose}
       />
-      <aside className={'sidebar' + (isOpen ? ' open' : '')}>
+
+      {/* Sidebar */}
+      <aside className={`sidebar${isOpen ? ' open' : ''}`}>
+
+        {/* ── Brand ── */}
         <div className="sidebar-brand">
-          <div className="sidebar-brand-icon">🏋️</div>
+          <div className="sidebar-brand-icon">
+            <BrandIcon />
+          </div>
           <div className="sidebar-brand-info">
             <span className="sidebar-brand-name">
               {user?.companyName ?? user?.centerName ?? 'RecCenterOS'}
@@ -125,6 +144,7 @@ const Sidebar = ({ isOpen, onClose }) => {
           </div>
         </div>
 
+        {/* ── Navigation ── */}
         <nav className="sidebar-nav">
           {navSections.map((section) => (
             <div className="sidebar-section" key={section.section}>
@@ -134,7 +154,7 @@ const Sidebar = ({ isOpen, onClose }) => {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    'sidebar-link' + (isActive ? ' active' : '')
+                    `sidebar-link${isActive ? ' active' : ''}`
                   }
                   onClick={onClose}
                 >
@@ -146,11 +166,12 @@ const Sidebar = ({ isOpen, onClose }) => {
           ))}
         </nav>
 
+        {/* ── Footer ── */}
         <div className="sidebar-footer">
           <div className="sidebar-user">
             <div className="sidebar-avatar">
               {user?.profilePhoto ? (
-                <img src={user.profilePhoto} alt={user.name} />
+                <img src={user.profilePhoto} alt={user?.name ?? 'User'} />
               ) : (
                 getInitials(user?.name)
               )}
@@ -168,6 +189,7 @@ const Sidebar = ({ isOpen, onClose }) => {
             </button>
           </div>
         </div>
+
       </aside>
     </>
   )

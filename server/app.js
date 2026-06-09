@@ -39,76 +39,110 @@ import contactRoutes        from './modules/contact/contact.routes.js'
 
 const app = express()
 
-// Security
-app.use(helmet())
+// ─── Security ─────────────────────────────────────────────────
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+}))
 
+// ─── CORS ─────────────────────────────────────────────────────
 app.use(cors({
   origin: (origin, callback) => {
+    // Allow no-origin (Postman, mobile apps, server-to-server)
     if (!origin) return callback(null, true)
+
     const allowedOrigins = [
       process.env.CLIENT_URL,
       'http://localhost:3000',
-        'http://localhost:3001', 
+      'http://localhost:3001',
       'http://localhost:5173',
-
     ]
+
     if (allowedOrigins.includes(origin)) return callback(null, true)
+
+    // Allow tenant subdomains in production
     if (/^https?:\/\/[\w-]+\.reccenteros\.com$/.test(origin)) {
       return callback(null, true)
     }
+
     callback(new Error('Not allowed by CORS: ' + origin))
   },
-  credentials   : true,
+  credentials: true,
   allowedHeaders: [
     'Content-Type',
     'Authorization',
     'X-Center-ID',
     'X-Tenant-Slug',
     'X-Custom-Domain',
+    'Cache-Control',       
+    'Pragma',               
+    'Expires',              
+    'If-Modified-Since',    
+    'If-None-Match',       
+    'Accept',
+    'Origin',
+    'X-Requested-With',
   ],
-  exposedHeaders: ['Authorization'],
+  exposedHeaders: ['Authorization', 'Set-Cookie'],
   methods       : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  maxAge        : 600,      // Cache preflight for 10 minutes
 }))
 
-// Body Parsing
+// ─── Body Parsing ─────────────────────────────────────────────
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 app.use(cookieParser())
 
-// Per-Center Rate Limiting
+// ─── No-cache for sensitive auth endpoints ────────────────────
+// Prevents 304 Not Modified bugs that break auth refresh
+app.use(['/api/users/me', '/api/auth'], (req, res, next) => {
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
+    'Pragma'       : 'no-cache',
+    'Expires'      : '0',
+    'Surrogate-Control': 'no-store',
+  })
+  next()
+})
+
+// ─── Per-Center Rate Limiting ─────────────────────────────────
 app.use('/api/', perCenterLimiter)
 
-// Tenant Resolution
+// ─── Tenant Resolution ────────────────────────────────────────
 app.use('/api/', resolveTenant)
 
-// Subscription enforcement (after tenant resolved, skip superadmin routes)
+// ─── Subscription enforcement ─────────────────────────────────
 app.use('/api/', checkSubscription)
 
-// Routes
-app.use('/api/auth',          authRoutes)
-app.use('/api/users',         userRoutes)
-app.use('/api/centers',       centerRoutes)
-app.use('/api/facilities',    facilityRoutes)
-app.use('/api/bookings',      bookingRoutes)
-app.use('/api/memberships',   membershipRoutes)
-app.use('/api/payments',      paymentRoutes)
-app.use('/api/attendance',    attendanceRoutes)
-app.use('/api/trainers',      trainerRoutes)
-app.use('/api/notifications', notificationRoutes)
-app.use('/api/reports',       reportRoutes)
-app.use('/api/subscriptions', subscriptionRoutes)
-app.use('/api/refunds',       refundRoutes)
-app.use('/api/walkins',       walkinRoutes)
-app.use('/api/shifts',        shiftRoutes)
-app.use('/api/promos',        promoRoutes)
-app.use('/api/ratings',       ratingRoutes)
-app.use('/api/events',        eventRoutes)
-app.use('/api/superadmin',    superadminRoutes)
-app.use('/api/domain',        domainRoutes)
+// ─── Routes ───────────────────────────────────────────────────
+app.use('/api/auth',             authRoutes)
+app.use('/api/users',            userRoutes)
+app.use('/api/centers',          centerRoutes)
+app.use('/api/facilities',       facilityRoutes)
+app.use('/api/bookings',         bookingRoutes)
+app.use('/api/memberships',      membershipRoutes)
+app.use('/api/payments',         paymentRoutes)
+app.use('/api/attendance',       attendanceRoutes)
+app.use('/api/trainers',         trainerRoutes)
+app.use('/api/notifications',    notificationRoutes)
+app.use('/api/reports',          reportRoutes)
+app.use('/api/subscriptions',    subscriptionRoutes)
+app.use('/api/refunds',          refundRoutes)
+app.use('/api/walkins',          walkinRoutes)
+app.use('/api/shifts',           shiftRoutes)
+app.use('/api/promos',           promoRoutes)
+app.use('/api/ratings',          ratingRoutes)
+app.use('/api/events',           eventRoutes)
+app.use('/api/superadmin',       superadminRoutes)
+app.use('/api/domain',           domainRoutes)
 app.use('/api/upgrade-requests', upgradeRequestRoutes)
-app.use('/api/contact',       contactRoutes)
+app.use('/api/contact',          contactRoutes)
 
-// Error Handler
+// ─── Health check ─────────────────────────────────────────────
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() })
+})
+
+// ─── Error Handler ────────────────────────────────────────────
 app.use(errorHandler)
 
 export default app

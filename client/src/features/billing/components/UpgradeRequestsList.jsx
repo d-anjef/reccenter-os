@@ -1,14 +1,132 @@
-// client/src/features/billing/components/UpgradeRequestsList.jsx
-
-import { useState } from 'react'
-import { toast } from 'react-hot-toast'
+import { useState }          from 'react'
+import { toast }             from 'react-hot-toast'
 import { upgradeRequestApi } from '../services/upgradeRequest.api'
+import {
+  ClockIcon, CheckCircleIcon, XCircleIcon,
+  ArrowRightIcon, ExternalLinkIcon,
+} from './BillingIcons'
+
+// ─── Config ───────────────────────────────────────────────────────────────────
 
 const STATUS_CONFIG = {
-  pending:  { color: '#f59e0b', bg: '#fef3c7', label: 'Pending Review' },
-  approved: { color: '#22c55e', bg: '#dcfce7', label: 'Approved' },
-  rejected: { color: '#ef4444', bg: '#fee2e2', label: 'Rejected' },
+  pending : {
+    cls  : 'b-req-pending',
+    Icon : ClockIcon,
+    label: 'Pending',
+  },
+  approved: {
+    cls  : 'b-req-approved',
+    Icon : CheckCircleIcon,
+    label: 'Approved',
+  },
+  rejected: {
+    cls  : 'b-req-rejected',
+    Icon : XCircleIcon,
+    label: 'Rejected',
+  },
 }
+
+const fmtMethod = (m) =>
+  m?.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()) ?? '—'
+
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-NP', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  }) : '—'
+
+// ─── Request Row ──────────────────────────────────────────────────────────────
+
+const RequestRow = ({ req, onCancel, cancelLoading }) => {
+  const cfg = STATUS_CONFIG[req.status] ?? STATUS_CONFIG.pending
+
+  return (
+    <div
+      className="upgrade-request-row"
+      style={{ animationDelay: '0ms' }}
+    >
+      <div className="upgrade-request-body">
+
+        {/* Plan arrow + status */}
+        <div className="upgrade-request-plan-row">
+          <span className="upgrade-request-arrow">
+            <span style={{ textTransform: 'capitalize', color: 'var(--b-text-3)' }}>
+              {req.currentPlan}
+            </span>
+            <ArrowRightIcon />
+            <span style={{ textTransform: 'capitalize' }}>
+              {req.requestedPlan}
+            </span>
+          </span>
+
+          <span className={`b-req-status ${cfg.cls}`}>
+            <cfg.Icon />
+            {cfg.label}
+          </span>
+        </div>
+
+        {/* Meta chips */}
+        <div className="upgrade-request-meta-row">
+          <span className="upgrade-meta-chip">
+            NPR {req.amount?.toLocaleString()}
+          </span>
+          <div className="upgrade-meta-sep" />
+          <span className="upgrade-meta-chip">
+            {fmtMethod(req.paymentMethod)}
+          </span>
+          {req.transactionId && (
+            <>
+              <div className="upgrade-meta-sep" />
+              <span className="upgrade-meta-chip"
+                style={{ fontFamily: 'monospace', fontSize: 11 }}>
+                {req.transactionId}
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Date */}
+        <div className="upgrade-request-date">
+          Submitted {fmtDate(req.createdAt)}
+        </div>
+
+        {/* Rejection reason */}
+        {req.status === 'rejected' && req.rejectionReason && (
+          <div className="upgrade-rejection-reason">
+            <strong>Reason:</strong> {req.rejectionReason}
+          </div>
+        )}
+
+        {/* Proof link */}
+        {req.proofUrl && (
+          <a
+            href={req.proofUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="upgrade-proof-link"
+          >
+            View payment proof
+            <ExternalLinkIcon />
+          </a>
+        )}
+      </div>
+
+      {/* Cancel button (pending only) */}
+      {req.status === 'pending' && (
+        <button
+          className="b-btn b-btn-danger b-btn-sm"
+          onClick={() => onCancel(req._id)}
+          disabled={cancelLoading === req._id}
+          style={{ flexShrink: 0, alignSelf: 'flex-start', marginTop: 4 }}
+        >
+          {cancelLoading === req._id ? 'Cancelling…' : 'Cancel'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function UpgradeRequestsList({ requests, onRefresh }) {
   const [cancelLoading, setCancelLoading] = useState(null)
@@ -27,68 +145,33 @@ export default function UpgradeRequestsList({ requests, onRefresh }) {
     }
   }
 
-  if (!requests || requests.length === 0) {
-    return null
-  }
+  if (!requests?.length) return null
+
+  const pendingCount = requests.filter((r) => r.status === 'pending').length
 
   return (
-    <div className="billing-card">
-      <h3>Upgrade Requests</h3>
+    <div className="b-panel">
+      <div className="b-panel-header">
+        <span className="b-panel-title">
+          <ClockIcon />
+          Upgrade Requests
+        </span>
+        {pendingCount > 0 && (
+          <span className="b-panel-count">
+            {pendingCount} pending
+          </span>
+        )}
+      </div>
+
       <div className="upgrade-requests-list">
-        {requests.map((req) => {
-          const cfg = STATUS_CONFIG[req.status]
-          return (
-            <div key={req._id} className="upgrade-request-item">
-              <div className="upgrade-request-main">
-                <div className="upgrade-request-header">
-                  <span className="upgrade-request-plan">
-                    {req.currentPlan} → <strong>{req.requestedPlan}</strong>
-                  </span>
-                  <span
-                    className="upgrade-request-status"
-                    style={{ background: cfg.bg, color: cfg.color }}
-                  >
-                    {cfg.label}
-                  </span>
-                </div>
-                <div className="upgrade-request-meta">
-                  <span>NPR {req.amount?.toLocaleString()}</span>
-                  <span>•</span>
-                  <span>{req.paymentMethod?.replace('_', ' ')}</span>
-                  <span>•</span>
-                  <span>TXN: {req.transactionId}</span>
-                </div>
-                <div className="upgrade-request-date">
-                  Submitted: {new Date(req.createdAt).toLocaleString('en-NP')}
-                </div>
-                {req.status === 'rejected' && req.rejectionReason && (
-                  <div className="upgrade-request-reason">
-                    <strong>Rejection reason:</strong> {req.rejectionReason}
-                  </div>
-                )}
-                {req.proofUrl && (
-                  <a
-                    href={req.proofUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="upgrade-request-proof-link"
-                  >
-                    View payment proof →
-                  </a>
-                )}
-              </div>
-              {req.status === 'pending' && (
-                <button
-                  className="upgrade-btn-cancel"
-                  onClick={() => handleCancel(req._id)}
-                  disabled={cancelLoading === req._id}
-                >
-                  {cancelLoading === req._id ? 'Cancelling...' : 'Cancel'}
-                </button>
-              )}
-            </div>
-          )
-        })}
+        {requests.map((req, i) => (
+          <RequestRow
+            key={req._id}
+            req={req}
+            onCancel={handleCancel}
+            cancelLoading={cancelLoading}
+          />
+        ))}
       </div>
     </div>
   )

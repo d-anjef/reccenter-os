@@ -1,6 +1,6 @@
-﻿import { useState, useEffect } from 'react'
-import DashboardShell           from '../../../components/layout/DashboardShell'
-import toast                    from 'react-hot-toast'
+﻿import { useState, useEffect, useCallback } from 'react'
+import DashboardShell from '../../../components/layout/DashboardShell'
+import toast          from 'react-hot-toast'
 import {
   getCurrentCenterApi,
   updateCenterApi,
@@ -12,15 +12,25 @@ import {
   toggleFacilityApi,
   verifyDomainApi,
 } from '../services/center.api'
-import '../center.styles.css'
 import LandingTab from '../components/Landing/LandingTab'
+import {
+  BuildingIcon, PaletteIcon, LayoutIcon, ClockIcon,
+  GridIcon, RefundIcon, GlobeIcon,
+  UploadIcon, PlusIcon, TrashIcon, SaveIcon,
+  CheckCircleIcon, ClockPendingIcon, StarIcon,
+  ClipboardIcon, CopyIcon,
+  FACILITY_ICON_MAP,
+} from '../components/CenterIcons'
+import '../center.styles.css'
+
+// ─── Config ───────────────────────────────────────────────────────────────────
 
 const FACILITIES = [
-  { id: 'futsal',   icon: '⚽', name: 'Futsal'   },
-  { id: 'gym',      icon: '🏋️', name: 'Gym'      },
-  { id: 'swimming', icon: '🏊', name: 'Swimming' },
-  { id: 'cardio',   icon: '🏃', name: 'Cardio'   },
-  { id: 'zumba',    icon: '💃', name: 'Zumba'    },
+  { id: 'futsal',   name: 'Futsal'   },
+  { id: 'gym',      name: 'Gym'      },
+  { id: 'swimming', name: 'Swimming' },
+  { id: 'cardio',   name: 'Cardio'   },
+  { id: 'zumba',    name: 'Zumba'    },
 ]
 
 const DAYS = [
@@ -34,21 +44,49 @@ const DAYS = [
 ]
 
 const TABS = [
-  { id: 'basic',     label: 'Basic Info',    icon: '🏢' },
-  { id: 'branding',  label: 'Branding',      icon: '🎨' },
-  { id: 'landing',   label: 'Landing Page',  icon: '✨' },
-  { id: 'hours',     label: 'Hours',         icon: '🕐' },
-  { id: 'facilities',label: 'Facilities',    icon: '🏟️' },
-  { id: 'refund',    label: 'Refund Policy', icon: '💸' },
-  { id: 'domain',    label: 'Domain',        icon: '🌐' },
+  { id: 'basic',      label: 'Basic Info',    Icon: BuildingIcon  },
+  { id: 'branding',   label: 'Branding',      Icon: PaletteIcon   },
+  { id: 'landing',    label: 'Landing Page',  Icon: LayoutIcon    },
+  { id: 'hours',      label: 'Hours',         Icon: ClockIcon     },
+  { id: 'facilities', label: 'Facilities',    Icon: GridIcon      },
+  { id: 'refund',     label: 'Refund Policy', Icon: RefundIcon    },
+  { id: 'domain',     label: 'Domain',        Icon: GlobeIcon     },
 ]
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const SettingsSkeleton = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+      {[80,70,90,60,80,90,70].map((w, i) => (
+        <div
+          key={i}
+          className="cs-skeleton"
+          style={{ width: w, height: 36, borderRadius: 8, animationDelay: `${i * 50}ms` }}
+        />
+      ))}
+    </div>
+    <div className="settings-card">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {[200,160,180,120].map((w, i) => (
+          <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div className="cs-skeleton" style={{ width: 80, height: 12 }} />
+            <div className="cs-skeleton" style={{ width: '100%', height: 38 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+)
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
 const CenterSettings = () => {
   const [activeTab, setActiveTab] = useState('basic')
   const [center, setCenter]       = useState(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [saving, setSaving]       = useState(false)
 
-  const fetchCenter = async () => {
+  const fetchCenter = useCallback(async () => {
     try {
       const res = await getCurrentCenterApi()
       setCenter(res.data?.data)
@@ -57,61 +95,71 @@ const CenterSettings = () => {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [])
 
-  useEffect(() => { fetchCenter() }, [])
-
-  if (isLoading) {
-    return (
-      <DashboardShell>
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
-        </div>
-      </DashboardShell>
-    )
-  }
+  useEffect(() => { fetchCenter() }, [fetchCenter])
 
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">Center Settings</h1>
-        <span className="badge badge-info" style={{ textTransform: 'capitalize' }}>
-          {center?.subscriptionPlan ?? 'Basic'} Plan
-        </span>
-      </div>
+      <div className="cs-root">
+        <div className="cs-page">
 
-      {/* Tab Navigation */}
-      <div className="settings-tabs">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            className={'settings-tab' + (activeTab === tab.id ? ' active' : '')}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            <span>{tab.icon}</span>
-            {tab.label}
-          </button>
-        ))}
-      </div>
+          {/* ── Header ── */}
+          <div className="cs-header">
+            <div className="cs-header-left">
+              <span className="cs-eyebrow">Owner</span>
+              <h1 className="cs-title">Center Settings</h1>
+            </div>
+            {center?.subscriptionPlan && (
+              <span className="cs-plan-pill">
+                {center.subscriptionPlan} Plan
+              </span>
+            )}
+          </div>
 
-      <div className="settings-tab-content">
-  {activeTab === 'basic'      && <BasicInfoTab    center={center} onUpdate={fetchCenter} />}
-  {activeTab === 'branding'   && <BrandingTab     center={center} onUpdate={fetchCenter} />}
-  {activeTab === 'landing'    && <LandingTab />}
-  {activeTab === 'hours'      && <HoursTab        center={center} onUpdate={fetchCenter} />}
-  {activeTab === 'facilities' && <FacilitiesTab   center={center} onUpdate={fetchCenter} />}
-  {activeTab === 'refund'     && <RefundTab       center={center} onUpdate={fetchCenter} />}
-  {activeTab === 'domain'     && <DomainTab       center={center} onUpdate={fetchCenter} />}
-</div>
+          {isLoading ? (
+            <SettingsSkeleton />
+          ) : (
+            <>
+              {/* ── Tab Bar ── */}
+              <div className="settings-tabs">
+                {TABS.map(({ id, label, Icon }) => (
+                  <button
+                    key={id}
+                    className={`settings-tab${activeTab === id ? ' active' : ''}`}
+                    onClick={() => setActiveTab(id)}
+                  >
+                    <Icon />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {/* ── Tab Content ── */}
+              <div className="settings-tab-content">
+                {activeTab === 'basic'      && <BasicInfoTab    center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'branding'   && <BrandingTab     center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'landing'    && <LandingTab />}
+                {activeTab === 'hours'      && <HoursTab        center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'facilities' && <FacilitiesTab   center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'refund'     && <RefundTab       center={center} onUpdate={fetchCenter} />}
+                {activeTab === 'domain'     && <DomainTab       center={center} onUpdate={fetchCenter} />}
+              </div>
+            </>
+          )}
+
+        </div>
+      </div>
     </DashboardShell>
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // BASIC INFO TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const BasicInfoTab = ({ center, onUpdate }) => {
-  const [form, setForm]   = useState({
+  const [form, setForm] = useState({
     name   : center?.name    ?? '',
     email  : center?.email   ?? '',
     phone  : center?.phone   ?? '',
@@ -119,6 +167,8 @@ const BasicInfoTab = ({ center, onUpdate }) => {
     city   : center?.city    ?? '',
   })
   const [saving, setSaving] = useState(false)
+
+  const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -135,71 +185,87 @@ const BasicInfoTab = ({ center, onUpdate }) => {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="settings-card">
-      <h3 className="settings-card-title">Basic Information</h3>
+    <form onSubmit={handleSubmit}>
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <BuildingIcon />
+          Basic Information
+        </h3>
 
-      <div className="settings-grid">
-        <div className="form-group">
-          <label className="form-label">Center Name</label>
-          <input
-            type="text"
-            className="form-input"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
+        <div className="settings-grid">
+          <div className="form-group">
+            <label className="form-label">Center Name</label>
+            <input
+              type="text"
+              className="form-input"
+              value={form.name}
+              onChange={(e) => set('name', e.target.value)}
+              placeholder="Peak Fitness Center"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Email Address</label>
+            <input
+              type="email"
+              className="form-input"
+              value={form.email}
+              onChange={(e) => set('email', e.target.value)}
+              placeholder="hello@center.com"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Phone Number</label>
+            <input
+              type="tel"
+              className="form-input"
+              value={form.phone}
+              onChange={(e) => set('phone', e.target.value)}
+              placeholder="+977 98XXXXXXXX"
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">City</label>
+            <input
+              type="text"
+              className="form-input"
+              value={form.city}
+              onChange={(e) => set('city', e.target.value)}
+              placeholder="Kathmandu"
+            />
+          </div>
+
+          <div className="form-group span-2">
+            <label className="form-label">Address</label>
+            <input
+              type="text"
+              className="form-input"
+              value={form.address}
+              onChange={(e) => set('address', e.target.value)}
+              placeholder="Thamel, Kathmandu 44600"
+            />
+          </div>
         </div>
 
-        <div className="form-group">
-          <label className="form-label">Email</label>
-          <input
-            type="email"
-            className="form-input"
-            value={form.email}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">Phone</label>
-          <input
-            type="tel"
-            className="form-input"
-            value={form.phone}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">City</label>
-          <input
-            type="text"
-            className="form-input"
-            value={form.city}
-            onChange={(e) => setForm({ ...form, city: e.target.value })}
-          />
-        </div>
-
-        <div className="form-group" style={{ gridColumn: 'span 2' }}>
-          <label className="form-label">Address</label>
-          <input
-            type="text"
-            className="form-input"
-            value={form.address}
-            onChange={(e) => setForm({ ...form, address: e.target.value })}
-          />
-        </div>
+        <button
+          type="submit"
+          className="cs-btn cs-btn-primary"
+          disabled={saving}
+        >
+          <SaveIcon />
+          {saving ? 'Saving…' : 'Save Changes'}
+        </button>
       </div>
-
-      <button type="submit" className="btn btn-primary mt-4" disabled={saving}>
-        {saving ? 'Saving...' : 'Save Changes'}
-      </button>
     </form>
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // BRANDING TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const BrandingTab = ({ center, onUpdate }) => {
   const [form, setForm] = useState({
     primaryColor: center?.branding?.primaryColor ?? '#0f766e',
@@ -207,8 +273,10 @@ const BrandingTab = ({ center, onUpdate }) => {
     ga4Id       : center?.branding?.ga4Id        ?? '',
     metaPixelId : center?.branding?.metaPixelId  ?? '',
   })
-  const [saving, setSaving]     = useState(false)
+  const [saving,    setSaving]    = useState(false)
   const [uploading, setUploading] = useState(false)
+
+  const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -225,14 +293,17 @@ const BrandingTab = ({ center, onUpdate }) => {
   }
 
   const handleLogoUpload = async (e) => {
-    const file = e.target.files[0]
+    const file = e.target.files?.[0]
     if (!file) return
-
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Logo must be under 5MB')
+      return
+    }
     setUploading(true)
     try {
-      const formData = new FormData()
-      formData.append('logo', file)
-      await uploadLogoApi(formData)
+      const fd = new FormData()
+      fd.append('logo', file)
+      await uploadLogoApi(fd)
       toast.success('Logo uploaded')
       onUpdate()
     } catch (err) {
@@ -243,21 +314,28 @@ const BrandingTab = ({ center, onUpdate }) => {
   }
 
   return (
-    <div className="settings-card">
-      <h3 className="settings-card-title">Branding & White-Label</h3>
+    <div>
+      {/* Logo */}
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <PaletteIcon />
+          Logo
+        </h3>
 
-      {/* Logo Upload */}
-      <div className="form-group">
-        <label className="form-label">Logo</label>
         <div className="branding-logo-row">
           <div className="branding-logo-preview">
             {center?.branding?.logo
               ? <img src={center.branding.logo} alt="Logo" />
-              : <span style={{ color: 'var(--color-text-faint)' }}>No logo</span>}
+              : <span className="branding-logo-empty">No logo</span>
+            }
           </div>
-          <div>
-            <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>
-              {uploading ? 'Uploading...' : '📁 Upload Logo'}
+          <div className="branding-logo-info">
+            <label
+              className="cs-btn cs-btn-ghost cs-btn-sm"
+              style={{ cursor: 'pointer' }}
+            >
+              <UploadIcon />
+              {uploading ? 'Uploading…' : 'Upload Logo'}
               <input
                 type="file"
                 accept="image/*"
@@ -266,97 +344,117 @@ const BrandingTab = ({ center, onUpdate }) => {
                 disabled={uploading}
               />
             </label>
-            <p className="text-xs text-muted mt-2">
-              Recommended: 200×60px, PNG/SVG with transparent background
-            </p>
+            <span className="branding-logo-hint">
+              Recommended: 200×60px · PNG or SVG · transparent background
+            </span>
           </div>
         </div>
       </div>
 
+      {/* Brand settings form */}
       <form onSubmit={handleSubmit}>
-        {/* Primary Color */}
-        <div className="form-group">
-          <label className="form-label">Primary Color</label>
-          <div className="color-picker-row">
-            <input
-              type="color"
-              className="color-picker-input"
-              value={form.primaryColor}
-              onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-            />
-            <input
-              type="text"
-              className="form-input"
-              value={form.primaryColor}
-              onChange={(e) => setForm({ ...form, primaryColor: e.target.value })}
-              style={{ flex: 1 }}
-            />
+        <div className="settings-card">
+          <h3 className="settings-card-title">Brand Identity</h3>
+
+          {/* Color */}
+          <div className="form-group">
+            <label className="form-label">Primary Color</label>
+            <div className="color-picker-row">
+              <input
+                type="color"
+                className="color-picker-input"
+                value={form.primaryColor}
+                onChange={(e) => set('primaryColor', e.target.value)}
+              />
+              <input
+                type="text"
+                className="form-input"
+                value={form.primaryColor}
+                onChange={(e) => set('primaryColor', e.target.value)}
+                placeholder="#0f766e"
+                style={{ flex: 1 }}
+              />
+              <div
+                className="color-preview-swatch"
+                style={{ background: form.primaryColor }}
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Tagline */}
-        <div className="form-group">
-          <label className="form-label">Tagline</label>
-          <input
-            type="text"
-            className="form-input"
-            placeholder="Nepal's premier fitness destination"
-            value={form.tagline}
-            onChange={(e) => setForm({ ...form, tagline: e.target.value })}
-            maxLength={120}
-          />
-        </div>
-
-        <h4 style={{ marginTop: '24px', marginBottom: '8px', color: 'var(--color-text)' }}>
-          Analytics Tracking
-        </h4>
-
-        <div className="settings-grid">
+          {/* Tagline */}
           <div className="form-group">
             <label className="form-label">
-              Google Analytics 4 ID
-              <span className="form-label-hint">G-XXXXXXXXXX</span>
+              Tagline
+              <span className="form-label-hint">Max 120 chars</span>
             </label>
             <input
               type="text"
               className="form-input"
-              placeholder="G-XXXXXXXXXX"
-              value={form.ga4Id}
-              onChange={(e) => setForm({ ...form, ga4Id: e.target.value })}
+              value={form.tagline}
+              onChange={(e) => set('tagline', e.target.value)}
+              placeholder="Nepal's premier fitness destination"
+              maxLength={120}
             />
           </div>
 
-          <div className="form-group">
-            <label className="form-label">
-              Meta Pixel ID
-              <span className="form-label-hint">Facebook Pixel</span>
-            </label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="1234567890"
-              value={form.metaPixelId}
-              onChange={(e) => setForm({ ...form, metaPixelId: e.target.value })}
-            />
+          {/* Analytics divider */}
+          <div className="cs-section-divider">
+            <span className="cs-section-divider-title">Analytics Tracking</span>
+            <div className="cs-section-divider-line" />
           </div>
+
+          <div className="settings-grid">
+            <div className="form-group">
+              <label className="form-label">
+                Google Analytics 4
+                <span className="form-label-hint">G-XXXXXXXXXX</span>
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                value={form.ga4Id}
+                onChange={(e) => set('ga4Id', e.target.value)}
+                placeholder="G-XXXXXXXXXX"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">
+                Meta Pixel ID
+                <span className="form-label-hint">Facebook</span>
+              </label>
+              <input
+                type="text"
+                className="form-input"
+                value={form.metaPixelId}
+                onChange={(e) => set('metaPixelId', e.target.value)}
+                placeholder="1234567890"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="cs-btn cs-btn-primary"
+            disabled={saving}
+          >
+            <SaveIcon />
+            {saving ? 'Saving…' : 'Save Branding'}
+          </button>
         </div>
-
-        <button type="submit" className="btn btn-primary mt-4" disabled={saving}>
-          {saving ? 'Saving...' : 'Save Branding'}
-        </button>
       </form>
     </div>
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // HOURS TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const HoursTab = ({ center, onUpdate }) => {
   const [hours, setHours] = useState(() => {
-    const def     = center?.operatingHours?.default       ?? { open: '06:00', close: '22:00' }
-    const weekly  = center?.operatingHours?.weeklySchedule ?? {}
-
+    const def    = center?.operatingHours?.default        ?? { open: '06:00', close: '22:00' }
+    const weekly = center?.operatingHours?.weeklySchedule ?? {}
     return {
       default: { open: def.open ?? '06:00', close: def.close ?? '22:00' },
       weekly : DAYS.reduce((acc, d) => {
@@ -368,12 +466,20 @@ const HoursTab = ({ center, onUpdate }) => {
       }, {}),
     }
   })
-
   const [holidays, setHolidays] = useState(
     center?.operatingHours?.overrides ?? []
   )
   const [newHoliday, setNewHoliday] = useState({ date: '', closed: true, reason: '' })
-  const [saving, setSaving]         = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const setWeekly = (dayKey, field, value) =>
+    setHours((prev) => ({
+      ...prev,
+      weekly: {
+        ...prev.weekly,
+        [dayKey]: { ...prev.weekly[dayKey], [field]: value },
+      },
+    }))
 
   const handleSaveHours = async () => {
     setSaving(true)
@@ -393,14 +499,10 @@ const HoursTab = ({ center, onUpdate }) => {
   }
 
   const handleAddHoliday = async () => {
-    if (!newHoliday.date) {
-      toast.error('Date is required')
-      return
-    }
-
+    if (!newHoliday.date) return toast.error('Date is required')
     try {
       await addHolidayApi(newHoliday)
-      setHolidays([...holidays, newHoliday])
+      setHolidays((prev) => [...prev, newHoliday])
       setNewHoliday({ date: '', closed: true, reason: '' })
       toast.success('Holiday added')
       onUpdate()
@@ -412,7 +514,7 @@ const HoursTab = ({ center, onUpdate }) => {
   const handleRemoveHoliday = async (date) => {
     try {
       await removeHolidayApi(date)
-      setHolidays(holidays.filter((h) => h.date !== date))
+      setHolidays((prev) => prev.filter((h) => h.date !== date))
       toast.success('Holiday removed')
       onUpdate()
     } catch (err) {
@@ -424,42 +526,41 @@ const HoursTab = ({ center, onUpdate }) => {
     <div>
       {/* Default Hours */}
       <div className="settings-card">
-        <h3 className="settings-card-title">Default Hours</h3>
+        <h3 className="settings-card-title">
+          <ClockIcon />
+          Default Hours
+        </h3>
+        <p className="settings-card-desc">
+          These apply to days without a specific override.
+        </p>
 
         <div className="settings-grid">
           <div className="form-group">
-            <label className="form-label">Open</label>
+            <label className="form-label">Opens</label>
             <input
               type="time"
               className="form-input"
               value={hours.default.open}
-              onChange={(e) => setHours({
-                ...hours,
-                default: { ...hours.default, open: e.target.value },
-              })}
+              onChange={(e) => setHours({ ...hours, default: { ...hours.default, open: e.target.value } })}
             />
           </div>
-
           <div className="form-group">
-            <label className="form-label">Close</label>
+            <label className="form-label">Closes</label>
             <input
               type="time"
               className="form-input"
               value={hours.default.close}
-              onChange={(e) => setHours({
-                ...hours,
-                default: { ...hours.default, close: e.target.value },
-              })}
+              onChange={(e) => setHours({ ...hours, default: { ...hours.default, close: e.target.value } })}
             />
           </div>
         </div>
       </div>
 
       {/* Weekly Override */}
-      <div className="settings-card mt-4">
+      <div className="settings-card">
         <h3 className="settings-card-title">Weekly Schedule</h3>
-        <p className="text-sm text-muted mb-4">
-          Leave empty to use default hours. Set specific times to override.
+        <p className="settings-card-desc">
+          Leave empty to use default hours. Fill in to override specific days.
         </p>
 
         <div className="weekly-hours-list">
@@ -470,51 +571,44 @@ const HoursTab = ({ center, onUpdate }) => {
                 type="time"
                 className="form-input"
                 value={hours.weekly[day.key].open}
-                onChange={(e) => setHours({
-                  ...hours,
-                  weekly: {
-                    ...hours.weekly,
-                    [day.key]: { ...hours.weekly[day.key], open: e.target.value },
-                  },
-                })}
+                onChange={(e) => setWeekly(day.key, 'open', e.target.value)}
               />
-              <span style={{ color: 'var(--color-text-faint)' }}>to</span>
+              <span className="weekly-hours-sep">to</span>
               <input
                 type="time"
                 className="form-input"
                 value={hours.weekly[day.key].close}
-                onChange={(e) => setHours({
-                  ...hours,
-                  weekly: {
-                    ...hours.weekly,
-                    [day.key]: { ...hours.weekly[day.key], close: e.target.value },
-                  },
-                })}
+                onChange={(e) => setWeekly(day.key, 'close', e.target.value)}
               />
             </div>
           ))}
         </div>
+
+        <div style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            className="cs-btn cs-btn-primary"
+            onClick={handleSaveHours}
+            disabled={saving}
+          >
+            <SaveIcon />
+            {saving ? 'Saving…' : 'Save Hours'}
+          </button>
+        </div>
       </div>
 
-      <button
-        type="button"
-        className="btn btn-primary mt-4"
-        onClick={handleSaveHours}
-        disabled={saving}
-      >
-        {saving ? 'Saving...' : 'Save Hours'}
-      </button>
-
-      {/* Holiday Overrides */}
-      <div className="settings-card mt-6">
+      {/* Holidays */}
+      <div className="settings-card">
         <h3 className="settings-card-title">Holidays & Special Days</h3>
 
+        {/* Add form */}
         <div className="holiday-add-row">
           <input
             type="date"
             className="form-input"
             value={newHoliday.date}
             onChange={(e) => setNewHoliday({ ...newHoliday, date: e.target.value })}
+            style={{ flex: 1 }}
           />
           <input
             type="text"
@@ -522,33 +616,48 @@ const HoursTab = ({ center, onUpdate }) => {
             placeholder="Reason (e.g. Dashain)"
             value={newHoliday.reason}
             onChange={(e) => setNewHoliday({ ...newHoliday, reason: e.target.value })}
+            style={{ flex: 2 }}
           />
-          <label className="flex items-center" style={{ gap: '6px' }}>
+          <label className="holiday-closed-toggle">
             <input
               type="checkbox"
               checked={newHoliday.closed}
               onChange={(e) => setNewHoliday({ ...newHoliday, closed: e.target.checked })}
             />
-            <span className="text-sm">Closed all day</span>
+            Closed all day
           </label>
-          <button type="button" className="btn btn-primary btn-sm" onClick={handleAddHoliday}>
-            + Add
+          <button
+            type="button"
+            className="cs-btn cs-btn-primary cs-btn-sm"
+            onClick={handleAddHoliday}
+          >
+            <PlusIcon />
+            Add
           </button>
         </div>
 
+        {/* Holiday list */}
         {holidays.length > 0 && (
-          <div className="holiday-list mt-4">
+          <div className="holiday-list">
             {holidays.map((h) => (
               <div key={h.date} className="holiday-item">
-                <div>
-                  <strong>{h.date}</strong>
-                  {h.reason && <span className="text-muted text-sm"> — {h.reason}</span>}
-                  {h.closed && <span className="badge badge-danger ml-2">Closed</span>}
+                <div className="holiday-item-left">
+                  <span className="holiday-date">{h.date}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {h.reason && (
+                      <span className="holiday-reason">{h.reason}</span>
+                    )}
+                    {h.closed && (
+                      <span className="holiday-closed-badge">Closed</span>
+                    )}
+                  </div>
                 </div>
                 <button
-                  className="btn btn-ghost btn-sm"
+                  type="button"
+                  className="cs-btn cs-btn-danger cs-btn-sm"
                   onClick={() => handleRemoveHoliday(h.date)}
                 >
+                  <TrashIcon />
                   Remove
                 </button>
               </div>
@@ -560,21 +669,20 @@ const HoursTab = ({ center, onUpdate }) => {
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // FACILITIES TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const FacilitiesTab = ({ center, onUpdate }) => {
   const [enabled, setEnabled] = useState(center?.enabledFacilities ?? [])
 
   const handleToggle = async (facilityId) => {
-    const isCurrentlyEnabled = enabled.includes(facilityId)
-    const shouldEnable       = !isCurrentlyEnabled
-
+    const shouldEnable = !enabled.includes(facilityId)
     try {
       const res = await toggleFacilityApi(facilityId, shouldEnable)
-      const updatedFacilities = res.data?.data?.enabledFacilities ?? []
-      setEnabled(updatedFacilities)
-      toast.success(facilityId + (shouldEnable ? ' enabled' : ' disabled'))
+      const updated = res.data?.data?.enabledFacilities ?? []
+      setEnabled(updated)
+      toast.success(`${facilityId} ${shouldEnable ? 'enabled' : 'disabled'}`)
       onUpdate()
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Toggle failed')
@@ -583,28 +691,40 @@ const FacilitiesTab = ({ center, onUpdate }) => {
 
   return (
     <div className="settings-card">
-      <h3 className="settings-card-title">Enabled Facilities</h3>
-      <p className="text-sm text-muted mb-4">
-        Toggle which facilities your center offers. Disabled facilities won't appear to members.
+      <h3 className="settings-card-title">
+        <GridIcon />
+        Enabled Facilities
+      </h3>
+      <p className="settings-card-desc">
+        Disabled facilities are hidden from members and cannot be booked.
       </p>
 
       <div className="facility-toggle-list">
-        {FACILITIES.map((f) => {
-          const isEnabled = enabled.includes(f.id)
+        {FACILITIES.map(({ id, name }) => {
+          const Icon      = FACILITY_ICON_MAP[id]
+          const isEnabled = enabled.includes(id)
+
           return (
-            <div key={f.id} className="facility-toggle-item">
-              <div className="facility-toggle-info">
-                <span className="facility-toggle-icon">{f.icon}</span>
+            <div key={id} className="facility-toggle-item">
+              <div className="facility-toggle-left">
+                <div className="facility-toggle-icon">
+                  {Icon && <Icon />}
+                </div>
                 <div>
-                  <div className="facility-toggle-name">{f.name}</div>
-                  <div className="text-xs text-muted">
+                  <div className="facility-toggle-name">{name}</div>
+                  <div className="facility-toggle-status">
                     {isEnabled ? 'Visible to members' : 'Hidden from members'}
                   </div>
                 </div>
               </div>
+
               <div
-                className={'toggle-switch' + (isEnabled ? ' active' : '')}
-                onClick={() => handleToggle(f.id)}
+                className={`toggle-switch${isEnabled ? ' active' : ''}`}
+                onClick={() => handleToggle(id)}
+                role="switch"
+                aria-checked={isEnabled}
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && handleToggle(id)}
               />
             </div>
           )
@@ -614,9 +734,10 @@ const FacilitiesTab = ({ center, onUpdate }) => {
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // REFUND TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const RefundTab = ({ center, onUpdate }) => {
   const [policy, setPolicy] = useState({
     fullRefundHoursBefore   : center?.refundPolicy?.fullRefundHoursBefore    ?? 24,
@@ -625,6 +746,8 @@ const RefundTab = ({ center, onUpdate }) => {
     noRefundAfterStart      : center?.refundPolicy?.noRefundAfterStart       ?? true,
   })
   const [saving, setSaving] = useState(false)
+
+  const set = (k, v) => setPolicy((prev) => ({ ...prev, [k]: v }))
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -641,95 +764,116 @@ const RefundTab = ({ center, onUpdate }) => {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="settings-card">
-      <h3 className="settings-card-title">Refund Policy</h3>
-      <p className="text-sm text-muted mb-4">
-        Configure how refunds are calculated for cancelled bookings.
-      </p>
-
-      <div className="form-group">
-        <label className="form-label">
-          Full Refund If Cancelled
-          <span className="form-label-hint">Hours before slot starts</span>
-        </label>
-        <input
-          type="number"
-          className="form-input"
-          min="0"
-          max="168"
-          value={policy.fullRefundHoursBefore}
-          onChange={(e) => setPolicy({ ...policy, fullRefundHoursBefore: Number(e.target.value) })}
-        />
-        <p className="text-xs text-muted mt-1">
-          E.g. 24 = full refund if cancelled at least 24 hours before
+    <form onSubmit={handleSubmit}>
+      <div className="settings-card">
+        <h3 className="settings-card-title">
+          <RefundIcon />
+          Refund Policy
+        </h3>
+        <p className="settings-card-desc">
+          Configure how refunds are handled for cancelled bookings.
         </p>
-      </div>
 
-      <div className="form-group">
-        <label className="form-label">
-          Partial Refund If Cancelled
-          <span className="form-label-hint">Hours before slot starts</span>
-        </label>
-        <input
-          type="number"
-          className="form-input"
-          min="0"
-          max="48"
-          value={policy.partialRefundHoursBefore}
-          onChange={(e) => setPolicy({ ...policy, partialRefundHoursBefore: Number(e.target.value) })}
-        />
-      </div>
-
-      <div className="form-group">
-        <label className="form-label">
-          Partial Refund Percentage
-          <span className="form-label-hint">% refunded for partial cancellations</span>
-        </label>
-        <input
-          type="number"
-          className="form-input"
-          min="0"
-          max="100"
-          value={policy.partialRefundPercent}
-          onChange={(e) => setPolicy({ ...policy, partialRefundPercent: Number(e.target.value) })}
-        />
-      </div>
-
-      <div className="form-group">
-        <label className="flex items-center" style={{ gap: '8px', cursor: 'pointer' }}>
+        <div className="form-group">
+          <label className="form-label">
+            Full Refund Window
+            <span className="form-label-hint">Hours before slot</span>
+          </label>
           <input
-            type="checkbox"
-            checked={policy.noRefundAfterStart}
-            onChange={(e) => setPolicy({ ...policy, noRefundAfterStart: e.target.checked })}
+            type="number"
+            className="form-input"
+            min="0"
+            max="168"
+            value={policy.fullRefundHoursBefore}
+            onChange={(e) => set('fullRefundHoursBefore', Number(e.target.value))}
           />
-          <span>No refund after slot has started</span>
-        </label>
-      </div>
+          <span style={{ fontSize: 12, color: 'var(--cs-text-4)', marginTop: 4 }}>
+            Members get 100% refund if cancelled {policy.fullRefundHoursBefore}+ hours before
+          </span>
+        </div>
 
-      <button type="submit" className="btn btn-primary mt-4" disabled={saving}>
-        {saving ? 'Saving...' : 'Save Policy'}
-      </button>
+        <div className="form-group">
+          <label className="form-label">
+            Partial Refund Window
+            <span className="form-label-hint">Hours before slot</span>
+          </label>
+          <input
+            type="number"
+            className="form-input"
+            min="0"
+            max="48"
+            value={policy.partialRefundHoursBefore}
+            onChange={(e) => set('partialRefundHoursBefore', Number(e.target.value))}
+          />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">
+            Partial Refund Amount
+            <span className="form-label-hint">% returned</span>
+          </label>
+          <input
+            type="number"
+            className="form-input"
+            min="0"
+            max="100"
+            value={policy.partialRefundPercent}
+            onChange={(e) => set('partialRefundPercent', Number(e.target.value))}
+          />
+        </div>
+
+        <div className="form-group">
+          <label
+            style={{
+              display   : 'flex',
+              alignItems: 'center',
+              gap       : 8,
+              cursor    : 'pointer',
+              fontSize  : 13,
+              fontWeight: 500,
+              color     : 'var(--cs-text-2)',
+            }}
+          >
+            <input
+              type="checkbox"
+              style={{ width: 14, height: 14, accentColor: 'var(--cs-accent)' }}
+              checked={policy.noRefundAfterStart}
+              onChange={(e) => set('noRefundAfterStart', e.target.checked)}
+            />
+            No refund after slot has already started
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          className="cs-btn cs-btn-primary"
+          disabled={saving}
+        >
+          <SaveIcon />
+          {saving ? 'Saving…' : 'Save Policy'}
+        </button>
+      </div>
     </form>
   )
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
 // DOMAIN TAB
-// ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════
+
 const DomainTab = ({ center, onUpdate }) => {
-  const [domain, setDomain]   = useState(center?.customDomain ?? '')
+  const [domain,    setDomain]    = useState(center?.customDomain ?? '')
   const [verifying, setVerifying] = useState(false)
+  const [copied,    setCopied]    = useState(false)
+
+  const isPro = ['pro', 'enterprise'].includes(center?.subscriptionPlan)
 
   const handleVerify = async () => {
-    if (!domain) {
-      toast.error('Enter a domain first')
-      return
-    }
-
+    if (!domain.trim()) return toast.error('Enter a domain first')
     setVerifying(true)
     try {
       await verifyDomainApi(domain)
-      toast.success('Domain verified successfully!')
+      toast.success('Domain verified!')
       onUpdate()
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Verification failed')
@@ -738,89 +882,157 @@ const DomainTab = ({ center, onUpdate }) => {
     }
   }
 
-  const isPro = ['pro', 'enterprise'].includes(center?.subscriptionPlan)
+  const handleCopy = (text) => {
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    toast.success('Copied!')
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const subdomain = `${center?.slug}.reccenteros.com`
 
   return (
     <div>
-      {/* Subdomain Info */}
+      {/* Subdomain */}
       <div className="settings-card">
-        <h3 className="settings-card-title">Your Subdomain</h3>
+        <h3 className="settings-card-title">
+          <GlobeIcon />
+          Your Subdomain
+        </h3>
+        <p className="settings-card-desc">
+          This is your free URL. Members can access your center page here.
+        </p>
+
         <div className="domain-display">
           <span className="domain-display-protocol">https://</span>
-          <strong className="domain-display-name">{center?.slug}</strong>
+          <span className="domain-display-name">{center?.slug}</span>
           <span className="domain-display-protocol">.reccenteros.com</span>
         </div>
-        <p className="text-sm text-muted mt-2">
-          This is your free subdomain. Members can access your center here.
-        </p>
+
+        <button
+          type="button"
+          className="cs-btn cs-btn-ghost cs-btn-sm"
+          onClick={() => handleCopy(`https://${subdomain}`)}
+          style={{ marginTop: 8 }}
+        >
+          <CopyIcon />
+          {copied ? 'Copied!' : 'Copy URL'}
+        </button>
       </div>
 
       {/* Custom Domain */}
-      <div className="settings-card mt-4">
+      <div className="settings-card">
         <h3 className="settings-card-title">
           Custom Domain
-          {!isPro && <span className="badge badge-warning ml-2">Pro Plan Required</span>}
+          {!isPro && (
+            <span
+              style={{
+                display    : 'inline-flex',
+                alignItems : 'center',
+                gap        : 4,
+                fontSize   : 11,
+                fontWeight : 600,
+                padding    : '2px 9px',
+                borderRadius: 100,
+                background : 'var(--cs-amber-bg)',
+                color      : 'var(--cs-amber)',
+                border     : '1px solid var(--cs-amber-border)',
+                marginLeft : 8,
+              }}
+            >
+              Pro Required
+            </span>
+          )}
         </h3>
 
         {!isPro ? (
           <div className="upgrade-notice">
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>⭐</div>
-            <p>Upgrade to Pro to connect your own custom domain</p>
-            <button className="btn btn-primary mt-3">Upgrade Plan</button>
+            <div className="upgrade-notice-icon">
+              <StarIcon />
+            </div>
+            <div className="upgrade-notice-title">Upgrade to Pro</div>
+            <div className="upgrade-notice-desc">
+              Connect your own domain (e.g. peakfitness.com.np) and build your brand.
+            </div>
+            <a href="/owner/billing" className="cs-btn cs-btn-primary">
+              Upgrade Plan
+            </a>
           </div>
         ) : (
           <>
-            <p className="text-sm text-muted mb-4">
-              Use your own domain (e.g. peakfitness.com.np) instead of the subdomain.
+            <p className="settings-card-desc">
+              Use your own domain instead of the free subdomain.
             </p>
 
             <div className="form-group">
               <label className="form-label">Custom Domain</label>
-              <div className="flex flex-gap-2">
+              <div style={{ display: 'flex', gap: 8 }}>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="example.com"
+                  placeholder="peakfitness.com.np"
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                   style={{ flex: 1 }}
                 />
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="cs-btn cs-btn-primary"
                   onClick={handleVerify}
                   disabled={verifying}
+                  style={{ flexShrink: 0 }}
                 >
-                  {verifying ? 'Verifying...' : 'Verify'}
+                  {verifying ? 'Verifying…' : 'Verify'}
                 </button>
               </div>
 
               {center?.customDomain && (
-                <p className="text-sm mt-2">
-                  {center.customDomainVerified
-                    ? <span style={{ color: 'var(--color-success)' }}>
-                        ✅ Verified: {center.customDomain}
-                      </span>
-                    : <span style={{ color: 'var(--color-warning)' }}>
-                        ⏳ Pending verification: {center.customDomain}
-                      </span>}
-                </p>
+                <div style={{ marginTop: 8 }}>
+                  <span
+                    className={`domain-status ${center.customDomainVerified ? 'verified' : 'pending'}`}
+                  >
+                    {center.customDomainVerified
+                      ? <><CheckCircleIcon /> Verified: {center.customDomain}</>
+                      : <><ClockPendingIcon /> Pending: {center.customDomain}</>
+                    }
+                  </span>
+                </div>
               )}
             </div>
 
             {/* DNS Instructions */}
             <div className="dns-instructions">
-              <h4>📋 DNS Setup Instructions</h4>
-              <p className="text-sm text-muted mb-2">
-                Add the following CNAME record at your domain registrar:
+              <div className="dns-instructions-title">
+                <ClipboardIcon />
+                DNS Setup Instructions
+              </div>
+              <p style={{ fontSize: 12, color: 'var(--cs-text-3)', margin: '0 0 10px' }}>
+                Add this CNAME record at your domain registrar:
               </p>
               <div className="dns-record">
-                <div><strong>Type:</strong> CNAME</div>
-                <div><strong>Name:</strong> @ (or your subdomain)</div>
-                <div><strong>Value:</strong> centers.reccenteros.com</div>
-                <div><strong>TTL:</strong> 3600</div>
+                {[
+                  ['Type',  'CNAME'],
+                  ['Name',  '@ (or your subdomain)'],
+                  ['Value', 'centers.reccenteros.com'],
+                  ['TTL',   '3600'],
+                ].map(([key, val]) => (
+                  <div key={key} className="dns-record-row">
+                    <span className="dns-record-key">{key}</span>
+                    <span className="dns-record-val">{val}</span>
+                    {key === 'Value' && (
+                      <button
+                        type="button"
+                        className="dns-copy-btn"
+                        onClick={() => handleCopy(val)}
+                      >
+                        <CopyIcon />
+                        Copy
+                      </button>
+                    )}
+                  </div>
+                ))}
               </div>
-              <p className="text-xs text-muted mt-2">
+              <p style={{ fontSize: 11, color: 'var(--cs-text-4)', marginTop: 8 }}>
                 DNS changes can take up to 24 hours to propagate.
               </p>
             </div>

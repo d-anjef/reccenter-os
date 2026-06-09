@@ -1,198 +1,1304 @@
-/* ── Plan Cards ────────────────────────────────────────────────────────────── */
-.plan-cards {
-  display              : grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap                  : var(--space-4);
+/* ═══════════════════════════════════════════════════════════════
+   MEMBERSHIP MODULE — Design System
+   White / Black — Modern SaaS — 320px → 1920px
+═══════════════════════════════════════════════════════════════ */
+
+:root {
+  --mem-bg           : #ffffff;
+  --mem-bg-subtle    : #fafafa;
+  --mem-bg-raised    : #f5f5f5;
+
+  --mem-border       : #e8e8e8;
+  --mem-border-strong: #d1d1d1;
+  --mem-border-focus : #0a0a0a;
+
+  --mem-text         : #0a0a0a;
+  --mem-text-2       : #404040;
+  --mem-text-3       : #737373;
+  --mem-text-4       : #a3a3a3;
+  --mem-text-invert  : #ffffff;
+
+  --mem-accent       : #0a0a0a;
+  --mem-accent-hover : #262626;
+
+  --mem-green        : #16a34a;
+  --mem-green-bg     : #f0fdf4;
+  --mem-green-border : #bbf7d0;
+
+  --mem-amber        : #d97706;
+  --mem-amber-bg     : #fffbeb;
+  --mem-amber-border : #fde68a;
+
+  --mem-red          : #dc2626;
+  --mem-red-bg       : #fef2f2;
+  --mem-red-border   : #fecaca;
+
+  --mem-blue         : #2563eb;
+  --mem-blue-bg      : #eff6ff;
+  --mem-blue-border  : #bfdbfe;
+
+  --mem-glass-bg     : rgba(255,255,255,0.75);
+  --mem-glass-blur   : blur(20px);
+
+  --mem-shadow-sm    : 0 1px 2px rgba(0,0,0,0.05);
+  --mem-shadow-md    : 0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.06);
+  --mem-shadow-lg    : 0 2px 8px rgba(0,0,0,0.06), 0 16px 40px rgba(0,0,0,0.08);
+  --mem-shadow-focus : 0 0 0 3px rgba(10,10,10,0.08);
+
+  --mem-r-sm  : 8px;
+  --mem-r-md  : 12px;
+  --mem-r-lg  : 16px;
+  --mem-r-xl  : 20px;
+  --mem-r-pill: 100px;
+
+  --mem-ease  : cubic-bezier(0.16, 1, 0.3, 1);
+  --mem-t-fast: 120ms;
+  --mem-t-base: 200ms;
+  --mem-t-slow: 350ms;
 }
 
-.plan-card {
-  background   : var(--color-surface);
-  border       : 1.5px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding      : var(--space-6);
-  position     : relative;
-  transition   : all var(--transition-fast);
+/* ─── BASE ───────────────────────────────────────────────────── */
+.mem-root {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--mem-text);
+  background: var(--mem-bg);
 }
 
-.plan-card:hover {
-  border-color: var(--color-primary);
-  box-shadow  : var(--shadow-card);
+.mem-page {
+  padding: 32px;
+  max-width: 1200px;
+  margin: 0 auto;
+  animation: mem-page-in var(--mem-t-slow) var(--mem-ease) both;
 }
 
-.plan-card.plan-popular {
-  border-color: var(--color-primary);
+@keyframes mem-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0);   }
 }
 
-.plan-popular-badge {
-  position     : absolute;
-  top          : -10px;
-  right        : 16px;
-  padding      : 4px 12px;
-  background   : var(--color-primary);
-  color        : #fff;
-  font-size    : 10px;
-  font-weight  : 700;
-  border-radius: var(--radius-full);
+/* ─── PAGE HEADER ────────────────────────────────────────────── */
+.mem-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.mem-header-left { display: flex; flex-direction: column; gap: 4px; }
+
+.mem-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--mem-text-4);
 }
 
-.plan-name {
-  font-size  : 18px;
+.mem-title {
+  font-size: 26px;
   font-weight: 700;
-  color      : var(--color-text);
-  margin-bottom: var(--space-1);
+  letter-spacing: -0.03em;
+  color: var(--mem-text);
+  margin: 0;
+  line-height: 1.1;
 }
 
-.plan-type {
-  font-size     : 12px;
-  font-weight   : 500;
-  color         : var(--color-text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin-bottom : var(--space-4);
+.mem-subtitle {
+  font-size: 13px;
+  color: var(--mem-text-3);
+  margin: 0;
+  letter-spacing: -0.01em;
 }
 
-.plan-price {
-  display    : flex;
-  align-items: baseline;
-  gap        : 4px;
-  margin-bottom: var(--space-4);
+/* ─── BUTTONS ────────────────────────────────────────────────── */
+.mem-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  border: none;
+  cursor: pointer;
+  border-radius: var(--mem-r-sm);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 0 16px;
+  height: 38px;
+  transition:
+    background  var(--mem-t-fast) var(--mem-ease),
+    box-shadow  var(--mem-t-fast) var(--mem-ease),
+    transform   var(--mem-t-fast) var(--mem-ease),
+    color       var(--mem-t-fast) var(--mem-ease);
 }
 
-.plan-price-amount {
-  font-size  : 36px;
-  font-weight: 800;
-  color      : var(--color-text);
+.mem-btn:active { transform: scale(0.97); }
+.mem-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.mem-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.mem-btn-primary {
+  background: var(--mem-accent);
+  color: var(--mem-text-invert);
+}
+.mem-btn-primary:hover:not(:disabled) {
+  background: var(--mem-accent-hover);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.mem-btn-ghost {
+  background: transparent;
+  color: var(--mem-text-2);
+  border: 1px solid var(--mem-border);
+}
+.mem-btn-ghost:hover:not(:disabled) {
+  background: var(--mem-bg-subtle);
+  border-color: var(--mem-border-strong);
+}
+
+.mem-btn-danger {
+  background: var(--mem-red-bg);
+  color: var(--mem-red);
+  border: 1px solid var(--mem-red-border);
+}
+.mem-btn-danger:hover:not(:disabled) {
+  background: var(--mem-red);
+  color: white;
+}
+
+.mem-btn-sm { height: 30px; padding: 0 10px; font-size: 12px; }
+.mem-btn-lg { height: 46px; padding: 0 24px; font-size: 14px; font-weight: 700; }
+.mem-btn-full { width: 100%; }
+
+/* ─── STATUS BADGES ──────────────────────────────────────────── */
+.mem-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--mem-r-pill);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.mem-status::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.mem-st-active    { background: var(--mem-green-bg); color: var(--mem-green); border: 1px solid var(--mem-green-border); }
+.mem-st-pending   { background: var(--mem-amber-bg); color: var(--mem-amber); border: 1px solid var(--mem-amber-border); }
+.mem-st-expired   { background: var(--mem-bg-raised);color: var(--mem-text-3);border: 1px solid var(--mem-border);       }
+.mem-st-cancelled { background: var(--mem-red-bg);   color: var(--mem-red);   border: 1px solid var(--mem-red-border);   }
+.mem-st-on        { background: var(--mem-green-bg); color: var(--mem-green); border: 1px solid var(--mem-green-border); }
+.mem-st-off       { background: var(--mem-red-bg);   color: var(--mem-red);   border: 1px solid var(--mem-red-border);   }
+
+/* ─── FACILITY TAGS ──────────────────────────────────────────── */
+.mem-facility-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--mem-r-pill);
+  background: var(--mem-bg-raised);
+  color: var(--mem-text-3);
+  border: 1px solid var(--mem-border);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+/* plan-facility-tag alias for backward compat */
+.plan-facility-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--mem-r-pill);
+  background: var(--mem-bg-raised);
+  color: var(--mem-text-3);
+  border: 1px solid var(--mem-border);
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+/* ─── SKELETON ───────────────────────────────────────────────── */
+@keyframes mem-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
+
+.mem-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--mem-bg-raised) 25%,
+    var(--mem-bg-subtle) 50%,
+    var(--mem-bg-raised) 75%
+  );
+  background-size: 800px 100%;
+  animation: mem-shimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* ─── EMPTY STATE ────────────────────────────────────────────── */
+.mem-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 72px 40px;
+  text-align: center;
+  gap: 10px;
+}
+
+.mem-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--mem-bg-raised);
+  border: 1px solid var(--mem-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.mem-empty-icon svg { width: 26px; height: 26px; color: var(--mem-text-4); }
+
+.mem-empty-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--mem-text-2);
   letter-spacing: -0.02em;
 }
 
-.plan-price-period {
-  font-size  : 14px;
-  color      : var(--color-text-faint);
+.mem-empty-desc {
+  font-size: 13px;
+  color: var(--mem-text-4);
+  max-width: 300px;
+  line-height: 1.5;
 }
 
-.plan-facilities {
-  display  : flex;
-  flex-wrap: wrap;
-  gap      : var(--space-2);
-  margin-bottom: var(--space-4);
+/* ═══════════════════════════════════════════════════════════════
+   MANAGE PLANS — OWNER TABLE
+═══════════════════════════════════════════════════════════════ */
+
+.mem-table-wrap {
+  background: var(--mem-glass-bg);
+  backdrop-filter: var(--mem-glass-blur);
+  -webkit-backdrop-filter: var(--mem-glass-blur);
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-lg);
+  overflow: hidden;
+  transition: box-shadow var(--mem-t-base);
 }
 
-.plan-facility-tag {
-  padding      : 3px 10px;
-  background   : var(--color-surface-2);
-  border-radius: var(--radius-full);
-  font-size    : 11px;
-  font-weight  : 500;
-  color        : var(--color-text-muted);
+.mem-table-wrap:hover { box-shadow: var(--mem-shadow-md); }
+
+.mem-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.mem-table thead tr {
+  border-bottom: 1px solid var(--mem-border);
+  background: var(--mem-bg-subtle);
+}
+
+.mem-table th {
+  padding: 11px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mem-text-4);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mem-table tbody tr {
+  border-bottom: 1px solid var(--mem-border);
+  transition: background var(--mem-t-fast);
+  animation: mem-row-in var(--mem-t-base) var(--mem-ease) both;
+}
+
+@keyframes mem-row-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.mem-table tbody tr:last-child { border-bottom: none; }
+.mem-table tbody tr:hover { background: var(--mem-bg-subtle); }
+
+.mem-table td {
+  padding: 13px 16px;
+  font-size: 13px;
+  color: var(--mem-text-2);
+  vertical-align: middle;
+}
+
+.mem-plan-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mem-text);
+  letter-spacing: -0.02em;
+}
+
+.mem-plan-desc {
+  font-size: 11px;
+  color: var(--mem-text-4);
+  margin-top: 2px;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mem-plan-type-pill {
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: var(--mem-r-pill);
+  background: var(--mem-bg-raised);
+  color: var(--mem-text-3);
+  border: 1px solid var(--mem-border);
   text-transform: capitalize;
 }
 
-.plan-features {
-  display       : flex;
+.mem-price {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--mem-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem-tags-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mem-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Skeleton rows */
+.mem-skel-row {
+  height: 60px;
+  border-bottom: 1px solid var(--mem-border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+}
+
+.mem-skel-cell {
+  height: 14px;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--mem-bg-raised) 25%,
+    var(--mem-bg-subtle) 50%,
+    var(--mem-bg-raised) 75%
+  );
+  background-size: 800px 100%;
+  animation: mem-shimmer 1.4s ease-in-out infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MEMBERSHIP PLANS — MEMBER BROWSE (Pricing Cards)
+═══════════════════════════════════════════════════════════════ */
+
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* ─── Plan Card ──────────────────────────────────────────────── */
+.plan-card {
+  background: var(--mem-glass-bg);
+  backdrop-filter: var(--mem-glass-blur);
+  -webkit-backdrop-filter: var(--mem-glass-blur);
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-lg);
+  padding: 24px;
+  display: flex;
   flex-direction: column;
-  gap           : var(--space-2);
-  margin-bottom : var(--space-6);
+  gap: 14px;
+  position: relative;
+  transition:
+    box-shadow   var(--mem-t-base) var(--mem-ease),
+    transform    var(--mem-t-base) var(--mem-ease),
+    border-color var(--mem-t-base) var(--mem-ease);
+  animation: mem-card-in var(--mem-t-slow) var(--mem-ease) both;
+}
+
+@keyframes mem-card-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+.plan-card:nth-child(1) { animation-delay: 0ms;   }
+.plan-card:nth-child(2) { animation-delay: 60ms;  }
+.plan-card:nth-child(3) { animation-delay: 120ms; }
+.plan-card:nth-child(4) { animation-delay: 180ms; }
+
+.plan-card:hover {
+  box-shadow: var(--mem-shadow-lg);
+  transform: translateY(-2px);
+}
+
+/* Top accent bar */
+.plan-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--mem-border);
+  border-radius: 2px 2px 0 0;
+  transition: background var(--mem-t-base);
+}
+
+/* Popular card */
+.plan-popular {
+  border-color: var(--mem-accent);
+  box-shadow: 0 0 0 3px rgba(10,10,10,0.08), var(--mem-shadow-md);
+}
+
+.plan-popular::before { background: var(--mem-accent); }
+
+/* Popular badge */
+.plan-popular-badge {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  background: var(--mem-accent);
+  color: white;
+  padding: 3px 12px;
+  border-radius: 0 0 var(--mem-r-sm) var(--mem-r-sm);
+  white-space: nowrap;
+}
+
+/* Plan name */
+.plan-name {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: var(--mem-text);
+  margin: 0;
+  padding-top: 8px; /* space below popular badge */
+}
+
+/* Plan type */
+.plan-type {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--mem-r-pill);
+  background: var(--mem-bg-raised);
+  color: var(--mem-text-3);
+  border: 1px solid var(--mem-border);
+  text-transform: capitalize;
+  width: fit-content;
+}
+
+/* Plan price */
+.plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.plan-price-amount {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  color: var(--mem-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-price-period {
+  font-size: 13px;
+  color: var(--mem-text-4);
+  letter-spacing: -0.01em;
+}
+
+/* Facility tags */
+.plan-facilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Features list */
+.plan-features {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px 0;
+  border-top: 1px solid var(--mem-border);
+  border-bottom: 1px solid var(--mem-border);
 }
 
 .plan-feature {
-  display    : flex;
-  align-items: center;
-  gap        : var(--space-2);
-  font-size  : 13px;
-  color      : var(--color-text-muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--mem-text-2);
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 
 .plan-feature-check {
-  color    : var(--color-success);
-  font-size: 14px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--mem-green-bg);
+  border: 1px solid var(--mem-green-border);
+  color: var(--mem-green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 800;
 }
 
-/* ── My Membership Card ────────────────────────────────────────────────────── */
-.membership-card {
-  background   : var(--color-surface);
-  border       : 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding      : var(--space-6);
-  margin-bottom: var(--space-4);
+/* CTA Button */
+.btn-full { width: 100%; }
+
+/* ═══════════════════════════════════════════════════════════════
+   MY MEMBERSHIPS — MEMBER VIEW
+═══════════════════════════════════════════════════════════════ */
+
+.mm-page {
+  padding: 32px;
+  max-width: 900px;
+  margin: 0 auto;
+  animation: mem-page-in var(--mem-t-slow) var(--mem-ease) both;
 }
 
-.membership-card-header {
-  display        : flex;
-  align-items    : center;
+.mm-header {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom  : var(--space-4);
-}
-
-.membership-plan-name {
-  font-size  : 20px;
-  font-weight: 700;
-  color      : var(--color-text);
-}
-
-.membership-dates {
-  display              : grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap                  : var(--space-4);
-  margin-top           : var(--space-4);
-  padding-top          : var(--space-4);
-  border-top           : 1px solid var(--color-border);
-}
-
-.membership-date-item {
-  display       : flex;
-  flex-direction: column;
-  gap           : 2px;
-}
-
-.membership-date-label {
-  font-size     : 11px;
-  font-weight   : 500;
-  color         : var(--color-text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.membership-date-value {
-  font-size  : 14px;
-  font-weight: 600;
-  color      : var(--color-text);
-}
-/* ─── Plan Facility Picker ─────────────────────────────────────────────────── */
-.plan-facility-grid {
-  display  : flex;
+  gap: 16px;
+  margin-bottom: 24px;
   flex-wrap: wrap;
-  gap      : 8px;
-  margin-top: 8px;
+}
+
+.mm-title {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--mem-text);
+  margin: 0 0 4px;
+}
+
+.mm-subtitle {
+  font-size: 13px;
+  color: var(--mem-text-3);
+  margin: 0;
+}
+
+.mm-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 18px;
+  background: var(--mem-accent);
+  color: white;
+  border: none;
+  border-radius: var(--mem-r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background  var(--mem-t-fast),
+    box-shadow  var(--mem-t-fast),
+    transform   var(--mem-t-fast);
+}
+
+.mm-cta-btn:hover {
+  background: var(--mem-accent-hover);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  transform: translateY(-1px);
+}
+
+.mm-cta-btn svg { width: 15px; height: 15px; }
+
+/* ─── Tabs ───────────────────────────────────────────────────── */
+.mm-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--mem-bg-raised);
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-md);
+  padding: 4px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mm-tabs::-webkit-scrollbar { display: none; }
+
+.mm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--mem-r-sm);
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mem-text-3);
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  transition:
+    background var(--mem-t-fast),
+    color      var(--mem-t-fast);
+  flex-shrink: 0;
+}
+
+.mm-tab:hover { background: var(--mem-bg); color: var(--mem-text); }
+
+.mm-tab.is-active {
+  background: var(--mem-bg);
+  color: var(--mem-text);
+  font-weight: 600;
+  box-shadow: var(--mem-shadow-sm);
+}
+
+.mm-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--mem-r-pill);
+  background: var(--mem-accent);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Membership Cards Grid ──────────────────────────────────── */
+.mm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.mm-card {
+  background: var(--mem-glass-bg);
+  backdrop-filter: var(--mem-glass-blur);
+  -webkit-backdrop-filter: var(--mem-glass-blur);
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  transition:
+    box-shadow   var(--mem-t-base) var(--mem-ease),
+    border-color var(--mem-t-base) var(--mem-ease),
+    transform    var(--mem-t-base) var(--mem-ease);
+  animation: mem-card-in var(--mem-t-slow) var(--mem-ease) both;
+}
+
+.mm-card:hover {
+  box-shadow: var(--mem-shadow-lg);
+  transform: translateY(-2px);
+}
+
+.mm-card.is-expiring {
+  border-color: var(--mem-amber-border);
+}
+
+.mm-card.is-expiring::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--mem-amber);
+}
+
+/* Card top row */
+.mm-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Facility icons row */
+.mm-card-icons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mm-card-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mem-r-sm);
+  background: var(--mem-bg-raised);
+  border: 1px solid var(--mem-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mm-card-icon svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mem-text-3);
+}
+
+/* Plan name */
+.mm-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--mem-text);
+  margin: 0;
+}
+
+/* Facility list */
+.mm-card-facilities {
+  font-size: 12px;
+  color: var(--mem-text-3);
+  text-transform: capitalize;
+}
+
+/* Date rows */
+.mm-card-dates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--mem-bg-raised);
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-sm);
+  overflow: hidden;
+}
+
+.mm-card-date-row {
+  background: var(--mem-bg-subtle);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mm-card-date-row span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mem-text-4);
+}
+
+.mm-card-date-row strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mem-text);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Countdown */
+.mm-card-countdown {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mem-text-3);
+  padding: 8px 12px;
+  background: var(--mem-bg-raised);
+  border-radius: var(--mem-r-sm);
+  border: 1px solid var(--mem-border);
+}
+
+.mm-card-countdown svg {
+  width: 13px;
+  height: 13px;
+  color: var(--mem-text-4);
+  flex-shrink: 0;
+}
+
+.mm-card-countdown.is-warning {
+  background: var(--mem-amber-bg);
+  border-color: var(--mem-amber-border);
+  color: var(--mem-amber);
+}
+
+.mm-card-countdown.is-warning svg { color: var(--mem-amber); }
+
+.mm-card-countdown strong {
+  font-weight: 700;
+  color: inherit;
+}
+
+/* Amount */
+.mm-card-amount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--mem-text-4);
+  padding-top: 8px;
+  border-top: 1px solid var(--mem-border);
+}
+
+.mm-card-amount strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--mem-text);
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Note */
+.mm-card-note {
+  font-size: 12px;
+  color: var(--mem-amber);
+  background: var(--mem-amber-bg);
+  border: 1px solid var(--mem-amber-border);
+  border-radius: var(--mem-r-sm);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mm-card-note svg { width: 13px; height: 13px; flex-shrink: 0; }
+
+/* Renew button */
+.mm-renew-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  background: var(--mem-accent);
+  color: white;
+  border: none;
+  border-radius: var(--mem-r-sm);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: inherit;
+  transition:
+    background  var(--mem-t-fast),
+    box-shadow  var(--mem-t-fast);
+}
+
+.mm-renew-btn:hover {
+  background: var(--mem-accent-hover);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+/* Skeleton */
+.mm-skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.mm-skel-card {
+  height: 240px;
+  border-radius: var(--mem-r-lg);
+  background: linear-gradient(
+    90deg,
+    var(--mem-bg-raised) 25%,
+    var(--mem-bg-subtle) 50%,
+    var(--mem-bg-raised) 75%
+  );
+  background-size: 800px 100%;
+  animation: mem-shimmer 1.4s ease-in-out infinite;
+}
+
+.mm-skel-card:nth-child(2) { animation-delay: 100ms; }
+
+/* Status classes (MyMemberships uses mm- prefix) */
+.mm-st-active    { background: var(--mem-green-bg); color: var(--mem-green); border: 1px solid var(--mem-green-border); }
+.mm-st-pending   { background: var(--mem-amber-bg); color: var(--mem-amber); border: 1px solid var(--mem-amber-border); }
+.mm-st-expired   { background: var(--mem-bg-raised); color: var(--mem-text-3); border: 1px solid var(--mem-border); }
+.mm-st-cancelled { background: var(--mem-red-bg); color: var(--mem-red); border: 1px solid var(--mem-red-border); }
+
+/* ═══════════════════════════════════════════════════════════════
+   PLAN FORM MODAL
+═══════════════════════════════════════════════════════════════ */
+
+.mem-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 1000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  animation: mem-overlay-in 200ms ease both;
+}
+
+@keyframes mem-overlay-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (min-width: 640px) {
+  .mem-modal-overlay {
+    align-items: center;
+    padding: 24px;
+  }
+}
+
+.mem-modal {
+  background: var(--mem-bg);
+  width: 100%;
+  max-width: 600px;
+  border-radius: 20px 20px 0 0;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--mem-shadow-lg);
+  animation: mem-sheet-up var(--mem-t-slow) var(--mem-ease) both;
+}
+
+@keyframes mem-sheet-up {
+  from { transform: translateY(32px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@media (min-width: 640px) {
+  .mem-modal {
+    border-radius: var(--mem-r-xl);
+    animation: mem-modal-pop var(--mem-t-slow) var(--mem-ease) both;
+  }
+}
+
+@keyframes mem-modal-pop {
+  from { transform: scale(0.96) translateY(8px); opacity: 0; }
+  to   { transform: scale(1)    translateY(0);   opacity: 1; }
+}
+
+.mem-modal-handle {
+  width: 36px;
+  height: 4px;
+  background: var(--mem-border-strong);
+  border-radius: 2px;
+  margin: 10px auto 0;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) { .mem-modal-handle { display: none; } }
+
+.mem-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 16px;
+  border-bottom: 1px solid var(--mem-border);
+  flex-shrink: 0;
+}
+
+.mem-modal-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--mem-text);
+  margin: 0;
+}
+
+.mem-modal-subtitle {
+  font-size: 12px;
+  color: var(--mem-text-4);
+  margin-top: 2px;
+}
+
+.mem-modal-close {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--mem-r-sm);
+  border: 1px solid var(--mem-border);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--mem-text-3);
+  transition: background var(--mem-t-fast), color var(--mem-t-fast);
+}
+
+.mem-modal-close:hover { background: var(--mem-bg-raised); color: var(--mem-text); }
+.mem-modal-close svg { width: 14px; height: 14px; }
+
+.mem-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scrollbar-width: thin;
+}
+
+.mem-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--mem-border);
+  background: var(--mem-bg-subtle);
+  flex-shrink: 0;
+}
+
+/* ─── Modal Form Fields ──────────────────────────────────────── */
+.mem-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mem-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mem-text-2);
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mem-label-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--mem-text-4);
+}
+
+.mem-input {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--mem-border);
+  border-radius: var(--mem-r-sm);
+  font-size: 13px;
+  color: var(--mem-text);
+  background: var(--mem-bg);
+  font-family: inherit;
+  outline: none;
+  width: 100%;
+  transition:
+    border-color var(--mem-t-fast),
+    box-shadow   var(--mem-t-fast);
+}
+
+.mem-input::placeholder { color: var(--mem-text-4); }
+
+.mem-input:focus {
+  border-color: var(--mem-border-focus);
+  box-shadow: var(--mem-shadow-focus);
+}
+
+.mem-input.error {
+  border-color: var(--mem-red);
+  box-shadow: 0 0 0 3px rgba(220,38,38,0.08);
+}
+
+.mem-textarea {
+  padding: 10px 12px;
+  height: auto;
+  resize: vertical;
+  min-height: 72px;
+  line-height: 1.5;
+}
+
+.mem-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' stroke='%23a3a3a3' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.mem-error {
+  font-size: 11px;
+  color: var(--mem-red);
+  letter-spacing: -0.01em;
+}
+
+.mem-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* ─── Section Divider ────────────────────────────────────────── */
+.mem-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+}
+
+.mem-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--mem-text-4);
+  white-space: nowrap;
+}
+
+.mem-section-line {
+  flex: 1;
+  height: 1px;
+  background: var(--mem-border);
+}
+
+/* ─── Facility Picker ────────────────────────────────────────── */
+.plan-facility-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
 }
 
 .plan-facility-pick {
-  padding      : 8px 16px;
-  border       : 2px solid var(--color-surface-2);
-  border-radius: 20px;
-  cursor       : pointer;
-  font-size    : 0.85rem;
-  color        : var(--color-text);
-  transition   : all 0.2s;
-  user-select  : none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border: 1.5px solid var(--mem-border);
+  border-radius: var(--mem-r-md);
+  background: var(--mem-bg-subtle);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mem-text-3);
+  text-align: center;
+  transition:
+    border-color var(--mem-t-fast),
+    background   var(--mem-t-fast),
+    box-shadow   var(--mem-t-fast);
+  font-family: inherit;
 }
 
 .plan-facility-pick:hover {
-  border-color: var(--color-primary);
+  border-color: var(--mem-border-strong);
+  background: var(--mem-bg);
 }
 
 .plan-facility-pick.selected {
-  background  : var(--color-primary);
-  color       : #fff;
-  border-color: var(--color-primary);
+  border-color: var(--mem-accent);
+  background: var(--mem-bg);
+  color: var(--mem-text);
+  box-shadow: 0 0 0 3px rgba(10,10,10,0.08);
 }
 
-.plan-facility-tag {
-  padding      : 4px 10px;
-  background   : var(--color-surface-2);
-  border-radius: 12px;
-  font-size    : 0.75rem;
-  color        : var(--color-text);
-  text-transform: capitalize;
+.plan-facility-pick-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--mem-r-sm);
+  background: var(--mem-bg-raised);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--mem-t-fast);
+}
+
+.plan-facility-pick-icon svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mem-text-3);
+  transition: color var(--mem-t-fast);
+}
+
+.plan-facility-pick.selected .plan-facility-pick-icon {
+  background: var(--mem-accent);
+}
+
+.plan-facility-pick.selected .plan-facility-pick-icon svg {
+  color: white;
+}
+
+/* ─── Features List ──────────────────────────────────────────── */
+.mem-feature-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mem-feature-row .mem-input {
+  flex: 1;
+}
+
+/* ─── RESPONSIVE ─────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .mem-page  { padding: 20px 16px; }
+  .mm-page   { padding: 20px 16px; }
+
+  .plan-cards { grid-template-columns: 1fr; }
+  .mm-grid    { grid-template-columns: 1fr; }
+  .mm-skeleton{ grid-template-columns: 1fr; }
+
+  .plan-facility-grid { grid-template-columns: repeat(3, 1fr); }
+
+  .mem-table th:nth-child(3),
+  .mem-table td:nth-child(3) { display: none; }
+}
+
+@media (max-width: 640px) {
+  .mem-grid-2 { grid-template-columns: 1fr; }
+  .plan-facility-grid { grid-template-columns: repeat(3, 1fr); }
+  .mem-modal-body { padding: 16px; }
+  .mem-modal-head { padding: 16px 16px 14px; }
+  .mem-modal-foot { padding: 12px 16px; }
+
+  .mem-table th:nth-child(4),
+  .mem-table td:nth-child(4) { display: none; }
+}
+
+@media (max-width: 380px) {
+  .plan-facility-grid { grid-template-columns: repeat(2, 1fr); }
 }

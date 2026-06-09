@@ -1,40 +1,241 @@
-import { useState, useEffect } from 'react'
-import DashboardShell           from '../../../components/layout/DashboardShell'
-import toast                    from 'react-hot-toast'
+import { useState, useEffect, useCallback } from 'react'
+import DashboardShell from '../../../components/layout/DashboardShell'
+import toast          from 'react-hot-toast'
 import {
   getPendingApprovalsApi,
   approveMemberApi,
   rejectMemberApi,
 } from '../services/user.api'
+import {
+  CheckIcon, CloseIcon, ClockIcon,
+  CheckCircleIcon, UsersIcon,
+} from '../components/UserIcons'
 import '../user.styles.css'
 
-const PendingApprovals = () => {
-  const [pending, setPending]      = useState([])
-  const [isLoading, setIsLoading]  = useState(true)
-  const [actionId, setActionId]    = useState(null)
-  const [rejectModal, setRejectModal] = useState({ open: false, userId: null })
-  const [rejectReason, setRejectReason] = useState('')
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-  const fetchPending = async () => {
-  setIsLoading(true)
-  try {
-    const res = await getPendingApprovalsApi({ limit: 50 })
-    const list = res.data?.data?.data ?? []
-    setPending(list)
-  } catch (err) {
-    toast.error(err.response?.data?.message ?? 'Failed to load')
-  } finally {
-    setIsLoading(false)
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  }) : '—'
+
+const getInitials = (name) =>
+  name?.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() ?? '?'
+
+// ─── Skeleton Card ────────────────────────────────────────────────────────────
+
+const ApprovalSkeleton = () => (
+  <div className="approval-card" style={{ pointerEvents: 'none' }}>
+    <div className="approval-card-header">
+      <div className="u-skeleton" style={{ width: 44, height: 44, borderRadius: '50%' }} />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <div className="u-skeleton" style={{ width: '60%', height: 15 }} />
+        <div className="u-skeleton" style={{ width: '40%', height: 11 }} />
+      </div>
+    </div>
+    <div className="approval-details">
+      {[0,1,2,3].map((i) => (
+        <div key={i} className="approval-detail">
+          <div className="u-skeleton" style={{ width: 40, height: 9, marginBottom: 4 }} />
+          <div className="u-skeleton" style={{ width: '80%', height: 12 }} />
+        </div>
+      ))}
+    </div>
+    <div className="approval-actions">
+      <div className="u-skeleton" style={{ flex: 1, height: 34, borderRadius: 8 }} />
+      <div className="u-skeleton" style={{ flex: 1, height: 34, borderRadius: 8 }} />
+    </div>
+  </div>
+)
+
+// ─── Reject Modal ─────────────────────────────────────────────────────────────
+
+const RejectModal = ({ member, onClose, onConfirm, loading }) => {
+  const [reason, setReason] = useState('')
+  const MIN = 10
+  const MAX = 500
+
+  // ESC to close
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const handleSubmit = () => {
+    if (reason.trim().length < MIN) {
+      toast.error(`Reason must be at least ${MIN} characters`)
+      return
+    }
+    onConfirm(reason)
   }
+
+  const isValid = reason.trim().length >= MIN
+
+  return (
+    <div className="u-modal-overlay" onClick={onClose}>
+      <div className="u-modal" onClick={(e) => e.stopPropagation()}>
+
+        {/* Header */}
+        <div className="u-modal-header">
+          <div>
+            <div className="u-modal-title">Reject Registration</div>
+            {member && (
+              <div className="u-modal-subtitle">
+                This will be sent to {member.name}
+              </div>
+            )}
+          </div>
+          <button className="u-modal-close" onClick={onClose} type="button">
+            <CloseIcon />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="u-modal-body">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label className="u-label">
+              Rejection reason
+              <span style={{ fontSize: 11, color: 'var(--u-red)', fontWeight: 400 }}>
+                * Required
+              </span>
+            </label>
+            <textarea
+              className="u-textarea"
+              rows={4}
+              placeholder="Explain why this registration is being rejected…"
+              value={reason}
+              onChange={(e) => setReason(e.target.value.slice(0, MAX))}
+              autoFocus
+            />
+            <div className="u-char-count">
+              {reason.length < MIN && reason.length > 0 && (
+                <span style={{ color: 'var(--u-red)', marginRight: 8 }}>
+                  {MIN - reason.length} more character{MIN - reason.length !== 1 ? 's' : ''} needed
+                </span>
+              )}
+              {reason.length} / {MAX}
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="u-modal-footer">
+          <button
+            className="u-btn u-btn-ghost"
+            onClick={onClose}
+            disabled={loading}
+          >
+            Cancel
+          </button>
+          <button
+            className="u-btn u-btn-danger"
+            onClick={handleSubmit}
+            disabled={loading || !isValid}
+          >
+            {loading ? 'Rejecting…' : 'Reject Member'}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  )
 }
 
-  useEffect(() => { fetchPending() }, [])
+// ─── Approval Card ────────────────────────────────────────────────────────────
+
+const ApprovalCard = ({ member, onApprove, onReject, actionId }) => {
+  const busy = actionId === member._id
+
+  return (
+    <div className="approval-card">
+      {/* Header */}
+      <div className="approval-card-header">
+        <div className="u-avatar lg">
+          {member.profilePhoto
+            ? <img src={member.profilePhoto} alt={member.name} />
+            : getInitials(member.name)
+          }
+        </div>
+        <div className="approval-identity">
+          <h3 className="approval-name">{member.name}</h3>
+          <span className="approval-username">@{member.username ?? '—'}</span>
+        </div>
+      </div>
+
+      {/* Details grid */}
+      <div className="approval-details">
+        <div className="approval-detail">
+          <span className="approval-detail-label">Email</span>
+          <span className="approval-detail-value" title={member.email}>
+            {member.email}
+          </span>
+        </div>
+        <div className="approval-detail">
+          <span className="approval-detail-label">Phone</span>
+          <span className="approval-detail-value">{member.phone ?? '—'}</span>
+        </div>
+        <div className="approval-detail">
+          <span className="approval-detail-label">Date of Birth</span>
+          <span className="approval-detail-value">{fmtDate(member.dateOfBirth)}</span>
+        </div>
+        <div className="approval-detail">
+          <span className="approval-detail-label">Registered</span>
+          <span className="approval-detail-value">{fmtDate(member.createdAt)}</span>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="approval-actions">
+        <button
+          className="u-btn u-btn-success"
+          onClick={() => onApprove(member._id, member.name)}
+          disabled={busy}
+        >
+          <CheckIcon />
+          {busy ? 'Approving…' : 'Approve'}
+        </button>
+        <button
+          className="u-btn u-btn-danger"
+          onClick={() => onReject(member)}
+          disabled={busy}
+        >
+          <CloseIcon />
+          Reject
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+const PendingApprovals = () => {
+  const [pending, setPending]     = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [actionId, setActionId]   = useState(null)
+  const [rejectTarget, setRejectTarget] = useState(null)  // member object
+
+  const fetchPending = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const res  = await getPendingApprovalsApi({ limit: 50 })
+      const list = res.data?.data?.data ?? res.data?.data ?? []
+      setPending(Array.isArray(list) ? list : [])
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Failed to load approvals')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { fetchPending() }, [fetchPending])
 
   const handleApprove = async (id, name) => {
     setActionId(id)
     try {
       await approveMemberApi(id)
-      toast.success(name + ' approved successfully')
+      toast.success(`${name} approved`)
       setPending((prev) => prev.filter((p) => p._id !== id))
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Failed to approve')
@@ -43,28 +244,14 @@ const PendingApprovals = () => {
     }
   }
 
-  const openRejectModal = (id) => {
-    setRejectModal({ open: true, userId: id })
-    setRejectReason('')
-  }
-
-  const closeRejectModal = () => {
-    setRejectModal({ open: false, userId: null })
-    setRejectReason('')
-  }
-
-  const handleReject = async () => {
-    if (rejectReason.trim().length < 10) {
-      toast.error('Please provide a reason (at least 10 characters)')
-      return
-    }
-
-    setActionId(rejectModal.userId)
+  const handleRejectConfirm = async (reason) => {
+    if (!rejectTarget) return
+    setActionId(rejectTarget._id)
     try {
-      await rejectMemberApi(rejectModal.userId, rejectReason)
+      await rejectMemberApi(rejectTarget._id, reason)
       toast.success('Member rejected')
-      setPending((prev) => prev.filter((p) => p._id !== rejectModal.userId))
-      closeRejectModal()
+      setPending((prev) => prev.filter((p) => p._id !== rejectTarget._id))
+      setRejectTarget(null)
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Failed to reject')
     } finally {
@@ -72,129 +259,73 @@ const PendingApprovals = () => {
     }
   }
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—'
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      year: 'numeric', month: 'short', day: 'numeric',
-    })
-  }
-
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">Pending Approvals</h1>
-        <span className="badge badge-warning">
-          {pending.length} pending
-        </span>
-      </div>
+      <div className="u-root">
+        <div className="u-page">
 
-      <p className="text-muted mb-4">
-        Review and approve new member registrations.
-      </p>
-
-      {isLoading ? (
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
-        </div>
-      ) : pending.length > 0 ? (
-        <div className="approvals-grid">
-          {pending.map((member) => (
-            <div key={member._id} className="approval-card">
-
-              <div className="approval-card-header">
-                <div className="approval-avatar">
-                  {member.profilePhoto
-                    ? <img src={member.profilePhoto} alt={member.name} />
-                    : member.name?.charAt(0).toUpperCase() ?? '?'}
-                </div>
-                <div className="approval-info">
-                  <h3 className="approval-name">{member.name}</h3>
-                  <span className="approval-username">@{member.username}</span>
-                </div>
-              </div>
-
-              <div className="approval-details">
-                <div className="approval-detail">
-                  <span className="approval-detail-label">Email</span>
-                  <span className="approval-detail-value">{member.email}</span>
-                </div>
-                <div className="approval-detail">
-                  <span className="approval-detail-label">Phone</span>
-                  <span className="approval-detail-value">{member.phone ?? '—'}</span>
-                </div>
-                <div className="approval-detail">
-                  <span className="approval-detail-label">DOB</span>
-                  <span className="approval-detail-value">{formatDate(member.dateOfBirth)}</span>
-                </div>
-                <div className="approval-detail">
-                  <span className="approval-detail-label">Registered</span>
-                  <span className="approval-detail-value">{formatDate(member.createdAt)}</span>
-                </div>
-              </div>
-
-              <div className="approval-actions">
-                <button
-                  className="btn btn-success btn-sm"
-                  onClick={() => handleApprove(member._id, member.name)}
-                  disabled={actionId === member._id}
-                >
-                  {actionId === member._id ? '...' : '✓ Approve'}
-                </button>
-                <button
-                  className="btn btn-danger btn-sm"
-                  onClick={() => openRejectModal(member._id)}
-                  disabled={actionId === member._id}
-                >
-                  ✕ Reject
-                </button>
-              </div>
-
+          {/* ── Header ── */}
+          <div className="u-header">
+            <div className="u-header-left">
+              <span className="u-eyebrow">Management</span>
+              <h1 className="u-title">Pending Approvals</h1>
+              <p className="u-subtitle">
+                Review and approve new member registrations
+              </p>
             </div>
-          ))}
-        </div>
-      ) : (
-        <div className="empty-state card">
-          <div className="empty-state-icon">✅</div>
-          <h3 style={{ color: 'var(--color-text)' }}>All caught up!</h3>
-          <p className="text-muted text-sm">
-            No pending member approvals at the moment.
-          </p>
-        </div>
-      )}
-
-      {/* Reject Modal */}
-      {rejectModal.open && (
-        <div className="modal-overlay" onClick={closeRejectModal}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title">Reject Registration</h3>
-            <p className="text-muted text-sm mb-4">
-              Please provide a reason. This will be sent to the member.
-            </p>
-
-            <textarea
-              className="form-input"
-              rows={4}
-              placeholder="Reason for rejection (min 10 characters)..."
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              maxLength={500}
-              style={{ resize: 'vertical', minHeight: '100px' }}
-            />
-
-            <div className="modal-actions">
-              <button className="btn btn-ghost" onClick={closeRejectModal}>
-                Cancel
-              </button>
-              <button
-                className="btn btn-danger"
-                onClick={handleReject}
-                disabled={actionId !== null}
-              >
-                {actionId ? 'Rejecting...' : 'Reject Member'}
-              </button>
+            <div className="u-header-actions">
+              <span className={`u-count-badge${pending.length === 0 ? ' zero' : ''}`}>
+                {isLoading ? '—' : pending.length === 0
+                  ? 'All clear'
+                  : `${pending.length} pending`
+                }
+              </span>
             </div>
           </div>
+
+          {/* ── Grid ── */}
+          {isLoading ? (
+            <div className="approvals-grid">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <ApprovalSkeleton key={i} />
+              ))}
+            </div>
+          ) : pending.length > 0 ? (
+            <div className="approvals-grid">
+              {pending.map((member) => (
+                <ApprovalCard
+                  key={member._id}
+                  member={member}
+                  onApprove={handleApprove}
+                  onReject={setRejectTarget}
+                  actionId={actionId}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="u-empty">
+              <div className="u-empty-icon">
+                <CheckCircleIcon />
+              </div>
+              <div className="u-empty-title">All caught up!</div>
+              <div className="u-empty-desc">
+                No pending member registrations right now.
+                New requests will appear here.
+              </div>
+            </div>
+          )}
+
         </div>
+      </div>
+
+      {/* ── Reject Modal ── */}
+      {rejectTarget && (
+        <RejectModal
+          member={rejectTarget}
+          onClose={() => setRejectTarget(null)}
+          onConfirm={handleRejectConfirm}
+          loading={actionId === rejectTarget._id}
+        />
       )}
     </DashboardShell>
   )

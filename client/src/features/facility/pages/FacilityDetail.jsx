@@ -1,24 +1,50 @@
-﻿
-import { useState, useEffect } from 'react'
-import { useParams, Link }     from 'react-router-dom'
-import DashboardShell          from '../../../components/layout/DashboardShell'
+﻿import { useState, useEffect }  from 'react'
+import { useParams, Link }      from 'react-router-dom'
+import DashboardShell           from '../../../components/layout/DashboardShell'
 import axiosInstance            from '../../../services/axiosInstance'
+import {
+  getFacilityIcon,
+  ArrowLeftIcon, ArrowRightIcon,
+  CapacityIcon, ClockIcon, CalendarIcon, PricingIcon,
+} from '../components/FacilityIcons.jsx'
 import '../facility.styles.css'
 
-const FACILITY_ICONS = {
-  futsal: '⚽', gym: '🏋️', swimming: '🏊', cardio: '🏃', zumba: '💃',
-}
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const DetailSkeleton = () => (
+  <div style={{ padding: '32px', maxWidth: 900, margin: '0 auto' }}>
+    <div className="f-skeleton" style={{ width: 120, height: 14, marginBottom: 24, borderRadius: 7 }} />
+    <div className="facility-detail-hero">
+      <div className="f-skeleton" style={{ aspectRatio: '4/3', borderRadius: 12, width: '100%' }} />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="f-skeleton" style={{ width: 80, height: 24, borderRadius: 100 }} />
+        <div className="f-skeleton" style={{ width: '70%', height: 28 }} />
+        <div className="f-skeleton" style={{ width: '100%', height: 13 }} />
+        <div className="f-skeleton" style={{ width: '85%', height: 13 }} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1 }}>
+          {[0,1,2,3].map((i) => (
+            <div key={i} className="f-skeleton" style={{ height: 56 }} />
+          ))}
+        </div>
+        <div className="f-skeleton" style={{ width: '100%', height: 48, borderRadius: 10 }} />
+      </div>
+    </div>
+  </div>
+)
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const FacilityDetail = () => {
-  const { id }                        = useParams()
-  const [facility, setFacility]       = useState(null)
-  const [isLoading, setIsLoading]     = useState(true)
+  const { id }              = useParams()
+  const [facility, setFacility] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [imgIndex, setImgIndex]   = useState(0)
 
   useEffect(() => {
     const fetchFacility = async () => {
       try {
-        const response = await axiosInstance.get('/facilities/' + id)
-        setFacility(response.data?.data)
+        const res = await axiosInstance.get(`/facilities/${id}`)
+        setFacility(res.data?.data)
       } catch {
         setFacility(null)
       } finally {
@@ -31,9 +57,7 @@ const FacilityDetail = () => {
   if (isLoading) {
     return (
       <DashboardShell>
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
-        </div>
+        <DetailSkeleton />
       </DashboardShell>
     )
   }
@@ -41,111 +65,177 @@ const FacilityDetail = () => {
   if (!facility) {
     return (
       <DashboardShell>
-        <div className="empty-state card">
-          <div className="empty-state-icon">❌</div>
-          <h3 style={{ color: 'var(--color-text)' }}>Facility not found</h3>
-          <Link to="/member/facilities" className="btn btn-primary btn-sm mt-4">
-            Back to Facilities
-          </Link>
+        <div style={{ padding: '32px' }}>
+          <div className="f-empty-state">
+            <div className="f-empty-icon">
+              <CapacityIcon />
+            </div>
+            <div className="f-empty-title">Facility not found</div>
+            <div className="f-empty-desc">
+              This facility may have been removed or is unavailable.
+            </div>
+            <Link
+              to="/member/facilities"
+              className="f-btn f-btn-ghost"
+              style={{ marginTop: 16, height: 36 }}
+            >
+              <ArrowLeftIcon />
+              Back to Facilities
+            </Link>
+          </div>
         </div>
       </DashboardShell>
     )
   }
 
+  const Icon   = getFacilityIcon(facility.type)
+  const images = facility.images ?? []
+  const slotMin = facility.slotDurationMinutes
+    ?? facility.sessionDurationMinutes
+    ?? 60
+
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">{facility.name}</h1>
-        <Link
-          to={'/member/book?facility=' + facility._id}
-          className="btn btn-primary"
-        >
-          Book Now
+      <div className="facility-detail-wrap" style={{ padding: '32px', maxWidth: 900, margin: '0 auto' }}>
+
+        {/* ── Back ── */}
+        <Link to="/member/facilities" className="facility-detail-back">
+          <ArrowLeftIcon />
+          All Facilities
         </Link>
-      </div>
 
-      <div className="facility-detail-header">
-        <div className="facility-detail-image">
-          {facility.images?.[0] ? (
-            <img src={facility.images[0]} alt={facility.name} />
-          ) : (
-            FACILITY_ICONS[facility.type] ?? '🏟️'
-          )}
-        </div>
+        {/* ── Hero Grid ── */}
+        <div className="facility-detail-hero">
 
-        <div className="facility-detail-info">
-          <span className="facility-detail-type">{facility.type}</span>
-
-          {facility.description && (
-            <p className="text-muted mb-4">{facility.description}</p>
-          )}
-
-          <div className="facility-info-grid">
-            <div className="facility-info-item">
-              <span className="facility-info-label">Capacity</span>
-              <span className="facility-info-value">{facility.capacity} people</span>
-            </div>
-            <div className="facility-info-item">
-              <span className="facility-info-label">Slot Duration</span>
-              <span className="facility-info-value">
-                {facility.slotDurationMinutes ?? facility.sessionDurationMinutes ?? 60} minutes
-              </span>
-            </div>
-            <div className="facility-info-item">
-              <span className="facility-info-label">Advance Booking</span>
-              <span className="facility-info-value">{facility.advanceBookingDays ?? 7} days</span>
-            </div>
-            <div className="facility-info-item">
-              <span className="facility-info-label">Cancellation</span>
-              <span className="facility-info-value">{facility.cancellationHours ?? 2} hours before</span>
-            </div>
+          {/* Image */}
+          <div className="facility-detail-image">
+            {images.length > 0 ? (
+              <img
+                src={images[imgIndex]}
+                alt={facility.name}
+                loading="lazy"
+              />
+            ) : (
+              <Icon />
+            )}
           </div>
 
-          {/* Pricing */}
-          {facility.pricingTiers?.length > 0 && (
-            <div className="mt-4">
-              <span className="facility-info-label">Pricing Tiers</span>
-              <div className="flex flex-gap-3 mt-4" style={{ flexWrap: 'wrap' }}>
-                {facility.pricingTiers.map((tier, index) => (
-                  <div key={index} className="card" style={{ padding: '12px 16px', minWidth: '120px' }}>
-                    <div className="text-xs text-muted font-medium">{tier.label}</div>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--color-primary-light)' }}>
-                      Rs. {tier.price}
-                    </div>
-                    <div className="text-xs text-muted">{tier.from} – {tier.to}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Info */}
+          <div className="facility-detail-info">
+            <span className="facility-detail-type-badge">
+              <Icon />
+              {facility.type}
+            </span>
 
-          {facility.dayPassPrice && (
-            <div className="mt-4">
-              <span className="facility-info-label">Day Pass</span>
-              <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--color-primary-light)', marginTop: '4px' }}>
-                Rs. {facility.dayPassPrice}
-              </div>
-            </div>
-          )}
+            <h1 className="facility-detail-title">{facility.name}</h1>
 
-          {facility.ticketPricing?.length > 0 && (
-            <div className="mt-4">
-              <span className="facility-info-label">Ticket Pricing</span>
-              <div className="flex flex-gap-3 mt-4" style={{ flexWrap: 'wrap' }}>
-                {facility.ticketPricing.map((ticket, index) => (
-                  <div key={index} className="card" style={{ padding: '12px 16px', minWidth: '100px' }}>
-                    <div className="text-xs text-muted font-medium" style={{ textTransform: 'capitalize' }}>
-                      {ticket.category}
-                    </div>
-                    <div style={{ fontSize: '18px', fontWeight: 700, color: 'var(--color-primary-light)' }}>
-                      Rs. {ticket.price}
-                    </div>
-                  </div>
-                ))}
+            {facility.description && (
+              <p className="facility-detail-desc">{facility.description}</p>
+            )}
+
+            {/* Info Grid */}
+            <div className="facility-info-grid">
+              <div className="facility-info-item">
+                <span className="facility-info-label">Capacity</span>
+                <span className="facility-info-value">{facility.capacity} people</span>
+              </div>
+              <div className="facility-info-item">
+                <span className="facility-info-label">Slot Duration</span>
+                <span className="facility-info-value">{slotMin} min</span>
+              </div>
+              <div className="facility-info-item">
+                <span className="facility-info-label">Book in Advance</span>
+                <span className="facility-info-value">
+                  Up to {facility.advanceBookingDays ?? 7} days
+                </span>
+              </div>
+              <div className="facility-info-item">
+                <span className="facility-info-label">Cancellation</span>
+                <span className="facility-info-value">
+                  {facility.cancellationHours ?? 2}h before
+                </span>
               </div>
             </div>
-          )}
+
+            {/* Book CTA */}
+            <Link
+              to={`/member/book?facility=${facility._id}`}
+              className="facility-book-cta"
+            >
+              Book Now
+              <ArrowRightIcon />
+            </Link>
+          </div>
         </div>
+
+        {/* ── Pricing Section ── */}
+        {(facility.pricingTiers?.length > 0 ||
+          facility.dayPassPrice ||
+          facility.ticketPricing?.length > 0) && (
+          <div className="facility-pricing-section" style={{ marginBottom: 24 }}>
+            <div className="facility-pricing-header">
+              <span className="facility-pricing-title">Pricing</span>
+            </div>
+
+            {/* Slot pricing tiers */}
+            {facility.pricingTiers?.length > 0 && (
+              <div className="facility-pricing-grid">
+                {facility.pricingTiers.map((tier, i) => (
+                  <div key={i} className="facility-pricing-cell">
+                    <span className="pricing-cell-label">{tier.label || 'Standard'}</span>
+                    {tier.from && tier.to && (
+                      <span className="pricing-cell-time">
+                        {tier.from} – {tier.to}
+                      </span>
+                    )}
+                    <span className="pricing-cell-price">
+                      Rs. {(tier.price).toLocaleString()}
+                    </span>
+                    <span className="pricing-cell-unit">per slot</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Day pass */}
+            {facility.dayPassPrice && (
+              <div className="facility-pricing-grid">
+                <div className="facility-pricing-cell">
+                  <span className="pricing-cell-label">Day Pass</span>
+                  <span className="pricing-cell-price">
+                    Rs. {facility.dayPassPrice.toLocaleString()}
+                  </span>
+                  <span className="pricing-cell-unit">unlimited access</span>
+                </div>
+              </div>
+            )}
+
+            {/* Ticket pricing (swimming) */}
+            {facility.ticketPricing?.length > 0 && (
+              <div className="facility-pricing-grid">
+                {facility.ticketPricing.map((ticket, i) => (
+                  <div key={i} className="facility-pricing-cell">
+                    <span className="pricing-cell-label">{ticket.category}</span>
+                    <span className="pricing-cell-price">
+                      Rs. {ticket.price.toLocaleString()}
+                    </span>
+                    <span className="pricing-cell-unit">per entry</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Bottom Book CTA ── */}
+        <Link
+          to={`/member/book?facility=${facility._id}`}
+          className="facility-book-cta"
+        >
+          Book {facility.name}
+          <ArrowRightIcon />
+        </Link>
+
       </div>
     </DashboardShell>
   )

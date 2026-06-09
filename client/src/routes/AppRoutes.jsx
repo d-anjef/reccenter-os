@@ -1,41 +1,54 @@
 // client/src/routes/AppRoutes.jsx
 
-import { Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect, useState }     from 'react'
-import MainAppRoutes               from './MainAppRoutes'
-import TenantAppRoutes             from './TenantAppRoutes'
+import MainAppRoutes   from './MainAppRoutes'
+import TenantAppRoutes from './TenantAppRoutes'
+
+const isTenantOnlyRoute = (path) => {
+  return path.startsWith('/staff')
+      || path.startsWith('/member')
+      || path.startsWith('/tenant-auth') // ✅ Lock to tenant view
+}
+
+const isMainOnlyRoute = (path) => {
+  return path.startsWith('/admin')
+      || path.startsWith('/owner')
+      || path.startsWith('/impersonate')
+      || path.startsWith('/auth') // ✅ Lock to main view
+}
 
 const getHostType = () => {
   const host = window.location.hostname
+  const port = window.location.port
+  const path = window.location.pathname
 
-  // localhost dev
-  if (host === 'localhost' || host === '127.0.0.1') {
-    // Check query param for dev testing
-    // ?tenant=taukhel → simulate tenant
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('tenant')) return 'tenant'
-    return 'main'
-  }
-
-  // reccenteros.com or www.reccenteros.com → main app
-  if (host === 'reccenteros.com' || host === 'www.reccenteros.com') {
-    return 'main'
-  }
-
-  // *.reccenteros.com → tenant app
-  if (host.endsWith('.reccenteros.com')) {
+  if (host !== 'localhost' && host !== '127.0.0.1') {
+    if (host === 'reccenteros.com' || host === 'www.reccenteros.com') return 'main'
     return 'tenant'
   }
 
-  // Custom domain (e.g. taukhelrecreation.com) → tenant app
-  return 'tenant'
+  if (port === '3001') return 'main'
+  if (isMainOnlyRoute(path)) return 'main'
+  if (isTenantOnlyRoute(path)) return 'tenant'
+
+  const params    = new URLSearchParams(window.location.search)
+  const fromQuery = params.get('tenant')
+  if (fromQuery) {
+    sessionStorage.setItem('tenantSlug', fromQuery)
+    localStorage .setItem('tenantSlug', fromQuery)
+    return 'tenant'
+  }
+
+  if (sessionStorage.getItem('tenantSlug') || localStorage.getItem('tenantSlug')) {
+    return 'tenant'
+  }
+
+  return 'main'
 }
 
 const AppRoutes = () => {
-  const [hostType] = useState(() => getHostType())
-
+  const hostType = getHostType()
   if (hostType === 'tenant') return <TenantAppRoutes />
   return <MainAppRoutes />
 }
 
-export default AppRoutes
+export default AppRoutes;

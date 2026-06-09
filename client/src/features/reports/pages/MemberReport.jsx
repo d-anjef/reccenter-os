@@ -1,27 +1,40 @@
 ﻿import { useState, useEffect } from 'react'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid,
+  Tooltip, ResponsiveContainer,
 } from 'recharts'
-import DashboardShell         from '../../../components/layout/DashboardShell'
-import ReportDateFilter       from '../components/ReportDateFilter'
-import axiosInstance           from '../../../services/axiosInstance'
+import DashboardShell    from '../../../components/layout/DashboardShell'
+import ReportDateFilter  from '../components/ReportDateFilter'
+import { CountTooltip }  from '../components/ReportTooltip'
+import { UsersIcon, EmptyChartIcon } from '../components/ReportIcons'
+import axiosInstance     from '../../../services/axiosInstance'
 import '../reports.styles.css'
 
 const getDefaultDates = () => {
   const to   = new Date()
   const from = new Date()
   from.setMonth(from.getMonth() - 6)
-  return { from: from.toISOString().split('T')[0], to: to.toISOString().split('T')[0] }
+  return {
+    from: from.toISOString().split('T')[0],
+    to  : to.toISOString().split('T')[0],
+  }
 }
+
+const NoData = ({ label }) => (
+  <div className="report-no-data">
+    <div className="report-no-data-icon"><EmptyChartIcon /></div>
+    <div className="report-no-data-title">No data</div>
+    <div className="report-no-data-desc">{label}</div>
+  </div>
+)
 
 const MemberReport = () => {
   const defaults = getDefaultDates()
 
-  const [from, setFrom]         = useState(defaults.from)
-  const [to, setTo]             = useState(defaults.to)
-  const [isLoading, setIsLoading] = useState(true)
-  const [data, setData]         = useState({
+  const [from,    setFrom]    = useState(defaults.from)
+  const [to,      setTo]      = useState(defaults.to)
+  const [loading, setLoading] = useState(true)
+  const [data,    setData]    = useState({
     newMembersCount   : 0,
     activeMemberships : 0,
     expiredMemberships: 0,
@@ -29,153 +42,156 @@ const MemberReport = () => {
   })
 
   useEffect(() => {
-    const fetchReport = async () => {
-      setIsLoading(true)
-      try {
-        const response = await axiosInstance.get('/reports/members', {
-          params: { from, to },
-        })
-        setData(response.data?.data ?? {
-          newMembersCount: 0, activeMemberships: 0,
-          expiredMemberships: 0, membersByMonth: [],
-        })
-      } catch {
-        setData({
-          newMembersCount: 0, activeMemberships: 0,
-          expiredMemberships: 0, membersByMonth: [],
-        })
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    fetchReport()
+    setLoading(true)
+    axiosInstance.get('/reports/members', { params: { from, to } })
+      .then((res) => setData(res.data?.data ?? data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
   }, [from, to])
 
-  const monthlyChartData = data.membersByMonth.map((item) => ({
-    month: item._id,
-    count: item.count,
+  const monthlyData = data.membersByMonth.map((d) => ({
+    month: d._id,
+    count: d.count,
   }))
 
-  const churnRate = data.activeMemberships + data.expiredMemberships > 0
-    ? ((data.expiredMemberships / (data.activeMemberships + data.expiredMemberships)) * 100).toFixed(1)
-    : 0
+  const total    = data.activeMemberships + data.expiredMemberships
+  const churnPct = total > 0
+    ? ((data.expiredMemberships / total) * 100).toFixed(1)
+    : '0.0'
+
+  const BREAKDOWN = [
+    {
+      label: 'Active Memberships',
+      value: data.activeMemberships,
+      pct  : total > 0 ? Math.round((data.activeMemberships / total) * 100) : 0,
+      color: '#16a34a',
+    },
+    {
+      label: 'Expired',
+      value: data.expiredMemberships,
+      pct  : total > 0 ? Math.round((data.expiredMemberships / total) * 100) : 0,
+      color: '#dc2626',
+    },
+    {
+      label: 'New Signups (Period)',
+      value: data.newMembersCount,
+      pct  : null,
+      color: '#2563eb',
+    },
+  ]
 
   return (
     <DashboardShell>
-      <div className="page-header">
-        <h1 className="page-title">Member Report</h1>
-      </div>
+      <div className="rp-root">
+        <div className="rp-page">
 
-      <ReportDateFilter
-        from={from}
-        to={to}
-        onFromChange={setFrom}
-        onToChange={setTo}
-      />
+          <div className="rp-header">
+            <div className="rp-header-left">
+              <span className="rp-eyebrow">Reports</span>
+              <h1 className="rp-title">Member Report</h1>
+            </div>
+          </div>
 
-      {isLoading ? (
-        <div className="flex-center p-8">
-          <div className="spinner spinner-primary" style={{ width: 32, height: 32 }} />
+          <ReportDateFilter
+            from={from} to={to}
+            onFromChange={setFrom} onToChange={setTo}
+          />
+
+          {loading ? (
+            <div className="rp-loading"><div className="rp-spinner" /></div>
+          ) : (
+            <>
+              {/* KPIs */}
+              <div className="report-summary-grid">
+                <div className="report-summary-item">
+                  <div className="report-summary-label">New Members</div>
+                  <div className="report-summary-value">{data.newMembersCount}</div>
+                </div>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Active Memberships</div>
+                  <div className="report-summary-value">{data.activeMemberships}</div>
+                </div>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Expired</div>
+                  <div className="report-summary-value">{data.expiredMemberships}</div>
+                </div>
+                <div className="report-summary-item">
+                  <div className="report-summary-label">Churn Rate</div>
+                  <div className="report-summary-value">{churnPct}%</div>
+                </div>
+              </div>
+
+              {/* Monthly Signups */}
+              <div className="report-chart-card">
+                <div className="report-chart-title">Member Signups Over Time</div>
+                {monthlyData.length > 0 ? (
+                  <div className="report-chart-wrapper">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={monthlyData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                        <XAxis
+                          dataKey="month"
+                          stroke="#d1d1d1"
+                          fontSize={11}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          stroke="#d1d1d1"
+                          fontSize={10}
+                          tickLine={false}
+                          allowDecimals={false}
+                        />
+                        <Tooltip content={<CountTooltip />} />
+                        <Bar
+                          dataKey="count"
+                          name="New Members"
+                          fill="#0a0a0a"
+                          radius={[4, 4, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <NoData label="No signup data for this period" />
+                )}
+              </div>
+
+              {/* Membership Breakdown */}
+              <div className="report-chart-card">
+                <div className="report-chart-title">Membership Status</div>
+                <div className="report-breakdown-list">
+                  {BREAKDOWN.map((item) => (
+                    <div key={item.label} className="report-bar-row">
+                      <div className="report-bar-header">
+                        <div className="report-breakdown-left">
+                          <div
+                            className="report-breakdown-dot"
+                            style={{ background: item.color }}
+                          />
+                          <span className="report-breakdown-label">{item.label}</span>
+                        </div>
+                        <span className="report-breakdown-value">{item.value}</span>
+                      </div>
+                      {item.pct !== null && (
+                        <div className="report-bar-track">
+                          <div
+                            className="report-bar-fill"
+                            style={{
+                              width     : `${item.pct}%`,
+                              background: item.color,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
         </div>
-      ) : (
-        <>
-          {/* Summary */}
-          <div className="report-summary-grid">
-            <div className="report-summary-item">
-              <div className="report-summary-label">New Members</div>
-              <div className="report-summary-value" style={{ color: 'var(--color-success)' }}>
-                {data.newMembersCount}
-              </div>
-            </div>
-            <div className="report-summary-item">
-              <div className="report-summary-label">Active Memberships</div>
-              <div className="report-summary-value" style={{ color: 'var(--color-primary-light)' }}>
-                {data.activeMemberships}
-              </div>
-            </div>
-            <div className="report-summary-item">
-              <div className="report-summary-label">Expired</div>
-              <div className="report-summary-value" style={{ color: 'var(--color-danger)' }}>
-                {data.expiredMemberships}
-              </div>
-            </div>
-            <div className="report-summary-item">
-              <div className="report-summary-label">Churn Rate</div>
-              <div className="report-summary-value">
-                {churnRate}%
-              </div>
-            </div>
-          </div>
-
-          {/* Monthly Signups Chart */}
-          <div className="report-chart-card">
-            <div className="report-chart-title">Member Signups Over Time</div>
-            {monthlyChartData.length > 0 ? (
-              <div className="report-chart-wrapper">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlyChartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#273449" />
-                    <XAxis
-                      dataKey="month"
-                      stroke="#475569"
-                      fontSize={11}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      stroke="#475569"
-                      fontSize={11}
-                      tickLine={false}
-                      allowDecimals={false}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: 'var(--color-surface)',
-                        border: '1px solid var(--color-border)',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                      }}
-                    />
-                    <Bar dataKey="count" name="New Members" fill="#14b8a6" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            ) : (
-              <div className="report-no-data">
-                <div className="report-no-data-icon">👥</div>
-                <p>No member signup data for this period</p>
-              </div>
-            )}
-          </div>
-
-          {/* Membership Breakdown */}
-          <div className="report-chart-card">
-            <div className="report-chart-title">Membership Status Breakdown</div>
-            <div className="report-breakdown-list">
-              <div className="report-breakdown-item">
-                <div className="flex items-center" style={{ gap: '8px' }}>
-                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--color-success)' }} />
-                  <span className="report-breakdown-label">Active Memberships</span>
-                </div>
-                <span className="report-breakdown-value">{data.activeMemberships}</span>
-              </div>
-              <div className="report-breakdown-item">
-                <div className="flex items-center" style={{ gap: '8px' }}>
-                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--color-danger)' }} />
-                  <span className="report-breakdown-label">Expired Memberships</span>
-                </div>
-                <span className="report-breakdown-value">{data.expiredMemberships}</span>
-              </div>
-              <div className="report-breakdown-item">
-                <div className="flex items-center" style={{ gap: '8px' }}>
-                  <div style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--color-primary-light)' }} />
-                  <span className="report-breakdown-label">New Signups (Period)</span>
-                </div>
-                <span className="report-breakdown-value">{data.newMembersCount}</span>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      </div>
     </DashboardShell>
   )
 }

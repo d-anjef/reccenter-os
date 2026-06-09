@@ -1,230 +1,466 @@
-// client/src/features/billing/pages/OwnerBilling.jsx
-
 import { useEffect, useState, useCallback } from 'react'
-import DashboardShell           from '../../../components/layout/DashboardShell'
-import { subscriptionApi }      from '../services/subscription.api'
-import { upgradeRequestApi }    from '../services/upgradeRequest.api'
-import DomainSetup              from '../components/DomainSetup'
-import UpgradePlanModal         from '../components/UpgradePlanModal'
-import UpgradeRequestsList      from '../components/UpgradeRequestsList'
+import DashboardShell        from '../../../components/layout/DashboardShell'
+import { subscriptionApi }   from '../services/subscription.api'
+import { upgradeRequestApi } from '../services/upgradeRequest.api'
+import DomainSetup           from '../components/DomainSetup'
+import UpgradePlanModal      from '../components/UpgradePlanModal'
+import UpgradeRequestsList   from '../components/UpgradeRequestsList'
+import { useAuth } from '../../../context/AuthContext' 
+import {
+  CreditCardIcon, AlertIcon, InfoIcon, CheckCircleIcon,
+  XCircleIcon, ArrowUpIcon, ReceiptIcon, DownloadIcon,
+  ClockIcon, CheckSmallIcon,
+} from '../components/BillingIcons'
 import '../billing.styles.css'
 
-const STATUS_COLORS = {
-  trialing:  '#f59e0b',
-  active:    '#22c55e',
-  overdue:   '#f97316',
-  suspended: '#ef4444',
-  cancelled: '#94a3b8',
-}
+// ─── Config ───────────────────────────────────────────────────────────────────
 
 const PLAN_PRICES = {
-  trial: 0, starter: 3000, pro: 7000, enterprise: 15000,
+  trial     : 0,
+  starter   : 3000,
+  pro       : 7000,
+  enterprise: 15000,
 }
 
 const PLAN_FEATURES = {
-  trial:      ['2 Facilities', '3 Staff', 'No Analytics', 'No Custom Domain'],
-  starter:    ['3 Facilities', '5 Staff', 'No Analytics', 'No Custom Domain'],
-  pro:        ['10 Facilities', '15 Staff', '✅ Analytics', '✅ Custom Domain'],
-  enterprise: ['Unlimited Facilities', 'Unlimited Staff', '✅ Analytics', '✅ Custom Domain'],
+  trial: [
+    { label: '2 Facilities',      included: true  },
+    { label: '3 Staff members',   included: true  },
+    { label: 'Analytics',         included: false },
+    { label: 'Custom Domain',     included: false },
+    { label: 'Priority Support',  included: false },
+  ],
+  starter: [
+    { label: '3 Facilities',      included: true  },
+    { label: '5 Staff members',   included: true  },
+    { label: 'Analytics',         included: false },
+    { label: 'Custom Domain',     included: false },
+    { label: 'Priority Support',  included: false },
+  ],
+  pro: [
+    { label: '10 Facilities',     included: true },
+    { label: '15 Staff members',  included: true },
+    { label: 'Analytics',         included: true },
+    { label: 'Custom Domain',     included: true },
+    { label: 'Priority Support',  included: true },
+  ],
+  enterprise: [
+    { label: 'Unlimited Facilities', included: true },
+    { label: 'Unlimited Staff',      included: true },
+    { label: 'Analytics',            included: true },
+    { label: 'Custom Domain',        included: true },
+    { label: 'Dedicated Support',    included: true },
+  ],
 }
 
-export default function OwnerBilling() {
-  const [sub, setSub]                   = useState(null)
-  const [requests, setRequests]         = useState([])
-  const [loading, setLoading]           = useState(true)
-  const [error, setError]               = useState(null)
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+const STATUS_CLASS = {
+  trialing : 'b-status-trialing',
+  active   : 'b-status-active',
+  overdue  : 'b-status-overdue',
+  suspended: 'b-status-suspended',
+  cancelled: 'b-status-cancelled',
+}
 
-  const loadData = useCallback(async () => {
+const fmtDate = (d) =>
+  d ? new Date(d).toLocaleDateString('en-NP', {
+    year: 'numeric', month: 'long', day: 'numeric',
+  }) : '—'
+
+// ─── Alert Component ──────────────────────────────────────────────────────────
+
+const BillingAlert = ({ type, icon: Icon, title, desc, children }) => (
+  <div className={`billing-alert ${type}`}>
+    <div className="billing-alert-icon">
+      <Icon />
+    </div>
+    <div className="billing-alert-body">
+      {title && <div className="billing-alert-title">{title}</div>}
+      {desc  && <div className="billing-alert-desc">{desc}</div>}
+      {children}
+    </div>
+  </div>
+)
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const BillingSkeleton = () => (
+  <div className="billing-page">
+    <div className="billing-header">
+      <div className="billing-header-left">
+        <div className="b-skeleton" style={{ width: 80,  height: 11 }} />
+        <div className="b-skeleton" style={{ width: 200, height: 26, marginTop: 6 }} />
+      </div>
+    </div>
+    <div className="billing-plan-card">
+      <div className="billing-plan-top">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="b-skeleton" style={{ width: 160, height: 24 }} />
+          <div className="b-skeleton" style={{ width: 80,  height: 20, borderRadius: 100 }} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+          <div className="b-skeleton" style={{ width: 120, height: 32 }} />
+          <div className="b-skeleton" style={{ width: 60,  height: 13 }} />
+        </div>
+      </div>
+      <div className="billing-plan-features">
+        {[0,1,2,3].map((i) => (
+          <div key={i} className="billing-feature-cell">
+            <div className="b-skeleton" style={{ width: 14, height: 14, borderRadius: 4 }} />
+            <div className="b-skeleton" style={{ width: `${60 + (i % 2) * 30}%`, height: 13 }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+)
+
+// ─── Invoice Badge ────────────────────────────────────────────────────────────
+
+const InvBadge = ({ status }) => {
+  const cls = {
+    paid   : 'b-inv-paid',
+    pending: 'b-inv-pending',
+    overdue: 'b-inv-overdue',
+  }[status] ?? 'b-inv-pending'
+
+  return <span className={`b-inv-badge ${cls}`}>{status}</span>
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+export default function OwnerBilling() {
+  const [sub, setSub]           = useState(null)
+  const [requests, setRequests] = useState([])
+  const [loading, setLoading]   = useState(true)
+  const [error, setError]       = useState(null)
+  const [showUpgrade, setShowUpgrade] = useState(false)
+
+const { refreshUser } = useAuth()
+const loadData = useCallback(async () => {
+    setLoading(true)
     try {
       const [subData, reqData] = await Promise.all([
-        subscriptionApi.getMine(),
-        upgradeRequestApi.getMine().catch(() => []),
+        subscriptionApi.getMine(),                  
+        upgradeRequestApi.getMine().catch(() => []), 
       ])
+
       setSub(subData)
-      setRequests(reqData || [])
+      setRequests(Array.isArray(reqData) ? reqData : [])
       setError(null)
+
+    
+      await refreshUser()
+
     } catch (err) {
+      console.error('[Billing] loadData failed:', err)
       setError(err?.response?.data?.message || 'Failed to load billing info.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [refreshUser])
 
   useEffect(() => { loadData() }, [loadData])
 
-  const hasPendingRequest = requests.some((r) => r.status === 'pending')
-  const canUpgrade = sub && sub.plan !== 'enterprise' && !hasPendingRequest
+  useEffect(() => { loadData() }, [loadData])
 
+  // ── Loading ──
   if (loading) {
     return (
       <DashboardShell>
-        <div className="billing-loading">Loading billing info...</div>
+        <div className="billing-root">
+          <div className="billing-loading">
+            <div className="b-spinner" />
+            <span className="billing-loading-text">Loading billing info…</span>
+          </div>
+        </div>
       </DashboardShell>
     )
   }
 
+  // ── Error ──
   if (error) {
     return (
       <DashboardShell>
-        <div className="billing-page">
-          <h1>Billing &amp; Subscription</h1>
-          <div className="billing-alert danger">⚠ {error}</div>
+        <div className="billing-root">
+          <div className="billing-page">
+            <div className="billing-header">
+              <div className="billing-header-left">
+                <span className="billing-eyebrow">Account</span>
+                <h1 className="billing-title">Billing & Subscription</h1>
+              </div>
+            </div>
+            <BillingAlert
+              type="danger"
+              icon={XCircleIcon}
+              title="Failed to load"
+              desc={error}
+            />
+          </div>
         </div>
       </DashboardShell>
     )
   }
 
+  // ── No sub ──
   if (!sub) {
     return (
       <DashboardShell>
-        <div className="billing-page">
-          <h1>Billing &amp; Subscription</h1>
-          <div className="billing-alert warning">
-            No subscription found. Contact{' '}
-            <a href="mailto:support@reccenter.app">support@reccenter.app</a>.
+        <div className="billing-root">
+          <div className="billing-page">
+            <div className="billing-header">
+              <div className="billing-header-left">
+                <span className="billing-eyebrow">Account</span>
+                <h1 className="billing-title">Billing & Subscription</h1>
+              </div>
+            </div>
+            <BillingAlert
+              type="warning"
+              icon={AlertIcon}
+              title="No subscription found"
+            >
+              <span className="billing-alert-desc">
+                Contact{' '}
+                <a href="mailto:support@reccenter.app"
+                  style={{ color: 'inherit', fontWeight: 600 }}>
+                  support@reccenter.app
+                </a>{' '}
+                to get started.
+              </span>
+            </BillingAlert>
           </div>
         </div>
       </DashboardShell>
     )
   }
 
-  const planKey = sub.plan || 'trial'
-  const price   = PLAN_PRICES[planKey] ?? 0
-  const features = PLAN_FEATURES[planKey] || []
+  const planKey         = sub.plan || 'trial'
+  const price           = PLAN_PRICES[planKey] ?? 0
+  const features        = PLAN_FEATURES[planKey] || []
+  const hasPending      = requests.some((r) => r.status === 'pending')
+  const canUpgrade      = sub.plan !== 'enterprise' && !hasPending
+  const statusClass     = STATUS_CLASS[sub.status] ?? ''
 
   return (
     <DashboardShell>
-      <div className="billing-page">
-        <h1>Billing &amp; Subscription</h1>
+      <div className="billing-root">
+        <div className="billing-page">
 
-        {/* Status Banners */}
-        {sub.status === 'overdue' && (
-          <div className="billing-alert warning">
-            ⚠ Payment overdue. <strong>{sub.graceDaysRemaining} days</strong> until suspension.
+          {/* ── Header ── */}
+          <div className="billing-header">
+            <div className="billing-header-left">
+              <span className="billing-eyebrow">Account</span>
+              <h1 className="billing-title">Billing & Subscription</h1>
+              <p className="billing-subtitle">
+                Manage your plan, payments, and invoices
+              </p>
+            </div>
           </div>
-        )}
-        {sub.status === 'suspended' && (
-          <div className="billing-alert danger">
-            ⛔ Your center has been suspended. Contact support@reccenter.app.
-          </div>
-        )}
-        {sub.status === 'trialing' && (
-          <div className="billing-alert info">
-            🎉 Free trial active — <strong>{sub.trialDaysRemaining ?? 0} days</strong> remaining.
-          </div>
-        )}
 
-        {/* Current Plan Card */}
-        <div className="billing-card">
-          <div className="billing-plan-header">
-            <div>
-              <h2 style={{ textTransform: 'capitalize' }}>{planKey} Plan</h2>
-              {sub.status && (
-                <span
-                  className="billing-status-badge"
-                  style={{
-                    background: (STATUS_COLORS[sub.status] || '#999') + '22',
-                    color:      STATUS_COLORS[sub.status] || '#999',
-                  }}
-                >
-                  {sub.status}
+          {/* ── Status Alerts ── */}
+          {sub.status === 'trialing' && (
+            <BillingAlert
+              type="info"
+              icon={InfoIcon}
+              title="Free trial active"
+              desc={`${sub.trialDaysRemaining ?? 0} days remaining — upgrade anytime to keep access.`}
+            />
+          )}
+          {sub.status === 'overdue' && (
+            <BillingAlert
+              type="warning"
+              icon={AlertIcon}
+              title="Payment overdue"
+              desc={`You have ${sub.graceDaysRemaining} day${sub.graceDaysRemaining === 1 ? '' : 's'} before your center is suspended.`}
+            />
+          )}
+          {sub.status === 'suspended' && (
+            <BillingAlert
+              type="danger"
+              icon={XCircleIcon}
+              title="Center suspended"
+              desc="Contact support@reccenter.app to restore access."
+            />
+          )}
+          {sub.status === 'active' && (
+            <BillingAlert
+              type="success"
+              icon={CheckCircleIcon}
+              title="Subscription active"
+              desc="Your center is running. All features are accessible."
+            />
+          )}
+
+          {/* ── Current Plan Card ── */}
+          <div className="billing-plan-card">
+            {/* Top row */}
+            <div className="billing-plan-top">
+              <div className="billing-plan-left">
+                <div className="billing-plan-name-row">
+                  <span className="billing-plan-name">{planKey} Plan</span>
+                  <span className={`b-status-pill ${statusClass}`}>
+                    {sub.status}
+                  </span>
+                </div>
+                <span className="billing-plan-meta">
+                  {sub.status === 'trialing' && sub.trialEndsAt
+                    ? `Trial ends ${fmtDate(sub.trialEndsAt)}`
+                    : sub.currentPeriodEnd
+                    ? `Renews ${fmtDate(sub.currentPeriodEnd)}`
+                    : 'No renewal date'
+                  }
                 </span>
+              </div>
+
+              <div className="billing-plan-price-block">
+                <span className={`billing-plan-price-amount${price === 0 ? ' free' : ''}`}>
+                  {price === 0 ? 'Free' : `NPR ${price.toLocaleString()}`}
+                </span>
+                {price > 0 && (
+                  <span className="billing-plan-price-period">per month</span>
+                )}
+              </div>
+            </div>
+
+            {/* Features grid */}
+            <div className="billing-plan-features">
+              {features.map((feat) => (
+                <div
+                  key={feat.label}
+                  className={`billing-feature-cell${feat.included ? '' : ' disabled'}`}
+                >
+                  {feat.included
+                    ? <CheckSmallIcon />
+                    : <XCircleIcon />
+                  }
+                  {feat.label}
+                </div>
+              ))}
+            </div>
+
+            {/* Footer */}
+            <div className="billing-plan-footer">
+              {sub.currentPeriodEnd && (
+                <div className="billing-next-date">
+                  <span className="billing-next-label">
+                    {sub.status === 'trialing' ? 'Trial ends' : 'Next billing'}
+                  </span>
+                  <span className="billing-next-value">
+                    {fmtDate(sub.currentPeriodEnd)}
+                  </span>
+                </div>
               )}
-            </div>
-            <div className="billing-plan-price">
-              {price === 0 ? 'Free' : `NPR ${price.toLocaleString()} / month`}
+
+              <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', alignItems: 'center' }}>
+                {hasPending && (
+                  <div className="billing-pending-notice">
+                    <ClockIcon />
+                    Upgrade pending review
+                  </div>
+                )}
+                {canUpgrade && (
+                  <button
+                    className="b-btn b-btn-primary b-btn-lg"
+                    onClick={() => setShowUpgrade(true)}
+                  >
+                    <ArrowUpIcon />
+                    Upgrade Plan
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          <ul className="billing-features">
-            {features.map((f) => <li key={f}>{f}</li>)}
-          </ul>
-
-          {sub.currentPeriodEnd && (
-            <p className="billing-period">
-              Next billing: {new Date(sub.currentPeriodEnd).toLocaleDateString('en-NP')}
-            </p>
-          )}
-          {sub.trialEndsAt && sub.status === 'trialing' && (
-            <p className="billing-period">
-              Trial ends: {new Date(sub.trialEndsAt).toLocaleDateString('en-NP')}
-            </p>
+          {/* ── Upgrade Requests ── */}
+          {requests.length > 0 && (
+            <UpgradeRequestsList
+              requests={requests}
+              onRefresh={loadData}
+            />
           )}
 
-          {/* Upgrade Button */}
-          {canUpgrade && (
-            <button
-              className="billing-upgrade-btn"
-              onClick={() => setShowUpgradeModal(true)}
-            >
-              ⬆ Upgrade Plan
-            </button>
+          {/* ── Custom Domain ── */}
+          {sub.limits?.customDomain && (
+            <DomainSetup />
           )}
 
-          {hasPendingRequest && (
-            <div className="billing-pending-notice">
-              ⏳ You have a pending upgrade request — see below.
+          {/* ── Invoices ── */}
+          {sub.invoices?.length > 0 && (
+            <div className="b-panel">
+              <div className="b-panel-header">
+                <span className="b-panel-title">
+                  <ReceiptIcon />
+                  Invoice History
+                </span>
+                <span className="b-panel-count">
+                  {sub.invoices.length} invoice{sub.invoices.length !== 1 ? 's' : ''}
+                </span>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table className="billing-invoice-table">
+                  <thead>
+                    <tr>
+                      <th>Invoice #</th>
+                      <th>Amount</th>
+                      <th>Period</th>
+                      <th>Status</th>
+                      <th>PDF</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sub.invoices.map((inv) => (
+                      <tr key={inv.invoiceNumber}>
+                        <td>{inv.invoiceNumber}</td>
+                        <td>
+                          <span className="billing-invoice-amount">
+                            NPR {inv.amount?.toLocaleString()}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="billing-invoice-period">
+                            {inv.billingPeriod?.start
+                              ? `${fmtDate(inv.billingPeriod.start)} → ${fmtDate(inv.billingPeriod.end)}`
+                              : '—'
+                            }
+                          </span>
+                        </td>
+                        <td>
+                          <InvBadge status={inv.status} />
+                        </td>
+                        <td>
+                          {inv.downloadUrl ? (
+                            <a
+                              href={inv.downloadUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="billing-pdf-link"
+                            >
+                              <DownloadIcon />
+                              PDF
+                            </a>
+                          ) : (
+                            <span style={{ color: 'var(--b-text-4)', fontSize: 13 }}>—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
+
         </div>
-
-        {/* Upgrade Requests */}
-        <UpgradeRequestsList requests={requests} onRefresh={loadData} />
-
-        {/* Custom Domain */}
-        {sub.limits?.customDomain && <DomainSetup />}
-
-        {/* Invoice History */}
-        {sub.invoices?.length > 0 && (
-          <div className="billing-card">
-            <h3>Invoice History</h3>
-            <table className="billing-table">
-              <thead>
-                <tr>
-                  <th>Invoice #</th>
-                  <th>Amount</th>
-                  <th>Period</th>
-                  <th>Status</th>
-                  <th>Download</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sub.invoices.map((inv) => (
-                  <tr key={inv.invoiceNumber}>
-                    <td>{inv.invoiceNumber}</td>
-                    <td>NPR {inv.amount?.toLocaleString()}</td>
-                    <td>
-                      {inv.billingPeriod?.start
-                        ? `${new Date(inv.billingPeriod.start).toLocaleDateString('en-NP')} → ${new Date(inv.billingPeriod.end).toLocaleDateString('en-NP')}`
-                        : '—'}
-                    </td>
-                    <td>
-                      <span className={`billing-badge ${inv.status}`}>{inv.status}</span>
-                    </td>
-                    <td>
-                      {inv.downloadUrl ? (
-                        <a href={inv.downloadUrl} target="_blank" rel="noreferrer" className="billing-download">
-                          📄 PDF
-                        </a>
-                      ) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Modal */}
-        {showUpgradeModal && (
-          <UpgradePlanModal
-            currentPlan={planKey}
-            onClose={() => setShowUpgradeModal(false)}
-            onSuccess={() => { setShowUpgradeModal(false); loadData() }}
-          />
-        )}
       </div>
+
+      {/* ── Upgrade Modal ── */}
+      {showUpgrade && (
+        <UpgradePlanModal
+          currentPlan={planKey}
+          onClose={() => setShowUpgrade(false)}
+          onSuccess={() => { setShowUpgrade(false); loadData() }}
+        />
+      )}
     </DashboardShell>
   )
 }

@@ -1,189 +1,204 @@
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import DashboardShell from '../../../components/layout/DashboardShell'
-import { getLoyaltyStatusApi } from '../services/booking.api'
-import './LoyaltyRewards.css'
+import { useState, useEffect }  from 'react'
+import { Link }                  from 'react-router-dom'
+import DashboardShell            from '../../../components/layout/DashboardShell'
+import { getLoyaltyStatusApi }   from '../services/booking.api'
+import {
+  StarIcon, TrophyIcon, GiftIcon,
+  AlertIcon, PlusIcon, CalendarIcon,
+} from '../components/BookingIcons'
+import '../booking.styles.css'
+
+// ─── Skeleton ─────────────────────────────────────────────────────────────────
+
+const LoyaltySkeleton = () => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    {[260, 200, 160].map((h, i) => (
+      <div
+        key={i}
+        style={{
+          height        : h,
+          borderRadius  : 16,
+          background    : 'linear-gradient(90deg,#f5f5f5 25%,#fafafa 50%,#f5f5f5 75%)',
+          backgroundSize: '800px 100%',
+          animation     : `bk-shimmer 1.4s ease-in-out ${i * 100}ms infinite`,
+        }}
+      />
+    ))}
+  </div>
+)
+
+// ─── Main Component ───────────────────────────────────────────────────────────
 
 const LoyaltyRewards = () => {
-  const [loyaltyStatus, setLoyaltyStatus] = useState(null)
+  const [data, setData]       = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchLoyaltyStatus()
+    getLoyaltyStatusApi()
+      .then((res) => setData(res.data?.data))
+      .catch(console.error)
+      .finally(() => setLoading(false))
   }, [])
 
-  const fetchLoyaltyStatus = async () => {
-    setLoading(true)
-    try {
-      const response = await getLoyaltyStatusApi()
-      setLoyaltyStatus(response.data.data)
-    } catch (error) {
-      console.error('Failed to fetch loyalty status:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const gamesPlayed = loyaltyStatus?.gamesPlayed || 0
-  const freeAvailable = loyaltyStatus?.freeGamesAvailable || 0
-  const gamesUntilNext = loyaltyStatus?.gamesUntilNextFree ?? (10 - (gamesPlayed % 10))
-  const progressPercent = ((gamesPlayed % 10) / 10) * 100
+  const gamesPlayed    = data?.gamesPlayed         ?? 0
+  const freeAvailable  = data?.freeGamesAvailable  ?? 0
+  const gamesUntilNext = data?.gamesUntilNextFree  ?? (10 - (gamesPlayed % 10))
+  const progress       = ((gamesPlayed % 10) / 10) * 100
+  const currentStreak  = gamesPlayed % 10
 
   return (
     <DashboardShell>
-      <div className="loyalty-page">
-        {/* Header */}
-        <div className="lr-header">
-          <div>
-            <h1 className="lr-title">
-              Loyalty Rewards <span className="lr-star">⭐</span>
-            </h1>
-            <p className="lr-subtitle">Play more, win free games</p>
-          </div>
-          <Link to="/member/book" className="lr-book-btn">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Book a Game
-          </Link>
-        </div>
+      <div className="bk-root">
+        <div className="lr-page">
 
-        {loading ? (
-          <div className="lr-loading">
-            <div className="lr-spinner" />
-            <p>Loading rewards…</p>
+          {/* ── Header ── */}
+          <div className="bk-header">
+            <div className="bk-header-left">
+              <span className="bk-eyebrow">Rewards</span>
+              <h1 className="bk-title">Loyalty Rewards</h1>
+              <p className="bk-subtitle">Play more, earn free games</p>
+            </div>
+            <Link to="/member/book" className="bk-btn bk-btn-primary">
+              <PlusIcon />
+              Book a Game
+            </Link>
           </div>
-        ) : (
-          <>
-            {/* Hero progress card */}
-            <div className="lr-hero-card">
-              <div className="lr-hero-top">
-                <div>
-                  <div className="lr-hero-label">Your Progress</div>
-                  <div className="lr-hero-headline">
-                    {gamesUntilNext === 0
-                      ? "🎉 You've unlocked a free game!"
-                      : `${gamesUntilNext} more game${gamesUntilNext === 1 ? '' : 's'} to your next reward`}
+
+          {loading ? (
+            <LoyaltySkeleton />
+          ) : (
+            <>
+              {/* ── Hero Progress Card ── */}
+              <div className="lr-hero">
+                <div className="lr-hero-top">
+                  <div>
+                    <div className="lr-hero-label">Your Progress</div>
+                    <div className="lr-hero-headline">
+                      {gamesUntilNext === 0
+                        ? "You've unlocked a free game!"
+                        : `${gamesUntilNext} more game${gamesUntilNext === 1 ? '' : 's'} until your next reward`
+                      }
+                    </div>
+                  </div>
+                  <div className="lr-hero-count">
+                    <span className="lr-hero-count-num">{currentStreak}</span>
+                    <span className="lr-hero-count-denom">/ 10</span>
                   </div>
                 </div>
-                <div className="lr-hero-count">
-                  <div className="lr-hero-count-num">{gamesPlayed % 10}</div>
-                  <div className="lr-hero-count-total">/ 10</div>
-                </div>
-              </div>
 
-              <div className="lr-progress-track">
-                <div className="lr-progress-fill" style={{ width: `${progressPercent}%` }} />
-                <div className="lr-progress-dots">
-                  {Array.from({ length: 10 }, (_, i) => (
+                {/* Progress bar */}
+                <div className="lr-progress-wrap">
+                  <div className="lr-progress-track">
                     <div
-                      key={i}
-                      className={`lr-dot ${i < gamesPlayed % 10 ? 'is-done' : ''}`}
+                      className="lr-progress-fill"
+                      style={{ width: `${progress}%` }}
                     />
-                  ))}
+                  </div>
+
+                  {/* Dot indicators */}
+                  <div className="lr-dots">
+                    {Array.from({ length: 10 }, (_, i) => (
+                      <div
+                        key={i}
+                        className={`lr-dot${i < currentStreak ? ' done' : ''}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lr-hero-bottom">
+                  <span>
+                    <strong>{gamesPlayed}</strong> total games played
+                  </span>
+                  <span>
+                    1 free game every <strong>10 sessions</strong>
+                  </span>
                 </div>
               </div>
 
-              <div className="lr-hero-bottom">
-                <span>
-                  <strong>{gamesPlayed}</strong> total games played
-                </span>
-                <span>
-                  Earn <strong>1 free game</strong> every 10 sessions
-                </span>
-              </div>
-            </div>
-
-            {/* Stat cards */}
-            <div className="lr-stats-grid">
-              <StatCard
-                color="teal"
-                label="Games Played"
-                value={gamesPlayed}
-                hint="All-time total"
-                icon="🎮"
-              />
-              <StatCard
-                color="orange"
-                label="Free Games Available"
-                value={freeAvailable}
-                hint={freeAvailable > 0 ? 'Ready to redeem!' : 'Keep playing to earn'}
-                icon="🎁"
-                highlight={freeAvailable > 0}
-              />
-              <StatCard
-                color="blue"
-                label="Until Next Reward"
-                value={gamesUntilNext}
-                hint="Games remaining"
-                icon="🏆"
-              />
-            </div>
-
-            {/* Expiry warning */}
-            {loyaltyStatus?.freeGameExpiry && freeAvailable > 0 && (
-              <div className="lr-expiry">
-                <div className="lr-expiry-icon">⏰</div>
-                <div>
-                  <strong>Use it before it expires!</strong>
-                  <p>Your free game expires on {loyaltyStatus.freeGameExpiry}</p>
+              {/* ── Stats Grid ── */}
+              <div className="lr-stats-grid">
+                <div className="lr-stat">
+                  <div className="lr-stat-icon"><StarIcon /></div>
+                  <span className="lr-stat-label">Games Played</span>
+                  <span className="lr-stat-value">{gamesPlayed}</span>
+                  <span className="lr-stat-sub">All-time total</span>
                 </div>
-                <Link to="/member/book" className="lr-expiry-cta">
-                  Redeem now →
-                </Link>
-              </div>
-            )}
 
-            {/* How it works */}
-            <section className="lr-howto">
-              <h2 className="lr-howto-title">How It Works</h2>
-              <div className="lr-steps">
-                <Step
-                  num="1"
-                  color="teal"
-                  title="Play & Track"
-                  desc="Every futsal game you book and complete is automatically tracked."
-                />
-                <Step
-                  num="2"
-                  color="orange"
-                  title="Earn Free Games"
-                  desc="Hit 10 games and you'll unlock 1 free game automatically."
-                />
-                <Step
-                  num="3"
-                  color="blue"
-                  title="Redeem in 30 Days"
-                  desc="Apply your free game at checkout. Valid for 30 days from earning."
-                />
+                <div className={`lr-stat${freeAvailable > 0 ? ' highlight' : ''}`}>
+                  <div className="lr-stat-icon"><GiftIcon /></div>
+                  <span className="lr-stat-label">Free Games</span>
+                  <span className="lr-stat-value">{freeAvailable}</span>
+                  <span className="lr-stat-sub">
+                    {freeAvailable > 0 ? 'Ready to redeem!' : 'Keep playing to earn'}
+                  </span>
+                </div>
+
+                <div className="lr-stat">
+                  <div className="lr-stat-icon"><TrophyIcon /></div>
+                  <span className="lr-stat-label">Until Next</span>
+                  <span className="lr-stat-value">{gamesUntilNext}</span>
+                  <span className="lr-stat-sub">Games remaining</span>
+                </div>
               </div>
-            </section>
-          </>
-        )}
+
+              {/* ── Expiry Warning ── */}
+              {data?.freeGameExpiry && freeAvailable > 0 && (
+                <div className="lr-expiry">
+                  <div className="lr-expiry-icon"><AlertIcon /></div>
+                  <div className="lr-expiry-body">
+                    <div className="lr-expiry-title">Use it before it expires!</div>
+                    <div className="lr-expiry-desc">
+                      Your free game expires on {data.freeGameExpiry}
+                    </div>
+                  </div>
+                  <Link to="/member/book" className="lr-expiry-cta">
+                    Redeem now →
+                  </Link>
+                </div>
+              )}
+
+              {/* ── How It Works ── */}
+              <div className="lr-howto">
+                <h2 className="lr-howto-title">How It Works</h2>
+                <div className="lr-steps">
+                  <div className="lr-step">
+                    <div className="lr-step-num">1</div>
+                    <div className="lr-step-body">
+                      <div className="lr-step-title">Play & Track</div>
+                      <div className="lr-step-desc">
+                        Every futsal game you book and complete is automatically counted.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lr-step">
+                    <div className="lr-step-num">2</div>
+                    <div className="lr-step-body">
+                      <div className="lr-step-title">Earn Free Games</div>
+                      <div className="lr-step-desc">
+                        Hit 10 games and you unlock 1 free game automatically.
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lr-step">
+                    <div className="lr-step-num">3</div>
+                    <div className="lr-step-body">
+                      <div className="lr-step-title">Redeem in 30 Days</div>
+                      <div className="lr-step-desc">
+                        Apply your free game at checkout. Valid for 30 days from earning.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </>
+          )}
+
+        </div>
       </div>
     </DashboardShell>
   )
 }
-
-const StatCard = ({ color, label, value, hint, icon, highlight }) => (
-  <div className={`lr-stat lr-stat-${color} ${highlight ? 'is-highlight' : ''}`}>
-    <div className="lr-stat-top">
-      <span className="lr-stat-label">{label}</span>
-      <span className="lr-stat-emoji">{icon}</span>
-    </div>
-    <div className="lr-stat-value">{value}</div>
-    <div className="lr-stat-hint">{hint}</div>
-  </div>
-)
-
-const Step = ({ num, color, title, desc }) => (
-  <div className="lr-step">
-    <div className={`lr-step-num lr-step-${color}`}>{num}</div>
-    <div className="lr-step-content">
-      <h4>{title}</h4>
-      <p>{desc}</p>
-    </div>
-  </div>
-)
 
 export default LoyaltyRewards
