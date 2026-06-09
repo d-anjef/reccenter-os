@@ -194,8 +194,9 @@ export default defineConfig(({ mode }) => {
       }),
     ],
 build: {
-  outDir   : 'dist',
-  sourcemap: false,
+  outDir              : 'dist',
+  sourcemap           : false,
+  chunkSizeWarningLimit: 1000, // ← add this
   rollupOptions: {
     output: {
       manualChunks: (id) => {
@@ -203,12 +204,8 @@ build: {
           if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
             return 'vendor'
           }
-          if (id.includes('recharts')) {
-            return 'charts'
-          }
-          if (id.includes('react-hot-toast')) {
-            return 'ui'
-          }
+          if (id.includes('recharts')) return 'charts'
+          if (id.includes('react-hot-toast')) return 'ui'
         }
       },
     },
