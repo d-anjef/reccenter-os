@@ -7,12 +7,12 @@ import 'dotenv/config'
 
 import './config/cloudinary.js'
 
-import errorHandler         from './middleware/errorHandler.middleware.js'
-import { perCenterLimiter } from './middleware/rateLimiter.middleware.js'
-import resolveTenant        from './middleware/tenant.middleware.js'
+import errorHandler          from './middleware/errorHandler.middleware.js'
+import { perCenterLimiter }  from './middleware/rateLimiter.middleware.js'
+import resolveTenant         from './middleware/tenant.middleware.js'
 import { checkSubscription } from './middleware/checkSubscription.js'
 
-// Module Routes
+// ─── Routes ───────────────────────────────────────────────────
 import authRoutes           from './modules/auth/auth.routes.js'
 import userRoutes           from './modules/user/user.routes.js'
 import centerRoutes         from './modules/center/center.routes.js'
@@ -36,13 +36,15 @@ import domainRoutes         from './modules/domain/domain.routes.js'
 import upgradeRequestRoutes from './modules/upgraderequest/upgradeRequest.routes.js'
 import contactRoutes        from './modules/contact/contact.routes.js'
 
-
 const app = express()
 
 // ─── Security ─────────────────────────────────────────────────
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }))
+
+// ─── Trust proxy (required for Render) ───────────────────────
+app.set('trust proxy', 1)
 
 // ─── CORS ─────────────────────────────────────────────────────
 app.use(cors({
@@ -51,40 +53,53 @@ app.use(cors({
     if (!origin) return callback(null, true)
 
     const allowedOrigins = [
-      process.env.CLIENT_URL,
+      // Production
+      'https://reccenteros.xyz',
+      'https://www.reccenteros.xyz',
+      'https://app.reccenteros.xyz',
+      'https://reccenteros-api.onrender.com',
+      // Development
       'http://localhost:3000',
       'http://localhost:3001',
       'http://localhost:5173',
-    ]
+      // From env
+      process.env.CLIENT_URL,
+      process.env.MARKETING_URL,
+    ].filter(Boolean)
 
     if (allowedOrigins.includes(origin)) return callback(null, true)
 
-    // Allow tenant subdomains in production
-    if (/^https?:\/\/[\w-]+\.reccenteros\.com$/.test(origin)) {
+    // Tenant subdomains
+    if (
+      /^https:\/\/[\w-]+\.reccenteros\.xyz$/.test(origin)      ||
+      /^https:\/\/[\w-]+\.app\.reccenteros\.xyz$/.test(origin) ||
+      /^https?:\/\/[\w-]+\.reccenteros\.com$/.test(origin)     ||
+      /^https?:\/\/[\w-]+\.localhost:\d+$/.test(origin)
+    ) {
       return callback(null, true)
     }
 
     callback(new Error('Not allowed by CORS: ' + origin))
   },
-  credentials: true,
+  credentials   : true,
   allowedHeaders: [
     'Content-Type',
     'Authorization',
     'X-Center-ID',
     'X-Tenant-Slug',
     'X-Custom-Domain',
-    'Cache-Control',       
-    'Pragma',               
-    'Expires',              
-    'If-Modified-Since',    
-    'If-None-Match',       
+    'Cache-Control',
+    'Pragma',
+    'Expires',
+    'If-Modified-Since',
+    'If-None-Match',
     'Accept',
     'Origin',
     'X-Requested-With',
   ],
   exposedHeaders: ['Authorization', 'Set-Cookie'],
   methods       : ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  maxAge        : 600,      // Cache preflight for 10 minutes
+  maxAge        : 600,
 }))
 
 // ─── Body Parsing ─────────────────────────────────────────────
@@ -92,28 +107,27 @@ app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 app.use(cookieParser())
 
-// ─── No-cache for sensitive auth endpoints ────────────────────
-// Prevents 304 Not Modified bugs that break auth refresh
+// ─── No-cache for auth endpoints ──────────────────────────────
 app.use(['/api/users/me', '/api/auth'], (req, res, next) => {
   res.set({
-    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
-    'Pragma'       : 'no-cache',
-    'Expires'      : '0',
+    'Cache-Control'    : 'no-store, no-cache, must-revalidate, private',
+    'Pragma'           : 'no-cache',
+    'Expires'          : '0',
     'Surrogate-Control': 'no-store',
   })
   next()
 })
 
-// ─── Per-Center Rate Limiting ─────────────────────────────────
+// ─── Rate Limiting ────────────────────────────────────────────
 app.use('/api/', perCenterLimiter)
 
 // ─── Tenant Resolution ────────────────────────────────────────
 app.use('/api/', resolveTenant)
 
-// ─── Subscription enforcement ─────────────────────────────────
+// ─── Subscription Enforcement ─────────────────────────────────
 app.use('/api/', checkSubscription)
 
-// ─── Routes ───────────────────────────────────────────────────
+// ─── API Routes ───────────────────────────────────────────────
 app.use('/api/auth',             authRoutes)
 app.use('/api/users',            userRoutes)
 app.use('/api/centers',          centerRoutes)
@@ -137,9 +151,18 @@ app.use('/api/domain',           domainRoutes)
 app.use('/api/upgrade-requests', upgradeRequestRoutes)
 app.use('/api/contact',          contactRoutes)
 
-// ─── Health check ─────────────────────────────────────────────
+// ─── Health Check ─────────────────────────────────────────────
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() })
+  res.json({
+    status   : 'ok',
+    timestamp: new Date().toISOString(),
+    env      : process.env.NODE_ENV,
+  })
+})
+
+// ─── 404 ──────────────────────────────────────────────────────
+app.use((req, res) => {
+  res.status(404).json({ success: false, message: 'Route not found' })
 })
 
 // ─── Error Handler ────────────────────────────────────────────

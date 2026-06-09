@@ -83,22 +83,21 @@ const debugDB = async () => {
 
 const boot = async () => {
   try {
-    console.log('🚀 Starting server...')
+    console.log('🚀 Starting RecCenterOS...')
 
-    // Connect to MongoDB
     await connectDB()
-
-    // Cleanup old indexes
     await cleanupOldIndexes()
 
-    // Debug users
-    await debugDB()
+    // Only debug in development
+    if (process.env.NODE_ENV !== 'production') {
+      await debugDB()
+    }
 
-    // Load cron jobs
     await import('./jobs/expireMemberships.job.js')
 
     httpServer.listen(PORT, () => {
       console.log(`✅ Server running on port ${PORT}`)
+      console.log(`🌍 Environment: ${process.env.NODE_ENV}`)
     })
   } catch (error) {
     console.error('❌ Boot failed:', error)

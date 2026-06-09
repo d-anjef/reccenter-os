@@ -99,20 +99,7 @@ export default defineConfig(({ mode }) => {
               icons     : [{ src: '/icons/icon-96.png', sizes: '96x96' }],
             },
           ],
-          screenshots: [
-            {
-              src  : '/icons/screenshot-wide.png',
-              sizes: '1280x720',
-              type : 'image/png',
-              form_factor: 'wide',
-            },
-            {
-              src  : '/icons/screenshot-mobile.png',
-              sizes: '390x844',
-              type : 'image/png',
-              form_factor: 'narrow',
-            },
-          ],
+          
         },
 
         // ── Workbox (Service Worker) ──────────────────────────
@@ -206,7 +193,19 @@ export default defineConfig(({ mode }) => {
         },
       }),
     ],
-
+build: {
+  outDir   : 'dist',
+  sourcemap: false,
+  rollupOptions: {
+    output: {
+      manualChunks: {
+        vendor: ['react', 'react-dom', 'react-router-dom'],
+        charts: ['recharts'],
+        ui    : ['react-hot-toast'],
+      },
+    },
+  },
+},
     server: {
       port : 3000,
       proxy: {

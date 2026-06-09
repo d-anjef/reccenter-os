@@ -10,13 +10,19 @@ const axiosInstance = axios.create({
   headers        : { 'Content-Type': 'application/json' },
 })
 
-// ─── Helper: Resolve tenant slug (5-source priority) ───────────
+// ─── Tenant slug resolver (5-source priority) ─────────────────
 const getTenantSlug = () => {
   const host = window.location.hostname
 
-  // 1. Production subdomain
-  if (host.endsWith('.reccenteros.com') && !host.startsWith('www.')) {
-    return host.replace('.reccenteros.com', '')
+  // 1. Production subdomains — tenant.reccenteros.xyz
+  if (
+    (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) &&
+    !host.startsWith('www.') &&
+    !host.startsWith('app.')
+  ) {
+    return host
+      .replace('.reccenteros.xyz', '')
+      .replace('.reccenteros.com', '')
   }
 
   // 2. Dev URL ?tenant=X
@@ -56,10 +62,9 @@ const getTenantSlug = () => {
   return null
 }
 
-// ─── REQUEST INTERCEPTOR ───────────────────────────────────────
+// ─── REQUEST INTERCEPTOR ──────────────────────────────────────
 axiosInstance.interceptors.request.use(
   (config) => {
-    // Auth token
     const token = localStorage.getItem('accessToken')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
@@ -70,7 +75,6 @@ axiosInstance.interceptors.request.use(
       config.headers['Pragma']        = 'no-cache'
     }
 
-    // X-Center-ID from cached user
     const userStr = localStorage.getItem('user')
     if (userStr) {
       try {
@@ -81,7 +85,6 @@ axiosInstance.interceptors.request.use(
       } catch { /* ignore */ }
     }
 
-    // X-Tenant-Slug for multi-tenant
     const tenantSlug = getTenantSlug()
     if (tenantSlug) {
       config.headers['X-Tenant-Slug'] = tenantSlug
@@ -92,7 +95,7 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// ─── RESPONSE INTERCEPTOR ──────────────────────────────────────
+// ─── RESPONSE INTERCEPTOR ─────────────────────────────────────
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -101,11 +104,11 @@ axiosInstance.interceptors.response.use(
     const isMeEndpoint    = originalRequest.url?.includes('/users/me')
     const status          = error.response?.status
 
-    // ─── 403 FIRST_LOGIN → force change password ───
+    // 403 FIRST_LOGIN → force change password
     if (status === 403) {
-      const errors = error.response?.data?.errors
-      const isFirstLogin = Array.isArray(errors)
-        && errors.some((e) => e.code === 'FIRST_LOGIN')
+      const errors       = error.response?.data?.errors
+      const isFirstLogin = Array.isArray(errors) &&
+        errors.some((e) => e.code === 'FIRST_LOGIN')
 
       if (isFirstLogin && !window.location.pathname.includes('/change-password')) {
         const tenantSlug = getTenantSlug()
@@ -117,18 +120,11 @@ axiosInstance.interceptors.response.use(
       }
     }
 
-    // ─── 401 → handle session expiry ───
-    if (
-      status === 401 &&
-      !originalRequest._retry &&
-      !isAuthEndpoint
-    ) {
+    // 401 → handle session expiry
+    if (status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       originalRequest._retry = true
 
-      // (AuthContext handles that gracefully)
-      if (isMeEndpoint) {
-        return Promise.reject(error)
-      }
+      if (isMeEndpoint) return Promise.reject(error)
 
       try {
         const response = await axios.post(
@@ -145,19 +141,16 @@ axiosInstance.interceptors.response.use(
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
           return axiosInstance(originalRequest)
         }
-      } catch {
-        // Refresh failed → clear session
-      }
+      } catch { /* refresh failed */ }
 
       localStorage.removeItem('accessToken')
       localStorage.removeItem('user')
 
-      const tenantSlug = getTenantSlug()
+      const tenantSlug   = getTenantSlug()
       const redirectPath = tenantSlug
         ? `/auth/login?tenant=${tenantSlug}`
         : '/auth/login'
 
-      // Don't redirect if already on auth page
       if (!window.location.pathname.startsWith('/auth/')) {
         window.location.href = redirectPath
       }
