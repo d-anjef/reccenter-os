@@ -25,10 +25,10 @@ const resolveSlug = () => {
     return fromSession ?? fromLocal ?? null
   }
 
-if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) {
+if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.xyz')) {
   const slug = host
     .replace('.reccenteros.xyz', '')
-    .replace('.reccenteros.com', '')
+    .replace('.reccenteros.xyz', '')
 
     if (slug === 'www' || slug === 'app') return null
     return slug
