@@ -3,6 +3,7 @@
 import asyncHandler     from '../../utils/asyncHandler.js'
 import ApiResponse      from '../../utils/ApiResponse.js'
 import * as authService from './auth.service.js'
+import ApiError from '../../utils/ApiError.js'
 
 // ─── Owner + SuperAdmin ───────────────────────────────────────────────────────
 
@@ -103,31 +104,30 @@ export const checkUsername = asyncHandler(async (req, res) => {
   const result = await authService.checkUsernameAvailability(username, req.tenant._id)
   res.status(200).json(new ApiResponse(200, 'Username is available', result))
 })
-
 // ─── Member Approval ──────────────────────────────────────────────────────────
 
 export const approveMember = asyncHandler(async (req, res) => {
+  const centerId = req.tenant?._id ?? req.user?.centerId
+  if (!centerId) throw new ApiError(400, 'Center context required')
+
   const result = await authService.approveMember(
     req.params.memberId,
     req.user._id,
-    req.tenant._id
+    centerId
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
 })
 
 export const rejectMember = asyncHandler(async (req, res) => {
   const { reason } = req.body
+  const centerId = req.tenant?._id ?? req.user?.centerId
+  if (!centerId) throw new ApiError(400, 'Center context required')
+
   const result = await authService.rejectMember(
     req.params.memberId,
     reason,
     req.user._id,
-    req.tenant._id
+    centerId
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
-})
-
-export const regenerateStaff = asyncHandler(async (req, res) => {
-  const centerId = req.tenant?._id ?? req.user?.centerId
-  const result = await authService.regenerateStaffAccounts(centerId)
-  res.status(200).json(new ApiResponse(200, result.message, result))
 })
