@@ -16,7 +16,7 @@ import {
   Alert,
 } from '../components/AuthFormElements'
 import {
-  UserIcon, MailIcon, PhoneIcon, CalendarIcon, CheckIcon,
+  UserIcon, MailIcon, PhoneIcon, CalendarIcon, CheckIcon,LockIcon,
 } from '../components/AuthIcons'
 import '../auth.styles.css'
 import '../tenant.auth.styles.css'
@@ -31,6 +31,14 @@ const schema = yup.object({
     .max(30, 'Max 30 characters')
     .matches(/^[a-z0-9._]+$/, 'Only lowercase letters, numbers, dots and underscores')
     .required('Username is required'),
+  password      : yup.string()
+    .min(8, 'Password must be at least 8 characters')
+    .matches(/[A-Z]/, 'Must contain uppercase letter')
+    .matches(/[0-9]/, 'Must contain a number')
+    .required('Password is required'),
+  confirmPassword: yup.string()
+    .oneOf([yup.ref('password')], 'Passwords must match')
+    .required('Confirm password'),
   notifyEmail   : yup.boolean(),
   notifySms     : yup.boolean(),
   notifyWhatsapp: yup.boolean(),
@@ -119,34 +127,35 @@ const TenantRegister = () => {
   }
 
   const onSubmit = async (data) => {
-    if (usernameStatus === 'taken') return
-    setIsLoading(true)
-    setServerError('')
+  if (usernameStatus === 'taken') return
+  setIsLoading(true)
+  setServerError('')
 
-    try {
-      await tenantRegisterApi({
-        name             : data.name,
-        email            : data.email,
-        phone            : data.phone,
-        dateOfBirth      : data.dateOfBirth,
-        username         : data.username,
-        notificationPrefs: {
-          email   : data.notifyEmail,
-          sms     : data.notifySms,
-          whatsapp: data.notifyWhatsapp,
-        },
-      })
+  try {
+    await tenantRegisterApi({
+      name             : data.name,
+      email            : data.email,
+      phone            : data.phone,
+      dateOfBirth      : data.dateOfBirth,
+      username         : data.username,
+      password         : data.password,    
+      notificationPrefs: {
+        email   : data.notifyEmail,
+        sms     : data.notifySms,
+        whatsapp: data.notifyWhatsapp,
+      },
+    })
 
-      toast.success('Registration submitted! Check your email for verification.')
-      navigate('/tenant-auth/verify-email', {
-         state: { email: data.email, type: 'email_verification' },
-        })
-    } catch (error) {
-      setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
-    } finally {
-      setIsLoading(false)
-    }
+    toast.success('Registration submitted! Check your email for verification.')
+    navigate('/tenant-auth/verify-email', {
+      state: { email: data.email, type: 'email_verification' },
+    })
+  } catch (error) {
+    setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
+  } finally {
+    setIsLoading(false)
   }
+}
 
   const primaryColor = tenant?.branding?.primaryColor ?? '#0a0a0a'
   const centerName   = tenant?.name ?? 'this center'
@@ -209,6 +218,35 @@ const TenantRegister = () => {
             error={errors.name?.message}
             {...register('name')}
           />
+          
+<div className="auth-grid-2">
+  <FloatingInput
+    label="Password"
+    type="password"
+    icon={<LockIcon />}
+    autoComplete="new-password"
+    error={errors.password?.message}
+    {...register('password')}
+  />
+  <FloatingInput
+    label="Confirm Password"
+    type="password"
+    icon={<LockIcon />}
+    autoComplete="new-password"
+    error={errors.confirmPassword?.message}
+    {...register('confirmPassword')}
+  />
+</div>
+
+<div style={{
+  fontSize  : 11,
+  color     : '#737373',
+  padding   : '0 4px',
+  marginTop : -4,
+  lineHeight: 1.5,
+}}>
+  Must be at least 8 characters with one uppercase letter and one number.
+</div>
 
           <FloatingInput
             label="Email address"

@@ -184,7 +184,6 @@ export const sendMemberApprovedEmail = async (to, data) => {
   const html = loadTemplate('memberApproved.html', {
     USER_NAME  : data.name,
     USERNAME   : data.username,
-    TEMP_PASS  : data.tempPassword,
     CENTER_NAME: data.centerName,
     LOGIN_URL  : data.loginUrl,
     APP_NAME,

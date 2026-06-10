@@ -77,9 +77,9 @@ export const tenantLogin = asyncHandler(async (req, res) => {
 })
 
 export const tenantRegisterMember = asyncHandler(async (req, res) => {
-  const { name, email, phone, dateOfBirth, username, notificationPrefs } = req.body
+  const { name, email, phone, dateOfBirth, username, password, notificationPrefs } = req.body
   const result = await authService.tenantRegisterMember({
-    name, email, phone, dateOfBirth, username, notificationPrefs,
+    name, email, phone, dateOfBirth, username, password, notificationPrefs,
     centerId: req.tenant._id,
   })
   res.status(201).json(new ApiResponse(201, 'Registration submitted. Please verify your email.', result))

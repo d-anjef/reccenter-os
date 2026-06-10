@@ -595,7 +595,7 @@ export const tenantLogin = async ({ identifier, password }, centerId, res) => {
 
 export const tenantRegisterMember = async ({
   name, email, phone, dateOfBirth,
-  username, notificationPrefs, centerId,
+  username, password, notificationPrefs, centerId,
 }) => {
   const existingEmail = await User.findOne({ email, centerId })
   if (existingEmail) throw new ApiError(409, 'Email already registered at this center')
@@ -606,22 +606,20 @@ export const tenantRegisterMember = async ({
   })
   if (existingUsername) throw new ApiError(409, 'Username already taken')
 
-  const tempPassword = generateTempPassword()
-
   const user = await User.create({
     name,
     email,
     phone,
     dateOfBirth,
     username         : username.toLowerCase(),
-    password         : tempPassword,
+    password,                              // ← User's own password (hashed by pre-save hook)
     centerId,
     role             : ROLES.MEMBER,
     memberSince      : new Date(),
     isEmailVerified  : false,
     isApproved       : false,
     approvalStatus   : 'pending',
-    isFirstLogin     : true,
+    isFirstLogin     : false,              // ← Member set their own password, no force change
     notificationPrefs: {
       email   : notificationPrefs?.email    ?? true,
       sms     : notificationPrefs?.sms      ?? true,
@@ -639,6 +637,16 @@ export const tenantRegisterMember = async ({
     username: user.username,
   }
 }
+
+  const otpCode = await upsertOtp(email, 'email_verification')
+  await sendVerificationOtpEmail(email, otpCode, name)
+
+  return {
+    userId  : user._id,
+    email   : user.email,
+    username: user.username,
+  }
+
 
 // ─────────────────────────────────────────────────────────────
 // VERIFY MEMBER EMAIL
@@ -703,32 +711,29 @@ export const approveMember = async (memberId, approvedBy, centerId) => {
     throw new ApiError(400, 'Member is already approved')
   }
 
+  // Generate QR code for check-ins
   const qrPayload  = buildMemberQrPayload(member._id.toString(), centerId.toString())
   const qrPublicId = 'qrcodes/' + centerId + '/' + member._id
   const qrCodeUrl  = await generateAndUploadQR(qrPayload, qrPublicId)
-
-  const tempPassword = generateTempPassword()
-  const hashed       = await hashValue(tempPassword)
 
   await User.updateOne({ _id: member._id }, {
     approvalStatus: 'approved',
     isApproved    : true,
     approvedBy,
     approvedAt    : new Date(),
-    password      : hashed,
     qrCodeUrl,
   })
 
+  // Send approval email (no password — they already have one)
   try {
     const { sendMemberApprovedEmail } = await import('../../shared/email/email.service.js')
     const center = await Center.findById(centerId).select('name slug')
 
     await sendMemberApprovedEmail(member.email, {
-      name        : member.name,
-      username    : member.username,
-      tempPassword,
-      centerName  : center?.name ?? 'the center',
-      loginUrl    : 'https://' + (center?.slug ?? '') + '.reccenteros.xyz/auth/login',
+      name      : member.name,
+      username  : member.username,
+      centerName: center?.name ?? 'the center',
+      loginUrl  : 'https://' + (center?.slug ?? '') + '.reccenteros.xyz/tenant-auth/login',
     })
   } catch { /* non-critical */ }
 

@@ -93,6 +93,11 @@ export const validateTenantRegister = [
     .notEmpty().withMessage('Username is required')
     .isLength({ min: 3, max: 30 }).withMessage('Username must be 3–30 characters')
     .matches(/^[a-z0-9._]+$/).withMessage('Only lowercase letters, numbers, dots and underscores'),
+  body('password')
+    .notEmpty().withMessage('Password is required')
+    .isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+    .matches(/[A-Z]/).withMessage('Must contain uppercase letter')
+    .matches(/[0-9]/).withMessage('Must contain a number'),
   body('notificationPrefs.email').optional().isBoolean(),
   body('notificationPrefs.sms').optional().isBoolean(),
   body('notificationPrefs.whatsapp').optional().isBoolean(),

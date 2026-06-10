@@ -7,49 +7,65 @@
 <body style="font-family: 'Segoe UI', sans-serif; background: #f1f5f9; margin: 0; padding: 40px 20px;">
   <div style="max-width: 560px; margin: 0 auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
 
+    <!-- Header -->
     <div style="background: linear-gradient(135deg, #16a34a, #22c55e); padding: 32px; text-align: center;">
       <h1 style="color: #ffffff; margin: 0; font-size: 28px;">🎉 Welcome to {{CENTER_NAME}}</h1>
     </div>
 
+    <!-- Body -->
     <div style="padding: 40px 32px;">
       <h2 style="color: #0f172a; margin: 0 0 16px; font-size: 22px;">
         Hi {{USER_NAME}},
       </h2>
 
       <p style="color: #475569; font-size: 16px; line-height: 1.6; margin: 0 0 24px;">
-        Your account has been <strong style="color: #16a34a;">approved</strong>! You can now login and start booking facilities at {{CENTER_NAME}}.
+        Your account has been <strong style="color: #16a34a;">approved</strong>!
+        You can now login and start booking facilities at {{CENTER_NAME}}.
       </p>
 
+      <!-- Login info card -->
       <div style="background: #f0fdf4; border: 2px solid #22c55e; border-radius: 12px; padding: 24px; margin: 24px 0;">
         <p style="color: #15803d; font-size: 13px; margin: 0 0 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600;">
-          Your Login Credentials
+          Your Login Details
         </p>
 
         <table style="width: 100%; border-collapse: collapse;">
           <tr>
             <td style="padding: 8px 0; color: #475569; font-size: 14px;">Username:</td>
-            <td style="padding: 8px 0; color: #0f172a; font-size: 15px; font-weight: 600; font-family: 'Courier New', monospace;">{{USERNAME}}</td>
+            <td style="padding: 8px 0; color: #0f172a; font-size: 15px; font-weight: 600; font-family: 'Courier New', monospace;">
+              {{USERNAME}}
+            </td>
           </tr>
           <tr>
-            <td style="padding: 8px 0; color: #475569; font-size: 14px;">Temporary Password:</td>
-            <td style="padding: 8px 0; color: #0f172a; font-size: 15px; font-weight: 600; font-family: 'Courier New', monospace; background: #fef3c7; padding: 8px 12px; border-radius: 6px;">{{TEMP_PASS}}</td>
+            <td style="padding: 8px 0; color: #475569; font-size: 14px;">Password:</td>
+            <td style="padding: 8px 0; color: #15803d; font-size: 14px; font-weight: 500;">
+              The password you set during registration
+            </td>
           </tr>
         </table>
       </div>
 
+      <!-- CTA -->
       <div style="text-align: center; margin: 32px 0;">
         <a href="{{LOGIN_URL}}" style="display: inline-block; background: #16a34a; color: #ffffff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px;">
           Login to Your Account
         </a>
       </div>
 
-      <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 16px; border-radius: 6px; margin: 24px 0;">
-        <p style="color: #991b1b; font-size: 14px; margin: 0; line-height: 1.5;">
-          🔒 <strong>Important:</strong> Please change your password after first login for security.
+      <!-- Info notice -->
+      <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 16px; border-radius: 6px; margin: 24px 0;">
+        <p style="color: #1e40af; font-size: 14px; margin: 0; line-height: 1.5;">
+          💡 <strong>Forgot your password?</strong> Use the "Forgot Password" link on the login page to reset it.
         </p>
       </div>
+
+      <p style="color: #64748b; font-size: 13px; margin: 24px 0 0; line-height: 1.5;">
+        If the login button doesn't work, copy and paste this URL:<br>
+        <a href="{{LOGIN_URL}}" style="color: #16a34a; word-break: break-all;">{{LOGIN_URL}}</a>
+      </p>
     </div>
 
+    <!-- Footer -->
     <div style="background: #f8fafc; padding: 20px 32px; text-align: center; border-top: 1px solid #e2e8f0;">
       <p style="color: #94a3b8; font-size: 12px; margin: 0;">
         © {{YEAR}} {{APP_NAME}}. All rights reserved.
