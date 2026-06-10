@@ -1,11 +1,9 @@
-﻿// server/modules/auth/auth.controller.js
-
-import asyncHandler     from '../../utils/asyncHandler.js'
+﻿import asyncHandler     from '../../utils/asyncHandler.js'
 import ApiResponse      from '../../utils/ApiResponse.js'
 import ApiError         from '../../utils/ApiError.js'
 import * as authService from './auth.service.js'
 
-// ─── Owner + SuperAdmin ───────────────────────────────────────
+// ─── Owner + SuperAdmin ───────────────────────────────────────────────────────
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body
@@ -68,21 +66,31 @@ export const googleOAuthCallback = asyncHandler(async (req, res) => {
   res.redirect(process.env.CLIENT_URL + '/auth/oauth-success?token=' + result.accessToken)
 })
 
-// ─── Tenant (Member + Staff) ──────────────────────────────────
+// ─── Tenant (Member + Staff) ──────────────────────────────────────────────────
+// These routes only ever hit slug.reccenteros.xyz
+// req.tenant is always set here — but guard anyway
 
 export const tenantLogin = asyncHandler(async (req, res) => {
+  if (!req.tenant?._id) throw new ApiError(400, 'Tenant context required')
   const { identifier, password } = req.body
-  const result = await authService.tenantLogin({ identifier, password }, req.tenant._id, res)
+  const result = await authService.tenantLogin(
+    { identifier, password },
+    req.tenant._id,
+    res
+  )
   res.status(200).json(new ApiResponse(200, 'Login successful', result))
 })
 
 export const tenantRegisterMember = asyncHandler(async (req, res) => {
+  if (!req.tenant?._id) throw new ApiError(400, 'Tenant context required')
   const { name, email, phone, dateOfBirth, username, password, notificationPrefs } = req.body
   const result = await authService.tenantRegisterMember({
     name, email, phone, dateOfBirth, username, password, notificationPrefs,
     centerId: req.tenant._id,
   })
-  res.status(201).json(new ApiResponse(201, 'Registration submitted. Please verify your email.', result))
+  res.status(201).json(
+    new ApiResponse(201, 'Registration submitted. Please verify your email.', result)
+  )
 })
 
 export const verifyEmail = asyncHandler(async (req, res) => {
@@ -100,45 +108,37 @@ export const resendOtp = asyncHandler(async (req, res) => {
 })
 
 export const checkUsername = asyncHandler(async (req, res) => {
+  if (!req.tenant?._id) throw new ApiError(400, 'Tenant context required')
   const { username } = req.query
   const result = await authService.checkUsernameAvailability(username, req.tenant._id)
   res.status(200).json(new ApiResponse(200, 'Username is available', result))
 })
 
-// ─── Member Approval ──────────────────────────────────────────
+// ─── Member Approval ──────────────────────────────────────────────────────────
 
 export const approveMember = asyncHandler(async (req, res) => {
   const centerId = req.tenant?._id ?? req.user?.centerId
   if (!centerId) throw new ApiError(400, 'Center context required')
-
   const result = await authService.approveMember(
-    req.params.memberId,
-    req.user._id,
-    centerId
+    req.params.memberId, req.user._id, centerId
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
 })
 
 export const rejectMember = asyncHandler(async (req, res) => {
-  const { reason } = req.body
   const centerId = req.tenant?._id ?? req.user?.centerId
   if (!centerId) throw new ApiError(400, 'Center context required')
-
   const result = await authService.rejectMember(
-    req.params.memberId,
-    reason,
-    req.user._id,
-    centerId
+    req.params.memberId, req.body.reason, req.user._id, centerId
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
 })
 
-// ─── Regenerate Staff (owner only) ────────────────────────────
+// ─── Regenerate Staff (owner only) ────────────────────────────────────────────
 
 export const regenerateStaff = asyncHandler(async (req, res) => {
   const centerId = req.tenant?._id ?? req.user?.centerId
   if (!centerId) throw new ApiError(400, 'Center context required')
-
   const result = await authService.regenerateStaffAccounts(centerId)
   res.status(200).json(new ApiResponse(200, result.message, result))
 })

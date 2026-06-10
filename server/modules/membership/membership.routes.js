@@ -1,7 +1,7 @@
-import { Router }                  from 'express'
+import { Router } from 'express'
 import { verifyToken, verifyRole, enforceFirstLoginChange } from '../../middleware/auth.middleware.js'
-import resolveTenant               from '../../middleware/tenant.middleware.js'
-import { validate }                from '../../middleware/validate.middleware.js'
+import resolveTenant    from '../../middleware/tenant.middleware.js'
+import { validate }     from '../../middleware/validate.middleware.js'
 import {
   validateCreatePlan,
   validatePurchaseMembership,
@@ -13,17 +13,16 @@ import * as membershipController from './membership.controller.js'
 
 const router = Router()
 
-// Tenant resolution runs on every request below
 router.use(resolveTenant)
 
-// ─── Public (no auth) ────────────────────────────────────────────────────────
+// ─── Public ───────────────────────────────────────────────────────────────────
 router.get('/plans/public', membershipController.getPublicPlans)
 
-// ─── Authenticated routes below ──────────────────────────────────────────────
+// ─── Authenticated ────────────────────────────────────────────────────────────
 router.use(verifyToken)
 router.use(enforceFirstLoginChange)
 
-// ─── Plans (read by any authenticated user, write by owner) ──────────────────
+// ─── Plans ────────────────────────────────────────────────────────────────────
 router.get('/plans',
   membershipController.getPlans
 )
@@ -31,7 +30,7 @@ router.get('/plans',
 router.get('/plans/:id',
   validatePlanId,
   validate,
-  membershipController.getPlan
+  membershipController.getPlan          // alias → getPlanById
 )
 
 router.post('/plans',
@@ -55,7 +54,7 @@ router.patch('/plans/:id/deactivate',
   membershipController.deactivatePlan
 )
 
-// ─── Member Memberships ──────────────────────────────────────────────────────
+// ─── Member Memberships ───────────────────────────────────────────────────────
 router.post('/',
   verifyRole('member'),
   validatePurchaseMembership,
@@ -65,7 +64,7 @@ router.post('/',
 
 router.get('/my',
   verifyRole('member'),
-  membershipController.getMyMemberships
+  membershipController.getMyMemberships  // alias → getMemberMemberships
 )
 
 router.get('/',
@@ -76,10 +75,10 @@ router.get('/',
 router.get('/:id',
   validateMembershipId,
   validate,
-  membershipController.getMembership
+  membershipController.getMembership     // alias → getMembershipById
 )
 
-// ─── Freeze ──────────────────────────────────────────────────────────────────
+// ─── Freeze ───────────────────────────────────────────────────────────────────
 router.post('/:id/freeze-request',
   verifyRole('member'),
   validateFreezeRequest,
@@ -100,5 +99,5 @@ router.patch('/:id/freeze-reject',
   validate,
   membershipController.rejectFreeze
 )
-router.get('/me', membershipController.getMyMemberships)
+
 export default router

@@ -1,75 +1,108 @@
-﻿import asyncHandler          from '../../utils/asyncHandler.js'
-import ApiResponse           from '../../utils/ApiResponse.js'
+﻿import asyncHandler         from '../../utils/asyncHandler.js'
+import ApiResponse          from '../../utils/ApiResponse.js'
+import ApiError             from '../../utils/ApiError.js'
 import * as membershipService from './membership.service.js'
+import { resolveCenterId }  from '../../utils/resolveCenterId.js'
 
+// ─── Plans (Owner/Staff) ──────────────────────────────────────────────────────
 export const createPlan = asyncHandler(async (req, res) => {
-  const plan = await membershipService.createPlan(req.tenant._id, req.body)
+  const centerId = resolveCenterId(req)
+  const plan = await membershipService.createPlan(centerId, req.body)
   res.status(201).json(new ApiResponse(201, 'Plan created', plan))
 })
 
 export const getPlans = asyncHandler(async (req, res) => {
-  const result = await membershipService.getPlans(req.tenant._id, req.query)
+  const centerId = resolveCenterId(req)
+  const result = await membershipService.getPlans(centerId, req.query)
   res.status(200).json(new ApiResponse(200, 'Plans retrieved', result))
 })
 
-export const getPlan = asyncHandler(async (req, res) => {
-  const plan = await membershipService.getPlanById(req.params.id, req.tenant._id)
+export const getPlanById = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  const plan = await membershipService.getPlanById(req.params.id, centerId)
   res.status(200).json(new ApiResponse(200, 'Plan retrieved', plan))
 })
 
 export const updatePlan = asyncHandler(async (req, res) => {
-  const plan = await membershipService.updatePlan(req.params.id, req.tenant._id, req.body)
+  const centerId = resolveCenterId(req)
+  const plan = await membershipService.updatePlan(req.params.id, centerId, req.body)
   res.status(200).json(new ApiResponse(200, 'Plan updated', plan))
 })
 
 export const deactivatePlan = asyncHandler(async (req, res) => {
-  const plan = await membershipService.deactivatePlan(req.params.id, req.tenant._id)
+  const centerId = resolveCenterId(req)
+  const plan = await membershipService.deactivatePlan(req.params.id, centerId)
   res.status(200).json(new ApiResponse(200, 'Plan deactivated', plan))
 })
 
+// ─── Member Memberships ───────────────────────────────────────────────────────
 export const purchaseMembership = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
   const { planId, paymentMethod, startDate } = req.body
-  const result = await membershipService.purchaseMembership({ memberId: req.user._id, centerId: req.tenant._id, planId, paymentMethod, startDate })
+  const result = await membershipService.purchaseMembership({
+    memberId: req.user._id,
+    centerId,
+    planId,
+    paymentMethod,
+    startDate,
+  })
   res.status(201).json(new ApiResponse(201, 'Membership purchased', result))
 })
 
-export const getMyMemberships = asyncHandler(async (req, res) => {
-  const result = await membershipService.getMemberMemberships(req.user._id, req.tenant._id, req.query)
+export const getMemberMemberships = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  const result = await membershipService.getMemberMemberships(
+    req.user._id, centerId, req.query
+  )
   res.status(200).json(new ApiResponse(200, 'Memberships retrieved', result))
 })
 
 export const getAllMemberships = asyncHandler(async (req, res) => {
-  const result = await membershipService.getAllMemberships(req.tenant._id, req.query)
+  const centerId = resolveCenterId(req)
+  const result = await membershipService.getAllMemberships(centerId, req.query)
   res.status(200).json(new ApiResponse(200, 'All memberships retrieved', result))
 })
 
-export const getMembership = asyncHandler(async (req, res) => {
-  const membership = await membershipService.getMembershipById(req.params.id, req.tenant._id, req.user)
+export const getMembershipById = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  const membership = await membershipService.getMembershipById(
+    req.params.id, centerId, req.user
+  )
   res.status(200).json(new ApiResponse(200, 'Membership retrieved', membership))
 })
 
+// ─── Freeze ───────────────────────────────────────────────────────────────────
 export const requestFreeze = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
   const { startDate, days, reason } = req.body
-  const result = await membershipService.requestFreeze(req.params.id, req.user._id, req.tenant._id, { startDate, days, reason })
-  res.status(200).json(new ApiResponse(200, result.message, null))
+  const result = await membershipService.requestFreeze(
+    req.params.id, req.user._id, centerId, { startDate, days, reason }
+  )
+  res.status(200).json(new ApiResponse(200, 'Freeze requested', result))
 })
 
 export const approveFreeze = asyncHandler(async (req, res) => {
-  const membership = await membershipService.approveFreeze(req.params.id, req.tenant._id, req.user._id)
+  const centerId = resolveCenterId(req)
+  const membership = await membershipService.approveFreeze(
+    req.params.id, centerId, req.user._id
+  )
   res.status(200).json(new ApiResponse(200, 'Freeze approved', membership))
 })
 
 export const rejectFreeze = asyncHandler(async (req, res) => {
-  const result = await membershipService.rejectFreeze(req.params.id, req.tenant._id)
-  res.status(200).json(new ApiResponse(200, result.message, null))
+  const centerId = resolveCenterId(req)
+  const result = await membershipService.rejectFreeze(req.params.id, centerId)
+  res.status(200).json(new ApiResponse(200, 'Freeze rejected', result))
 })
 
-
+// ─── Public ───────────────────────────────────────────────────────────────────
 export const getPublicPlans = asyncHandler(async (req, res) => {
-  if (!req.tenant) {
-    const ApiError = (await import('../../utils/ApiError.js')).default
-    throw new ApiError(400, 'Tenant context required')
-  }
+  if (!req.tenant) throw new ApiError(400, 'Tenant context required')
   const result = await membershipService.getPublicPlans(req.tenant._id)
   res.status(200).json(new ApiResponse(200, 'Plans retrieved', result))
 })
+
+// ─── Aliases ──────────────────────────────────────────────────────────────────
+export const getPlan          = getPlanById
+export const getMyMemberships = getMemberMemberships
+export const getMembership    = getMembershipById

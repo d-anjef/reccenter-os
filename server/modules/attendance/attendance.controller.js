@@ -1,46 +1,57 @@
-﻿import asyncHandler         from '../../utils/asyncHandler.js'
-import ApiResponse          from '../../utils/ApiResponse.js'
+﻿import asyncHandler       from '../../utils/asyncHandler.js'
+import ApiResponse        from '../../utils/ApiResponse.js'
 import * as attendanceService from './attendance.service.js'
+import { resolveCenterId } from '../../utils/resolveCenterId.js'
 
 export const qrCheckIn = asyncHandler(async (req, res) => {
-  const { qrPayload, facilityId, bookingId } = req.body
-  const { member } = await attendanceService.qrCheckIn({ qrPayload, centerId: req.tenant._id, staffId: req.user._id })
-
-  const attendance = await attendanceService.processCheckIn({
-    memberId: member._id, centerId: req.tenant._id,
-    facilityId, staffId: req.user._id,
-    method: 'qr', bookingId: bookingId ?? null,
+  const centerId = resolveCenterId(req)
+  const { member } = await attendanceService.qrCheckIn({
+    qrPayload: req.body.qrPayload,
+    centerId,
+    staffId: req.user._id,
   })
-
-  res.status(201).json(new ApiResponse(201, 'Check-in successful', attendance))
+  res.status(200).json(new ApiResponse(200, 'Check-in successful', {
+    memberId  : member._id,
+    centerId,
+  }))
 })
 
 export const manualCheckIn = asyncHandler(async (req, res) => {
-  const attendance = await attendanceService.manualCheckIn({
-    searchQuery: req.body.searchQuery,
-    centerId   : req.tenant._id,
-    facilityId : req.body.facilityId,
-    staffId    : req.user._id,
+  const centerId = resolveCenterId(req)
+  const result = await attendanceService.manualCheckIn({
+    centerId,
+    ...req.body,
   })
-  res.status(201).json(new ApiResponse(201, 'Check-in successful', attendance))
+  res.status(200).json(new ApiResponse(200, 'Manual check-in recorded', result))
 })
 
 export const checkOut = asyncHandler(async (req, res) => {
-  const attendance = await attendanceService.checkOut({ attendanceId: req.params.id, centerId: req.tenant._id, staffId: req.user._id })
-  res.status(200).json(new ApiResponse(200, 'Check-out recorded', attendance))
+  const centerId = resolveCenterId(req)
+  const attendance = await attendanceService.checkOut({
+    attendanceId: req.params.id,
+    centerId,
+    staffId: req.user._id,
+  })
+  res.status(200).json(new ApiResponse(200, 'Check-out successful', attendance))
 })
 
 export const verifyStudentId = asyncHandler(async (req, res) => {
-  const result = await attendanceService.verifyStudentId({ bookingId: req.body.bookingId, centerId: req.tenant._id })
-  res.status(200).json(new ApiResponse(200, result.message, null))
+  const centerId = resolveCenterId(req)
+  const result = await attendanceService.verifyStudentId({
+    bookingId: req.body.bookingId,
+    centerId,
+  })
+  res.status(200).json(new ApiResponse(200, 'Student verified', result))
 })
 
 export const getAttendance = asyncHandler(async (req, res) => {
-  const result = await attendanceService.getAttendance(req.user, req.tenant._id, req.query)
+  const centerId = resolveCenterId(req)
+  const result = await attendanceService.getAttendance(req.user, centerId, req.query)
   res.status(200).json(new ApiResponse(200, 'Attendance retrieved', result))
 })
 
 export const getFacilityOccupancy = asyncHandler(async (req, res) => {
-  const result = await attendanceService.getFacilityOccupancy(req.params.facilityId, req.tenant._id)
+  const centerId = resolveCenterId(req)
+  const result = await attendanceService.getFacilityOccupancy(req.params.facilityId, centerId)
   res.status(200).json(new ApiResponse(200, 'Occupancy retrieved', result))
 })

@@ -7,12 +7,17 @@ import {
   deleteFromCloudinary,
 } from '../../middleware/upload.middleware.js'
 
-// ─── GET payment settings (owner) ────────────────────────────
-export const getPaymentSettings = asyncHandler(async (req, res) => {
-  const center = await Center.findById(req.tenant._id)
-    .select('paymentConfig')
-    .lean()
+// ─── Helper ───────────────────────────────────────────────────────────────────
+function getOwnerCenterId(req) {
+  const centerId = req.user?.centerId
+  if (!centerId) throw new ApiError(400, 'No center associated with this account')
+  return centerId
+}
 
+// ─── GET payment settings ─────────────────────────────────────────────────────
+export const getPaymentSettings = asyncHandler(async (req, res) => {
+  const centerId = getOwnerCenterId(req)
+  const center   = await Center.findById(centerId).select('paymentConfig').lean()
   if (!center) throw new ApiError(404, 'Center not found')
 
   res.status(200).json(
@@ -20,8 +25,9 @@ export const getPaymentSettings = asyncHandler(async (req, res) => {
   )
 })
 
-// ─── UPDATE payment settings (owner) ─────────────────────────
+// ─── UPDATE payment settings ──────────────────────────────────────────────────
 export const updatePaymentSettings = asyncHandler(async (req, res) => {
+  const centerId = getOwnerCenterId(req)
   const {
     cashEnabled,
     bankTransferEnabled,
@@ -35,7 +41,6 @@ export const updatePaymentSettings = asyncHandler(async (req, res) => {
   } = req.body
 
   const update = {}
-
   if (cashEnabled         !== undefined) update['paymentConfig.cashEnabled']        = cashEnabled
   if (bankTransferEnabled !== undefined) update['paymentConfig.bankTransferEnabled'] = bankTransferEnabled
   if (bankAccounts        !== undefined) update['paymentConfig.bankAccounts']        = bankAccounts
@@ -47,7 +52,7 @@ export const updatePaymentSettings = asyncHandler(async (req, res) => {
   if (khaltiName          !== undefined) update['paymentConfig.khalti.name']         = khaltiName
 
   const center = await Center.findByIdAndUpdate(
-    req.tenant._id,
+    centerId,
     { $set: update },
     { new: true }
   ).select('paymentConfig')
@@ -59,25 +64,21 @@ export const updatePaymentSettings = asyncHandler(async (req, res) => {
   )
 })
 
-// ─── UPLOAD QR image (esewa | khalti) ────────────────────────
+// ─── UPLOAD QR image (esewa | khalti) ────────────────────────────────────────
 export const uploadPaymentQR = asyncHandler(async (req, res) => {
-  const { type } = req.params
+  const centerId    = getOwnerCenterId(req)
+  const { type }    = req.params
 
   if (!['esewa', 'khalti'].includes(type)) {
     throw new ApiError(400, 'Type must be esewa or khalti')
   }
-
   if (!req.file) throw new ApiError(400, 'QR image is required')
 
   // Delete old QR if exists
-  const existing = await Center.findById(req.tenant._id)
-    .select('paymentConfig')
-    .lean()
-
-  const oldQR = existing?.paymentConfig?.[type]?.qrImage
+  const existing = await Center.findById(centerId).select('paymentConfig').lean()
+  const oldQR    = existing?.paymentConfig?.[type]?.qrImage
   if (oldQR) {
     try {
-      // Extract public_id from Cloudinary URL
       const parts    = oldQR.split('/')
       const filename = parts[parts.length - 1].split('.')[0]
       const folder   = parts[parts.length - 2]
@@ -85,17 +86,13 @@ export const uploadPaymentQR = asyncHandler(async (req, res) => {
     } catch { /* non-critical */ }
   }
 
-  // Upload new QR to Cloudinary
   const result = await uploadBufferToCloudinary(
     req.file.buffer,
-    `payment-qr/${req.tenant._id}`,
-    {
-      public_id: `${type}_qr`,
-      overwrite : true,
-    }
+    `payment-qr/${centerId}`,
+    { public_id: `${type}_qr`, overwrite: true }
   )
 
-  await Center.findByIdAndUpdate(req.tenant._id, {
+  await Center.findByIdAndUpdate(centerId, {
     $set: { [`paymentConfig.${type}.qrImage`]: result.secure_url },
   })
 
@@ -104,18 +101,16 @@ export const uploadPaymentQR = asyncHandler(async (req, res) => {
   )
 })
 
-// ─── DELETE QR image ──────────────────────────────────────────
+// ─── DELETE QR image ──────────────────────────────────────────────────────────
 export const deletePaymentQR = asyncHandler(async (req, res) => {
+  const centerId = getOwnerCenterId(req)
   const { type } = req.params
 
   if (!['esewa', 'khalti'].includes(type)) {
     throw new ApiError(400, 'Type must be esewa or khalti')
   }
 
-  const center = await Center.findById(req.tenant._id)
-    .select('paymentConfig')
-    .lean()
-
+  const center = await Center.findById(centerId).select('paymentConfig').lean()
   if (!center) throw new ApiError(404, 'Center not found')
 
   const qrUrl = center?.paymentConfig?.[type]?.qrImage
@@ -128,15 +123,16 @@ export const deletePaymentQR = asyncHandler(async (req, res) => {
     } catch { /* non-critical */ }
   }
 
-  await Center.findByIdAndUpdate(req.tenant._id, {
+  await Center.findByIdAndUpdate(centerId, {
     $set: { [`paymentConfig.${type}.qrImage`]: null },
   })
 
   res.status(200).json(new ApiResponse(200, 'QR image removed'))
 })
 
-// ─── ADD bank account ─────────────────────────────────────────
+// ─── ADD bank account ─────────────────────────────────────────────────────────
 export const addBankAccount = asyncHandler(async (req, res) => {
+  const centerId = getOwnerCenterId(req)
   const { bankName, accountName, accountNumber, branch, ifscCode } = req.body
 
   if (!bankName || !accountName || !accountNumber) {
@@ -144,7 +140,7 @@ export const addBankAccount = asyncHandler(async (req, res) => {
   }
 
   const center = await Center.findByIdAndUpdate(
-    req.tenant._id,
+    centerId,
     {
       $push: {
         'paymentConfig.bankAccounts': {
@@ -167,15 +163,13 @@ export const addBankAccount = asyncHandler(async (req, res) => {
   )
 })
 
-// ─── REMOVE bank account ──────────────────────────────────────
+// ─── REMOVE bank account ──────────────────────────────────────────────────────
 export const removeBankAccount = asyncHandler(async (req, res) => {
+  const centerId = getOwnerCenterId(req)
+
   const center = await Center.findByIdAndUpdate(
-    req.tenant._id,
-    {
-      $pull: {
-        'paymentConfig.bankAccounts': { _id: req.params.accountId },
-      },
-    },
+    centerId,
+    { $pull: { 'paymentConfig.bankAccounts': { _id: req.params.accountId } } },
     { new: true }
   ).select('paymentConfig.bankAccounts')
 
@@ -186,24 +180,19 @@ export const removeBankAccount = asyncHandler(async (req, res) => {
   )
 })
 
-// ─── TOGGLE bank account active/inactive ─────────────────────
+// ─── TOGGLE bank account active/inactive ──────────────────────────────────────
 export const toggleBankAccount = asyncHandler(async (req, res) => {
+  const centerId    = getOwnerCenterId(req)
   const { isActive } = req.body
 
-  if (isActive === undefined) {
-    throw new ApiError(400, 'isActive is required')
-  }
+  if (isActive === undefined) throw new ApiError(400, 'isActive is required')
 
   const center = await Center.findOneAndUpdate(
     {
-      _id: req.tenant._id,
+      _id                             : centerId,
       'paymentConfig.bankAccounts._id': req.params.accountId,
     },
-    {
-      $set: {
-        'paymentConfig.bankAccounts.$.isActive': isActive,
-      },
-    },
+    { $set: { 'paymentConfig.bankAccounts.$.isActive': isActive } },
     { new: true }
   ).select('paymentConfig.bankAccounts')
 
