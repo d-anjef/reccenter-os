@@ -2,10 +2,10 @@
 
 import asyncHandler     from '../../utils/asyncHandler.js'
 import ApiResponse      from '../../utils/ApiResponse.js'
+import ApiError         from '../../utils/ApiError.js'
 import * as authService from './auth.service.js'
-import ApiError from '../../utils/ApiError.js'
 
-// ─── Owner + SuperAdmin ───────────────────────────────────────────────────────
+// ─── Owner + SuperAdmin ───────────────────────────────────────
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body
@@ -68,7 +68,7 @@ export const googleOAuthCallback = asyncHandler(async (req, res) => {
   res.redirect(process.env.CLIENT_URL + '/auth/oauth-success?token=' + result.accessToken)
 })
 
-// ─── Tenant (Member + Staff) ──────────────────────────────────────────────────
+// ─── Tenant (Member + Staff) ──────────────────────────────────
 
 export const tenantLogin = asyncHandler(async (req, res) => {
   const { identifier, password } = req.body
@@ -104,7 +104,8 @@ export const checkUsername = asyncHandler(async (req, res) => {
   const result = await authService.checkUsernameAvailability(username, req.tenant._id)
   res.status(200).json(new ApiResponse(200, 'Username is available', result))
 })
-// ─── Member Approval ──────────────────────────────────────────────────────────
+
+// ─── Member Approval ──────────────────────────────────────────
 
 export const approveMember = asyncHandler(async (req, res) => {
   const centerId = req.tenant?._id ?? req.user?.centerId
@@ -130,4 +131,14 @@ export const rejectMember = asyncHandler(async (req, res) => {
     centerId
   )
   res.status(200).json(new ApiResponse(200, result.message, null))
+})
+
+// ─── Regenerate Staff (owner only) ────────────────────────────
+
+export const regenerateStaff = asyncHandler(async (req, res) => {
+  const centerId = req.tenant?._id ?? req.user?.centerId
+  if (!centerId) throw new ApiError(400, 'Center context required')
+
+  const result = await authService.regenerateStaffAccounts(centerId)
+  res.status(200).json(new ApiResponse(200, result.message, result))
 })
