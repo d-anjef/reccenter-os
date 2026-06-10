@@ -33,17 +33,12 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true)
 
   // ── Init: load user on mount ──
-  useEffect(() => {
+useEffect(() => {
   const initAuth = async () => {
     const token = localStorage.getItem('accessToken')
     const cached = localStorage.getItem('user')
 
-    console.log('═══════ AUTH INIT ═══════')
-    console.log('1. Token in localStorage:', !!token)
-    console.log('2. User cached:', !!cached)
-
     if (!token) {
-      console.log('❌ NO TOKEN — bailing')
       setIsLoading(false)
       return
     }
@@ -51,44 +46,39 @@ export const AuthProvider = ({ children }) => {
     axiosInstance.defaults.headers.common.Authorization = `Bearer ${token}`
 
     if (cached) {
-      try {
-        const u = JSON.parse(cached)
-        console.log('3. Cached user:', u.name, '/', u.role)
-        setUser(u)
-      } catch (e) {
-        console.log('❌ Bad cache:', e.message)
-      }
+      try { setUser(JSON.parse(cached)) } catch (e) { console.error(e) }
     }
 
     try {
-      console.log('4. Calling /users/me...')
       const res = await axiosInstance.get('/users/me')
-      console.log('5. Response:', res.status, res.data)
-
       const freshUser = res.data?.data
-      console.log('6. Extracted user:', freshUser?.name, freshUser?.role)
-
       if (freshUser?._id) {
         setUser(freshUser)
         localStorage.setItem('user', JSON.stringify(freshUser))
-        console.log('✅ User set, isAuthenticated should be TRUE')
-      } else {
-        console.log('❌ No _id in response!')
       }
     } catch (err) {
-      console.log('❌ /users/me FAILED:', err.response?.status)
-      console.log('❌ Error data:', err.response?.data)
-      console.log('❌ Error message:', err.message)
-
-      if (err.response?.status === 401) {
-        console.log('🔥 Clearing localStorage because of 401')
+      const status = err.response?.status
+      
+      // If 401: Unauthorized (Token dead)
+      if (status === 401) {
         localStorage.removeItem('accessToken')
         localStorage.removeItem('user')
         setUser(null)
+      } 
+      
+      // If 403: Forbidden (Needs password change)
+      // DO NOT set user to null. The user is technically logged in, 
+      // they just have restricted access.
+      else if (status === 403) {
+        console.log('⚠️ First login detected - preserving state for password change')
+        // Try to recover user from error response if backend sent it
+        const userFromError = err.response?.data?.data
+        if (userFromError) {
+          setUser(userFromError)
+        }
       }
     } finally {
       setIsLoading(false)
-      console.log('═══════ AUTH INIT DONE ═══════')
     }
   }
   initAuth()

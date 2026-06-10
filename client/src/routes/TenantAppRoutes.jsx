@@ -20,7 +20,7 @@ const TenantAppRoutes = () => (
         <Route path="/contact" element={<TenantStub title="Contact Us" description="Coming soon." />} />
       </Route>
 
-      {/* ✅ FIX: Route changed from /auth/* to /tenant-auth/* */}
+      {/* FIX: Route changed from /auth/* to /tenant-auth/* */}
       <Route path="/tenant-auth/*" element={<TenantAuthRoutes />} />
 
       <Route path="/member/*" element={<MemberRoutes />} />

@@ -10,152 +10,67 @@ const axiosInstance = axios.create({
   headers        : { 'Content-Type': 'application/json' },
 })
 
-// ─── Tenant slug resolver (5-source priority) ─────────────────
 const getTenantSlug = () => {
   const host = window.location.hostname
-
-  // 1. Production subdomains — tenant.reccenteros.xyz
-  if (
-    (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) &&
-    !host.startsWith('www.') &&
-    !host.startsWith('app.')
-  ) {
-    return host
-      .replace('.reccenteros.xyz', '')
-      .replace('.reccenteros.com', '')
+  if ((host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) && 
+      !host.startsWith('www.') && !host.startsWith('app.')) {
+    return host.replace('.reccenteros.xyz', '').replace('.reccenteros.com', '')
   }
-
-  // 2. Dev URL ?tenant=X
-  const params    = new URLSearchParams(window.location.search)
+  const params = new URLSearchParams(window.location.search)
   const fromQuery = params.get('tenant')
-  if (fromQuery) {
-    sessionStorage.setItem('tenantSlug', fromQuery)
-    localStorage .setItem('tenantSlug', fromQuery)
-    return fromQuery
-  }
-
-  // 3. sessionStorage (current tab)
-  const fromSession = sessionStorage.getItem('tenantSlug')
-  if (fromSession) return fromSession
-
-  // 4. localStorage (persists across tabs)
-  const fromLocal = localStorage.getItem('tenantSlug')
-  if (fromLocal) {
-    sessionStorage.setItem('tenantSlug', fromLocal)
-    return fromLocal
-  }
-
-  // 5. Cached user's centerSlug
-  try {
-    const userStr = localStorage.getItem('user')
-    if (userStr) {
-      const user = JSON.parse(userStr)
-      const slug = user?.centerSlug ?? user?.center?.slug ?? user?.tenantSlug
-      if (slug) {
-        sessionStorage.setItem('tenantSlug', slug)
-        localStorage .setItem('tenantSlug', slug)
-        return slug
-      }
-    }
-  } catch { /* ignore */ }
-
-  return null
+  if (fromQuery) return fromQuery
+  return sessionStorage.getItem('tenantSlug') ?? localStorage.getItem('tenantSlug')
 }
 
-// ─── REQUEST INTERCEPTOR ──────────────────────────────────────
-axiosInstance.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('accessToken')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
+axiosInstance.interceptors.request.use((config) => {
+  const token = localStorage.getItem('accessToken')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  
+  const tenantSlug = getTenantSlug()
+  if (tenantSlug) config.headers['X-Tenant-Slug'] = tenantSlug
+  
+  return config
+})
 
-    if (config.url?.includes('/users/me')) {
-      config.headers['Cache-Control'] = 'no-cache'
-      config.headers['Pragma']        = 'no-cache'
-    }
-
-    const userStr = localStorage.getItem('user')
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr)
-        if (user.centerId) {
-          config.headers['X-Center-ID'] = user.centerId
-        }
-      } catch { /* ignore */ }
-    }
-
-    const tenantSlug = getTenantSlug()
-    if (tenantSlug) {
-      config.headers['X-Tenant-Slug'] = tenantSlug
-    }
-
-    return config
-  },
-  (error) => Promise.reject(error)
-)
-
-// ─── RESPONSE INTERCEPTOR ─────────────────────────────────────
 axiosInstance.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
-    const isAuthEndpoint  = originalRequest.url?.includes('/auth/')
-    const isMeEndpoint    = originalRequest.url?.includes('/users/me')
-    const status          = error.response?.status
+    const status = error.response?.status
 
-    // 403 FIRST_LOGIN → force change password
+    // ─── 403 FIRST_LOGIN ───
     if (status === 403) {
-      const errors       = error.response?.data?.errors
-      const isFirstLogin = Array.isArray(errors) &&
-        errors.some((e) => e.code === 'FIRST_LOGIN')
+      const errors = error.response?.data?.errors
+      const isFirstLogin = Array.isArray(errors) && errors.some((e) => e.code === 'FIRST_LOGIN')
 
-      if (isFirstLogin && !window.location.pathname.includes('/change-password')) {
+      if (isFirstLogin && !window.location.pathname.includes('change-password')) {
         const tenantSlug = getTenantSlug()
-        const target = tenantSlug
-          ? `/auth/change-password?forced=true&tenant=${tenantSlug}`
-          : '/auth/change-password?forced=true'
+        // FIX: Redirect to /tenant-auth/... if on a subdomain
+        const target = tenantSlug 
+          ? `/tenant-auth/change-password?forced=true` 
+          : `/auth/change-password?forced=true`
+        
         window.location.href = target
         return Promise.reject(error)
       }
     }
 
-    // 401 → handle session expiry
-    if (status === 401 && !originalRequest._retry && !isAuthEndpoint) {
+    // ─── 401 Session Expiry ───
+    if (status === 401 && !originalRequest._retry && !originalRequest.url?.includes('/auth/')) {
       originalRequest._retry = true
-
-      if (isMeEndpoint) return Promise.reject(error)
-
       try {
-        const response = await axios.post(
-          `${BASE_URL}/auth/refresh-token`,
-          {},
-          { withCredentials: true }
-        )
-
-        const newAccessToken = response.data?.data?.accessToken
-                            ?? response.data?.accessToken
-
-        if (newAccessToken) {
-          localStorage.setItem('accessToken', newAccessToken)
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`
+        const res = await axios.post(`${BASE_URL}/auth/refresh-token`, {}, { withCredentials: true })
+        const newToken = res.data?.data?.accessToken ?? res.data?.accessToken
+        if (newToken) {
+          localStorage.setItem('accessToken', newToken)
+          originalRequest.headers.Authorization = `Bearer ${newToken}`
           return axiosInstance(originalRequest)
         }
-      } catch { /* refresh failed */ }
+      } catch (e) { /* ignore refresh fail */ }
 
       localStorage.removeItem('accessToken')
       localStorage.removeItem('user')
-
-      const tenantSlug   = getTenantSlug()
-      const redirectPath = tenantSlug
-        ? `/auth/login?tenant=${tenantSlug}`
-        : '/auth/login'
-
-      if (!window.location.pathname.startsWith('/auth/')) {
-        window.location.href = redirectPath
-      }
-
-      return Promise.reject(error)
+      window.location.href = getTenantSlug() ? `/tenant-auth/login` : '/auth/login'
     }
 
     return Promise.reject(error)
