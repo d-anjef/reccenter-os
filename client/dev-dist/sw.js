@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-7d3c3574'], (function (workbox) { 'use strict';
+define(['./workbox-b356a88d'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -77,18 +77,16 @@ define(['./workbox-7d3c3574'], (function (workbox) { 'use strict';
    * See https://goo.gl/S9QRab
    */
   workbox.precacheAndRoute([{
-    "url": "/offline.html",
-    "revision": "0.97tv58vtuk"
+    "url": "index.html",
+    "revision": "0.jklqar5p6vg"
   }], {});
   workbox.cleanupOutdatedCaches();
-  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/offline.html"), {
+  workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api/, /^\/auth/]
+    denylist: [/^\/api/, /^\/socket\.io/, /^\/auth/, /^\/tenant-auth/]
   }));
-  workbox.registerRoute(/^https?:\/\/.*\/api\/.*/i, new workbox.NetworkOnly({
-    "cacheName": "api-cache",
-    plugins: []
-  }), 'GET');
+  workbox.registerRoute(/^https?:\/\/.*\/api\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/\/socket\.io\//i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/res\.cloudinary\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "cloudinary-images",
     plugins: [new workbox.ExpirationPlugin({
@@ -105,15 +103,6 @@ define(['./workbox-7d3c3574'], (function (workbox) { 'use strict';
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 30,
       maxAgeSeconds: 31536000
-    })]
-  }), 'GET');
-  workbox.registerRoute(({
-    request
-  }) => request.mode === "navigate", new workbox.NetworkFirst({
-    "cacheName": "pages",
-    "networkTimeoutSeconds": 5,
-    plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 50
     })]
   }), 'GET');
   workbox.registerRoute(/\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i, new workbox.StaleWhileRevalidate({

@@ -138,9 +138,9 @@ const TenantRegister = () => {
       })
 
       toast.success('Registration submitted! Check your email for verification.')
-      navigate('/auth/verify-email', {
-        state: { email: data.email, type: 'email_verification' },
-      })
+      navigate('/tenant-auth/verify-email', {
+         state: { email: data.email, type: 'email_verification' },
+        })
     } catch (error) {
       setServerError(error.response?.data?.message ?? 'Registration failed. Please try again.')
     } finally {
@@ -391,10 +391,9 @@ const TenantRegister = () => {
       <p className="auth-footer-text">
         Already a member?{' '}
         <Link
-          to="/auth/login"
-          className="auth-link"
-          style={{ color: primaryColor }}
-        >
+        to="/tenant-auth/login"
+         className="auth-link"
+         >
           Sign in
         </Link>
       </p>
