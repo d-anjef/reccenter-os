@@ -104,87 +104,100 @@ export default defineConfig(({ mode }) => {
 
         // ── Workbox (Service Worker) ──────────────────────────
         workbox: {
-          // Cache these file types on install
-          globPatterns: [
-            '**/*.{js,css,html,ico,png,svg,woff,woff2}',
-          ],
+  globPatterns: [
+    '**/*.{js,css,html,ico,png,svg,woff,woff2}',
+  ],
 
-          // ── Runtime caching strategies ──
-          runtimeCaching: [
+  globIgnores: [
+    '**/node_modules/**/*',
+    'sw.js',
+    'workbox-*.js',
+  ],
 
-            // API calls — Network first, fallback to cache
-            {
-              urlPattern : /^https?:\/\/.*\/api\/.*/i,
-              handler    : 'NetworkFirst',
-              options    : {
-                cacheName          : 'api-cache',
-                networkTimeoutSeconds: 10,
-                expiration         : {
-                  maxEntries      : 100,
-                  maxAgeSeconds   : 60 * 60 * 24, // 24 hours
-                },
-                cacheableResponse  : { statuses: [0, 200] },
-              },
-            },
+  runtimeCaching: [
+    // API — Network first
+    {
+      urlPattern: /^https?:\/\/.*\/api\/.*/i,
+      handler   : 'NetworkOnly',  // ← CHANGED from NetworkFirst
+      options   : {
+        cacheName: 'api-cache',
+      },
+    },
 
-            // Cloudinary images — Cache first
-            {
-              urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
-              handler   : 'CacheFirst',
-              options   : {
-                cacheName : 'cloudinary-images',
-                expiration: {
-                  maxEntries   : 200,
-                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
-                },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-
-            // Google Fonts — Cache first
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler   : 'CacheFirst',
-              options   : {
-                cacheName : 'google-fonts-stylesheets',
-                expiration: { maxAgeSeconds: 60 * 60 * 24 * 365 },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler   : 'CacheFirst',
-              options   : {
-                cacheName : 'google-fonts-webfonts',
-                expiration: {
-                  maxEntries   : 30,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: { statuses: [0, 200] },
-              },
-            },
-
-            // Static assets — Stale while revalidate
-            {
-              urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
-              handler   : 'StaleWhileRevalidate',
-              options   : {
-                cacheName : 'static-images',
-                expiration: {
-                  maxEntries   : 100,
-                  maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
-                },
-              },
-            },
-          ],
-
-          // Offline fallback
-          navigateFallback         : '/offline.html',
-          navigateFallbackDenylist : [/^\/api/],
-
-          // Skip waiting — update SW immediately
-          skipWaiting   : true,
-          clientsClaim  : true,
+    // Cloudinary images
+    {
+      urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
+      handler   : 'CacheFirst',
+      options   : {
+        cacheName : 'cloudinary-images',
+        expiration: {
+          maxEntries   : 200,
+          maxAgeSeconds: 60 * 60 * 24 * 30,
         },
+      },
+    },
+
+    // Google Fonts
+    {
+      urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+      handler   : 'CacheFirst',
+      options   : {
+        cacheName : 'google-fonts-stylesheets',
+      },
+    },
+    {
+      urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+      handler   : 'CacheFirst',
+      options   : {
+        cacheName : 'google-fonts-webfonts',
+        expiration: {
+          maxEntries   : 30,
+          maxAgeSeconds: 60 * 60 * 24 * 365,
+        },
+      },
+    },
+
+    // App shell (HTML pages) — Network first
+    {
+      urlPattern: ({ request }) => request.mode === 'navigate',
+      handler   : 'NetworkFirst',
+      options   : {
+        cacheName            : 'pages',
+        networkTimeoutSeconds: 5,
+        expiration           : { maxEntries: 50 },
+      },
+    },
+
+    // Static images
+    {
+      urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
+      handler   : 'StaleWhileRevalidate',
+      options   : {
+        cacheName : 'static-images',
+        expiration: {
+          maxEntries   : 100,
+          maxAgeSeconds: 60 * 60 * 24 * 7,
+        },
+      },
+    },
+  ],
+
+  // Only show offline page when navigation FAILS
+  navigateFallback        : '/offline.html',
+  navigateFallbackDenylist: [
+    /^\/api/,
+    /^\/auth/,
+  ],
+
+  // Important — only use offline page when navigation truly fails
+  navigateFallbackAllowlist: [/^\/(?!api).*/],
+
+  skipWaiting : true,
+  clientsClaim: true,
+
+  // Force update SW immediately on deploy
+  cleanupOutdatedCaches: true,
+},
 
         // Dev options
         devOptions: {
