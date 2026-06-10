@@ -1,5 +1,3 @@
-// client/src/features/auth/pages/TenantLogin.jsx
-
 import { useState }          from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm }           from 'react-hook-form'
@@ -72,8 +70,7 @@ const TenantLogin = () => {
 
       {serverError?.includes('FIRST_LOGIN') && (
         <Alert>
-          Please change your temporary password — choose something strong and
-          unique.
+          Please change your temporary password — choose something strong and unique.
         </Alert>
       )}
 
@@ -105,7 +102,7 @@ const TenantLogin = () => {
             <input type="checkbox" />
             <span>Remember me</span>
           </label>
-          <Link to="/auth/forgot-password" className="auth-link-subtle">
+          <Link to="/tenant-auth/forgot-password" className="auth-link-subtle">
             Forgot password?
           </Link>
         </div>
@@ -122,7 +119,7 @@ const TenantLogin = () => {
       <p className="auth-footer-text">
         New member?{' '}
         <Link
-          to="/auth/register"
+          to="/tenant-auth/register"
           className="auth-link"
           style={{ color: primaryColor }}
         >
