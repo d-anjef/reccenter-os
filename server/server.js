@@ -12,19 +12,36 @@ const httpServer = http.createServer(app)
 
 export const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true)
+
+      const allowedOrigins = [
+        'https://reccenteros.xyz',
+        'https://www.reccenteros.xyz',
+        'https://app.reccenteros.xyz',
+        'http://localhost:3000',
+        'http://localhost:3001',
+        'http://localhost:5173',
+        process.env.CLIENT_URL,
+        process.env.MARKETING_URL,
+      ].filter(Boolean)
+
+      if (allowedOrigins.includes(origin)) return callback(null, true)
+
+      // Tenant subdomains
+      if (
+        /^https:\/\/[\w-]+\.reccenteros\.xyz$/.test(origin) ||
+        /^https:\/\/[\w-]+\.reccenteros\.com$/.test(origin) ||
+        /^https?:\/\/[\w-]+\.localhost:\d+$/.test(origin)
+      ) {
+        return callback(null, true)
+      }
+
+      callback(new Error('Socket CORS blocked: ' + origin))
+    },
     credentials: true,
+    methods    : ['GET', 'POST'],
   },
-})
-
-io.on('connection', (socket) => {
-  const userId = socket.handshake.query.userId
-
-  if (userId) {
-    socket.join(`user:${userId}`)
-  }
-
-  socket.on('disconnect', () => {})
 })
 
 const boot = async () => {
