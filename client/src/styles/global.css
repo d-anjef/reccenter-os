@@ -170,7 +170,6 @@ a:hover { opacity: 0.7; }
   color: var(--color-text);
   letter-spacing: -0.02em;
 }
-
 /* ═══════════════════════════════════════════════════════════════
    BUTTONS — Premium black/white system
    ═══════════════════════════════════════════════════════════════ */
@@ -194,81 +193,156 @@ a:hover { opacity: 0.7; }
   user-select: none;
 }
 
-.btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none !important;
-  box-shadow: none !important;
+/* ─── PRIMARY — solid BLACK (forced) ────────────────────────── */
+.btn-primary,
+.btn.btn-primary,
+.b-btn-primary,
+.cs-btn-primary,
+.st-btn-primary,
+.pay-btn-primary,
+.pb-btn,
+.bt-submit,
+.auth-submit-btn,
+.submit-btn,
+.primary-btn {
+  background-color: #0a0a0a !important;
+  color           : #ffffff !important;
+  border          : 1.5px solid #0a0a0a !important;
 }
 
-/* Primary — solid black */
-.btn-primary {
-  background: var(--color-text);
-  color: var(--color-bg);
+.btn-primary:hover:not(:disabled),
+.b-btn-primary:hover:not(:disabled),
+.cs-btn-primary:hover:not(:disabled),
+.st-btn-primary:hover:not(:disabled),
+.pay-btn-primary:hover:not(:disabled),
+.pb-btn:hover:not(:disabled),
+.bt-submit:hover:not(:disabled) {
+  background-color: #262626 !important;
+  border-color    : #262626 !important;
+  color           : #ffffff !important;
+  transform       : translateY(-1px);
+  box-shadow      : 0 8px 20px rgba(0, 0, 0, 0.18) !important;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--color-text-soft);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+.btn-primary:active:not(:disabled),
+.pb-btn:active:not(:disabled) {
+  transform : translateY(0) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
 }
 
-.btn-primary:active:not(:disabled) {
-  transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+/* ─── SECONDARY — outlined white ────────────────────────────── */
+.btn-secondary,
+.b-btn-secondary,
+.cs-btn-secondary,
+.st-btn-secondary,
+.pay-btn-secondary {
+  background  : #ffffff !important;
+  color       : #0a0a0a !important;
+  border      : 1.5px solid #e8e8e8 !important;
 }
 
-/* Secondary — outlined */
-.btn-secondary {
-  background: var(--color-surface);
-  color: var(--color-text);
-  border-color: var(--color-border);
+.btn-secondary:hover:not(:disabled),
+.b-btn-secondary:hover:not(:disabled),
+.cs-btn-secondary:hover:not(:disabled) {
+  border-color: #0a0a0a !important;
+  background  : #f5f5f5 !important;
 }
 
-.btn-secondary:hover:not(:disabled) {
-  border-color: var(--color-text);
-  background: var(--color-surface-2);
+/* ─── GHOST — minimal ───────────────────────────────────────── */
+.btn-ghost,
+.b-btn-ghost,
+.cs-btn-ghost,
+.st-btn-ghost,
+.pay-btn-ghost,
+.auth-btn-secondary {
+  background  : transparent !important;
+  color       : #404040 !important;
+  border      : 1.5px solid #e8e8e8 !important;
 }
 
-/* Ghost — minimal */
-.btn-ghost {
-  background: transparent;
-  color: var(--color-text-muted);
+.btn-ghost:hover:not(:disabled),
+.b-btn-ghost:hover:not(:disabled),
+.cs-btn-ghost:hover:not(:disabled),
+.st-btn-ghost:hover:not(:disabled),
+.pay-btn-ghost:hover:not(:disabled),
+.auth-btn-secondary:hover:not(:disabled) {
+  background  : #f5f5f5 !important;
+  color       : #0a0a0a !important;
+  border-color: #0a0a0a !important;
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--color-surface-2);
-  color: var(--color-text);
+/* ─── DANGER — red ──────────────────────────────────────────── */
+.btn-danger,
+.b-btn-danger,
+.cs-btn-danger,
+.st-btn-danger,
+.pay-btn-danger {
+  background  : #dc2626 !important;
+  color       : #ffffff !important;
+  border      : 1.5px solid #dc2626 !important;
 }
 
-/* Danger */
-.btn-danger {
-  background: var(--color-danger);
-  color: white;
+.btn-danger:hover:not(:disabled),
+.b-btn-danger:hover:not(:disabled),
+.cs-btn-danger:hover:not(:disabled),
+.st-btn-danger:hover:not(:disabled),
+.pay-btn-danger:hover:not(:disabled) {
+  background  : #b91c1c !important;
+  border-color: #b91c1c !important;
+  transform   : translateY(-1px);
+  box-shadow  : 0 8px 20px rgba(220, 38, 38, 0.25) !important;
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: var(--color-danger-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.25);
+/* ─── SUCCESS — green ───────────────────────────────────────── */
+.btn-success,
+.st-btn-success,
+.cs-btn-success {
+  background  : #16a34a !important;
+  color       : #ffffff !important;
+  border      : 1.5px solid #16a34a !important;
 }
 
-/* Success */
-.btn-success {
-  background: var(--color-success);
-  color: rgb(255, 255, 255);
+.btn-success:hover:not(:disabled),
+.st-btn-success:hover:not(:disabled) {
+  background  : #15803d !important;
+  border-color: #15803d !important;
 }
 
-.btn-success:hover:not(:disabled) {
-  background: var(--color-success-hover);
+/* ─── DISABLED state — still visible ────────────────────────── */
+.btn:disabled,
+.btn-primary:disabled,
+.b-btn-primary:disabled,
+.cs-btn-primary:disabled,
+.st-btn-primary:disabled,
+.pay-btn-primary:disabled,
+.pb-btn:disabled,
+.bt-submit:disabled,
+button[type="submit"]:disabled {
+  background-color: #2a2a2a !important;
+  color           : rgba(255, 255, 255, 0.45) !important;
+  border-color    : #2a2a2a !important;
+  cursor          : not-allowed !important;
+  opacity         : 1 !important;
+  transform       : none !important;
+  box-shadow      : none !important;
 }
 
-/* Sizes */
+/* ─── Catch-all: ANY <button type="submit"> defaults to black ─ */
+button[type="submit"]:not(.btn-ghost):not(.btn-secondary):not(.btn-danger):not(.btn-success):not(.auth-btn-secondary) {
+  background-color: #0a0a0a !important;
+  color           : #ffffff !important;
+}
+
+button[type="submit"]:not(.btn-ghost):not(.btn-secondary):not(.btn-danger):not(.btn-success):not([disabled]):hover {
+  background-color: #262626 !important;
+}
+
+/* ─── Sizes ─────────────────────────────────────────────────── */
 .btn-sm   { height: 32px; padding: 0 12px; font-size: 13px; border-radius: var(--radius-sm); }
 .btn-lg   { height: 48px; padding: 0 24px; font-size: 15px; }
 .btn-full { width: 100%; }
 
-/* Icon-only button */
+/* ─── Icon-only button ──────────────────────────────────────── */
 .btn-icon {
   width: 40px;
   padding: 0;
@@ -277,7 +351,6 @@ a:hover { opacity: 0.7; }
 
 .btn-icon.btn-sm { width: 32px; }
 .btn-icon.btn-lg { width: 48px; }
-
 /* ═══════════════════════════════════════════════════════════════
    FORM ELEMENTS
    ═══════════════════════════════════════════════════════════════ */
