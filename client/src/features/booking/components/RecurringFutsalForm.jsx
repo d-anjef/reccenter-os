@@ -106,16 +106,16 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
 
     setLoading(true)
     try {
-      const res = await createBookingApi({
-        facilityId  : facility._id,
-        bookingType : 'futsal_recurring',
-        date        : startDate,
-        startTime,
-        daysOfWeek,
-        endDate,
-        paymentMethod,
-        advancePaid : paymentMethod === 'cash' ? advanceAmount : 0,
-      })
+     const res = await createBookingApi({
+  facilityId  : facility._id,
+  bookingType : 'futsal_recurring',
+  date        : startDate,    
+  endDate,
+  startTime,
+  daysOfWeek,
+  paymentMethod,
+  advancePaid : paymentMethod === 'cash' ? advanceAmount : 0,
+})
 
       const booking     = res.data?.data?.booking
       const finalAmount = res.data?.data?.amount ?? total

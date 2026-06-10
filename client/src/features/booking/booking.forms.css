@@ -1139,3 +1139,205 @@
   .bk-tile-grid { grid-template-columns: 1fr; }
   .bk-days-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Booking Forms — Slot Picker + Common UI
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Slot Picker Container ─────────────────────────────────────────────── */
+.bk-slot-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.bk-slot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.bk-slot-group-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+/* ─── Slot Grid ─────────────────────────────────────────────────────────── */
+.bk-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 0.625rem;
+}
+
+/* ─── Slot Button (base) ────────────────────────────────────────────────── */
+.bk-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.875rem 0.5rem;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  min-height: 78px;
+}
+
+.bk-slot:hover:not(:disabled) {
+  border-color: #111827;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.bk-slot:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.bk-slot-time {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1;
+}
+
+.bk-slot-price {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #059669;
+}
+
+.bk-slot-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #6b7280;
+}
+
+/* ─── Slot Status Variants ──────────────────────────────────────────────── */
+.bk-slot-open {
+  border-color: #d1fae5;
+  background: #f0fdf4;
+}
+.bk-slot-open .bk-slot-label { color: #059669; }
+
+.bk-slot-selected {
+  border-color: #111827;
+  background: #111827;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.bk-slot-selected .bk-slot-time,
+.bk-slot-selected .bk-slot-price,
+.bk-slot-selected .bk-slot-label { color: #ffffff; }
+
+.bk-slot-booked {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+.bk-slot-booked .bk-slot-time { color: #991b1b; }
+.bk-slot-booked .bk-slot-label { color: #dc2626; }
+
+.bk-slot-closed {
+  border-color: #e5e7eb;
+  background: #f9fafb;
+}
+.bk-slot-closed .bk-slot-time { color: #9ca3af; }
+.bk-slot-closed .bk-slot-label { color: #9ca3af; }
+
+.bk-slot-past {
+  border-color: #e5e7eb;
+  background: #f3f4f6;
+}
+.bk-slot-past .bk-slot-time { color: #9ca3af; }
+.bk-slot-past .bk-slot-label { color: #9ca3af; }
+
+.bk-slot-event {
+  border-color: #fde68a;
+  background: #fffbeb;
+}
+.bk-slot-event .bk-slot-time { color: #92400e; }
+.bk-slot-event .bk-slot-label { color: #d97706; }
+
+/* ─── Legend ─────────────────────────────────────────────────────────────── */
+.bk-slot-legend {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  color: #6b7280;
+  padding-top: 0.5rem;
+}
+
+.bk-slot-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.bk-slot-legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1.5px solid;
+}
+
+/* ─── Empty State ───────────────────────────────────────────────────────── */
+.bk-slots-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+  border: 2px dashed #e5e7eb;
+  border-radius: 12px;
+  background: #fafafa;
+  text-align: center;
+}
+
+.bk-slots-empty-icon {
+  width: 48px;
+  height: 48px;
+  color: #9ca3af;
+  margin-bottom: 0.75rem;
+}
+
+.bk-slots-empty-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.bk-slots-empty-text {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #374151;
+  margin: 0;
+}
+
+.bk-slots-empty-hint {
+  font-size: 0.8125rem;
+  color: #6b7280;
+  margin: 0.25rem 0 0 0;
+}
+
+/* ─── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .bk-slot-grid {
+    grid-template-columns: repeat(auto-fill, minmax(95px, 1fr));
+    gap: 0.5rem;
+  }
+  .bk-slot {
+    padding: 0.625rem 0.375rem;
+    min-height: 68px;
+  }
+  .bk-slot-time { font-size: 0.875rem; }
+}

@@ -255,9 +255,14 @@ export const createFutsalBooking = async (data, session) => {
 export const createRecurringFutsalBooking = async (data, session) => {
   const {
     facilityId, centerId, memberId,
-    startDate, endDate, startTime, daysOfWeek, paymentMethod,
+    endDate, startTime, daysOfWeek, paymentMethod,
     advancePaid,
   } = data
+
+  // Frontend sends `date` (matches validator); service uses it as start of recurrence
+  const startDate = data.startDate || data.date
+  if (!startDate) throw new ApiError(400, 'Start date is required')
+  if (!endDate)   throw new ApiError(400, 'End date is required')
 
   if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
     throw new ApiError(400, 'Select at least one day of the week')
