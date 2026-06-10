@@ -21,7 +21,7 @@ const AuthLayout = ({ children, brandPanel }) => {
             <span>© 2026 RecCenterOS</span>
             <a
               href="https://reccenteros.xyz"
-              href="localhost:3000"
+              
               target="_blank"
               rel="noreferrer"
             >

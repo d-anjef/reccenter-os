@@ -1,5 +1,3 @@
-// client/src/context/TenantContext.jsx
-
 import { createContext, useContext, useState, useEffect } from 'react'
 import axiosInstance from '../services/axiosInstance'
 
@@ -10,6 +8,7 @@ const SKIP_FETCH_PATHS = ['/staff', '/owner', '/member', '/admin', '/auth']
 const resolveSlug = () => {
   const host = window.location.hostname
 
+  // Localhost dev
   if (host === 'localhost' || host === '127.0.0.1') {
     const params      = new URLSearchParams(window.location.search)
     const fromQuery   = params.get('tenant')
@@ -25,11 +24,13 @@ const resolveSlug = () => {
     return fromSession ?? fromLocal ?? null
   }
 
-if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.xyz')) {
-  const slug = host
-    .replace('.reccenteros.xyz', '')
-    .replace('.reccenteros.xyz', '')
+  // Production — support both .xyz and .com
+  if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) {
+    const slug = host
+      .replace('.reccenteros.xyz', '')
+      .replace('.reccenteros.com', '')
 
+    // These are NOT tenants — they're main app
     if (slug === 'www' || slug === 'app') return null
     return slug
   }
@@ -42,6 +43,10 @@ const isMainDomain = () => {
   return (
     host === 'reccenteros.xyz'      ||
     host === 'www.reccenteros.xyz'  ||
+    host === 'app.reccenteros.xyz'  ||
+    host === 'reccenteros.com'      ||
+    host === 'www.reccenteros.com'  ||
+    host === 'app.reccenteros.com'  ||
     host === 'localhost'            ||
     host === '127.0.0.1'
   )
@@ -67,7 +72,6 @@ export const TenantProvider = ({ children }) => {
         return
       }
 
-      // ✅ FIX: If explicitly on a tenant-auth route, do NOT skip the public tenant background fetch
       if (path.startsWith('/tenant-auth')) {
         if (!slug) {
           setIsLoading(false)
@@ -102,7 +106,7 @@ export const TenantProvider = ({ children }) => {
     if (!tenant?.branding) return
     const root = document.documentElement
     if (tenant.branding.primaryColor) root.style.setProperty('--color-tenant-primary', tenant.branding.primaryColor)
-    if (tenant.branding.accentColor) root.style.setProperty('--color-tenant-accent', tenant.branding.accentColor)
+    if (tenant.branding.accentColor)  root.style.setProperty('--color-tenant-accent',  tenant.branding.accentColor)
     if (tenant.name) document.title = tenant.name
   }, [tenant])
 
