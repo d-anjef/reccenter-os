@@ -57,7 +57,7 @@ app.use(cors({
       'https://reccenteros.xyz',
       'https://www.reccenteros.xyz',
       'https://app.reccenteros.xyz',
-      'https://reccenteros-api.onrender.com',
+      'https://reccenter-os.onrender.com',
       // Development
       'http://localhost:3000',
       'http://localhost:3001',
