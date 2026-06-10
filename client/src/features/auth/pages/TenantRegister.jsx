@@ -218,35 +218,6 @@ const TenantRegister = () => {
             error={errors.name?.message}
             {...register('name')}
           />
-          
-<div className="auth-grid-2">
-  <FloatingInput
-    label="Password"
-    type="password"
-    icon={<LockIcon />}
-    autoComplete="new-password"
-    error={errors.password?.message}
-    {...register('password')}
-  />
-  <FloatingInput
-    label="Confirm Password"
-    type="password"
-    icon={<LockIcon />}
-    autoComplete="new-password"
-    error={errors.confirmPassword?.message}
-    {...register('confirmPassword')}
-  />
-</div>
-
-<div style={{
-  fontSize  : 11,
-  color     : '#737373',
-  padding   : '0 4px',
-  marginTop : -4,
-  lineHeight: 1.5,
-}}>
-  Must be at least 8 characters with one uppercase letter and one number.
-</div>
 
           <FloatingInput
             label="Email address"
@@ -300,6 +271,8 @@ const TenantRegister = () => {
               }
               {...register('username')}
             />
+                   
+
 
             {/* Status indicator */}
             {usernameStatus && (
@@ -319,6 +292,7 @@ const TenantRegister = () => {
                 {usernameStatus === 'taken' && 'Try another one'}
               </div>
             )}
+            
 
             {/* Suggestions */}
             {suggestions.length > 0 && usernameStatus !== 'available' && (
@@ -343,6 +317,34 @@ const TenantRegister = () => {
               </div>
             )}
           </div>
+          <div className="auth-grid-2">
+  <FloatingInput
+    label="Password"
+    type="password"
+    icon={<LockIcon />}
+    autoComplete="new-password"
+    error={errors.password?.message}
+    {...register('password')}
+  />
+  <FloatingInput
+    label="Confirm Password"
+    type="password"
+    icon={<LockIcon />}
+    autoComplete="new-password"
+    error={errors.confirmPassword?.message}
+    {...register('confirmPassword')}
+  />
+</div>
+
+<div style={{
+  fontSize  : 11,
+  color     : '#737373',
+  padding   : '0 4px',
+  marginTop : -4,
+  lineHeight: 1.5,
+}}>
+  Must be at least 8 characters with one uppercase letter and one number.
+</div>
 
           {/* Notification preferences */}
           <div className="ta-notify-section">
