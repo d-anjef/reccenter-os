@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
         },
 
         // ── Workbox (Service Worker) ──────────────────────────
-        workbox: {
+workbox: {
   globPatterns: [
     '**/*.{js,css,html,ico,png,svg,woff,woff2}',
   ],
@@ -115,13 +115,16 @@ export default defineConfig(({ mode }) => {
   ],
 
   runtimeCaching: [
-    // API — Network first
+    // API — Network ONLY (never cache, never show offline for API)
     {
       urlPattern: /^https?:\/\/.*\/api\/.*/i,
-      handler   : 'NetworkOnly',  // ← CHANGED from NetworkFirst
-      options   : {
-        cacheName: 'api-cache',
-      },
+      handler   : 'NetworkOnly',
+    },
+
+    // Socket.IO — Never cache
+    {
+      urlPattern: /\/socket\.io\//i,
+      handler   : 'NetworkOnly',
     },
 
     // Cloudinary images
@@ -142,7 +145,7 @@ export default defineConfig(({ mode }) => {
       urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
       handler   : 'CacheFirst',
       options   : {
-        cacheName : 'google-fonts-stylesheets',
+        cacheName: 'google-fonts-stylesheets',
       },
     },
     {
@@ -154,17 +157,6 @@ export default defineConfig(({ mode }) => {
           maxEntries   : 30,
           maxAgeSeconds: 60 * 60 * 24 * 365,
         },
-      },
-    },
-
-    // App shell (HTML pages) — Network first
-    {
-      urlPattern: ({ request }) => request.mode === 'navigate',
-      handler   : 'NetworkFirst',
-      options   : {
-        cacheName            : 'pages',
-        networkTimeoutSeconds: 5,
-        expiration           : { maxEntries: 50 },
       },
     },
 
@@ -182,23 +174,20 @@ export default defineConfig(({ mode }) => {
     },
   ],
 
-  // Only show offline page when navigation FAILS
-  navigateFallback        : '/offline.html',
+  // REMOVE navigateFallback entirely — let routes load normally
+  // navigateFallback: '/offline.html',  ← DELETE THIS
+
   navigateFallbackDenylist: [
     /^\/api/,
+    /^\/socket\.io/,
     /^\/auth/,
+    /^\/tenant-auth/,
   ],
 
-  // Important — only use offline page when navigation truly fails
-  navigateFallbackAllowlist: [/^\/(?!api).*/],
-
-  skipWaiting : true,
-  clientsClaim: true,
-
-  // Force update SW immediately on deploy
+  skipWaiting        : true,
+  clientsClaim       : true,
   cleanupOutdatedCaches: true,
 },
-
         // Dev options
         devOptions: {
           enabled: true,
