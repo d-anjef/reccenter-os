@@ -304,10 +304,7 @@ const PendingPaymentsPage = () => {
       // Find or create payment for this booking
       // Using confirmCash endpoint via payment route
       const amount = cashTarget.remainingAmount ?? cashTarget.amountPaid
-      await confirmCashPaymentApi(
-        cashTarget.paymentId || cashTarget._id,
-        amount
-      )
+      await confirmCashPaymentApi(cashTarget._id)
       toast.success('Cash collected — booking confirmed!')
       setCashTarget(null)
       load()

@@ -23,7 +23,7 @@ import StaffEvents          from '../features/staff/pages/StaffEvents'
 import StaffProfile         from '../features/staff/pages/StaffProfile'
 
 // Payments
-import PendingPaymentsPage from '../features/staff/pages/PendingPaymentPage'
+import PendingPaymentsPage from '../features/staff/pages/PendingPaymentsPage'
 
 
 

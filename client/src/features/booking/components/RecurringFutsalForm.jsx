@@ -132,23 +132,16 @@ const RecurringFutsalForm = ({ facility, onBack }) => {
       }
 
       if (paymentMethod === 'khalti') {
-        const gRes = await initiateKhaltiApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-          description  : `Recurring futsal — ${daysOfWeek.join(', ')} at ${startTime}`,
-        })
-        return (window.location.href = gRes.data.data.paymentUrl)
-      }
+  return navigate('/member/payment/khalti', {
+    state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
+  })
+}
+if (paymentMethod === 'esewa') {
+  return navigate('/member/payment/esewa', {
+    state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
+  })
+}
 
-      if (paymentMethod === 'esewa') {
-        const gRes = await initiateEsewaApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-        })
-        submitEsewaForm(gRes.data.data.gatewayUrl, gRes.data.data.formData)
-      }
     } catch (err) {
       showApiError(err, 'Recurring booking failed')
     } finally {

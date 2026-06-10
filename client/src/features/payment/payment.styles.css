@@ -1669,3 +1669,152 @@
   .qr-image { width: 140px; height: 140px; }
   .khalti-number-display { font-size: 22px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   PAYMENT METHOD SELECTOR (used in booking forms)
+═══════════════════════════════════════════════════════════════ */
+
+.pmt-selector {
+  display              : grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap                  : 10px;
+  margin-top           : 8px;
+}
+
+.pmt-option {
+  display       : flex;
+  align-items   : center;
+  gap           : 12px;
+  padding       : 14px 16px;
+  border        : 1.5px solid var(--pay-border);
+  border-radius : var(--pay-r-md);
+  background    : var(--pay-bg);
+  cursor        : pointer;
+  text-align    : left;
+  font-family   : inherit;
+  width         : 100%;
+  transition    :
+    border-color var(--pay-t-fast) var(--pay-ease),
+    background   var(--pay-t-fast) var(--pay-ease),
+    box-shadow   var(--pay-t-fast) var(--pay-ease);
+  position      : relative;
+}
+
+.pmt-option:hover {
+  border-color : var(--pay-border-strong);
+  background   : var(--pay-bg-subtle);
+}
+
+.pmt-option.is-active {
+  border-color : var(--pay-accent);
+  background   : var(--pay-bg-subtle);
+  box-shadow   : 0 0 0 1px var(--pay-accent) inset;
+}
+
+/* Icon wrapper — constrains SVG to a sensible size */
+.pmt-option-icon-wrap {
+  width          : 42px;
+  height         : 42px;
+  border-radius  : var(--pay-r-sm);
+  display        : flex;
+  align-items    : center;
+  justify-content: center;
+  flex-shrink    : 0;
+  background     : var(--pay-bg-raised);
+  border         : 1px solid var(--pay-border);
+}
+
+.pmt-option-icon-wrap svg {
+  width        : 22px;
+  height       : 22px;
+  stroke-width : 1.8;
+}
+
+/* Brand colors */
+.pmt-option-icon-wrap.esewa {
+  background  : var(--pay-green-bg);
+  border-color: var(--pay-green-border);
+  color       : var(--pay-green);
+}
+
+.pmt-option-icon-wrap.khalti {
+  background  : var(--pay-purple-bg);
+  border-color: var(--pay-purple-border);
+  color       : var(--pay-purple);
+}
+
+.pmt-option-icon-wrap.bank {
+  background  : var(--pay-blue-bg);
+  border-color: var(--pay-blue-border);
+  color       : var(--pay-blue);
+}
+
+.pmt-option-icon-wrap.cash {
+  background  : var(--pay-amber-bg);
+  border-color: var(--pay-amber-border);
+  color       : var(--pay-amber);
+}
+
+/* Text block */
+.pmt-option-info {
+  display       : flex;
+  flex-direction: column;
+  gap           : 2px;
+  flex          : 1;
+  min-width     : 0;
+}
+
+.pmt-option-label {
+  font-size     : 14px;
+  font-weight   : 600;
+  letter-spacing: -0.02em;
+  color         : var(--pay-text);
+}
+
+.pmt-option-desc {
+  font-size  : 12px;
+  color      : var(--pay-text-3);
+  line-height: 1.4;
+}
+
+/* Radio indicator */
+.pmt-option-radio {
+  width        : 18px;
+  height       : 18px;
+  border       : 2px solid var(--pay-border-strong);
+  border-radius: 50%;
+  flex-shrink  : 0;
+  transition   : all var(--pay-t-fast) var(--pay-ease);
+}
+
+.pmt-option.is-active .pmt-option-radio {
+  border-color: var(--pay-accent);
+  background  : radial-gradient(circle, var(--pay-accent) 0 5px, transparent 5px);
+}
+
+/* Empty state */
+.pmt-empty {
+  display      : flex;
+  align-items  : center;
+  gap          : 10px;
+  padding      : 14px 16px;
+  background   : var(--pay-red-bg);
+  border       : 1px solid var(--pay-red-border);
+  color        : var(--pay-red);
+  border-radius: var(--pay-r-md);
+  font-size    : 13px;
+  font-weight  : 500;
+}
+
+.pmt-empty svg {
+  width       : 18px;
+  height      : 18px;
+  flex-shrink : 0;
+}
+
+/* Responsive */
+@media (max-width: 520px) {
+  .pmt-selector {
+    grid-template-columns: 1fr;
+  }
+}

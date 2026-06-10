@@ -336,10 +336,10 @@ export const uploadBankTransferProof = async ({
 export const getPendingBankTransfers = async (centerId, query) => {
   const filter = {
     centerId,
-    method           : PAYMENT_METHODS.BANK_TRANSFER,
-    status           : PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
-    bankTransferProof: { $ne: null },
+    status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
+    bankTransferProof: { $ne: null },  
   }
+  // Note: removed method filter — now shows bank_transfer + esewa + khalti
 
   const totalCount            = await Payment.countDocuments(filter)
   const { skip, limit, meta } = paginate(query, totalCount)
@@ -348,7 +348,7 @@ export const getPendingBankTransfers = async (centerId, query) => {
     .populate('memberId', 'name email phone')
     .skip(skip)
     .limit(limit)
-    .sort({ createdAt: 1 })
+    .sort({ updatedAt: -1 })  
     .lean()
 
   return { payments, meta }
@@ -358,8 +358,14 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   const payment = await Payment.findOne({ _id: paymentId, centerId })
   if (!payment) throw new ApiError(404, 'Payment not found')
 
-  if (payment.method !== PAYMENT_METHODS.BANK_TRANSFER) {
-    throw new ApiError(400, 'This payment is not a bank transfer')
+  // ✅ Allow bank_transfer, esewa, khalti
+  const allowedMethods = [
+    PAYMENT_METHODS.BANK_TRANSFER,
+    PAYMENT_METHODS.ESEWA,
+    PAYMENT_METHODS.KHALTI,
+  ]
+  if (!allowedMethods.includes(payment.method)) {
+    throw new ApiError(400, 'This payment method does not require manual verification')
   }
 
   if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
@@ -367,7 +373,7 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   }
 
   if (!payment.bankTransferProof) {
-    throw new ApiError(400, 'No bank transfer proof uploaded yet')
+    throw new ApiError(400, 'No payment proof uploaded yet')
   }
 
   payment.status      = PAYMENT_STATUS.COMPLETED
@@ -404,21 +410,25 @@ export const verifyBankTransfer = async ({ paymentId, centerId, staffId }) => {
   await auditLog({
     centerId,
     actorId   : staffId,
-    action    : 'BANK_TRANSFER_VERIFIED',
+    action    : 'PAYMENT_VERIFIED',
     resource  : 'Payment',
     resourceId: payment._id,
-    meta      : { amount: payment.amount, bankRef: payment.bankReferenceNumber, memberId: payment.memberId },
+    meta      : { method: payment.method, amount: payment.amount, memberId: payment.memberId },
   })
 
   return payment
 }
-
 export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason }) => {
   const payment = await Payment.findOne({ _id: paymentId, centerId })
   if (!payment) throw new ApiError(404, 'Payment not found')
 
-  if (payment.method !== PAYMENT_METHODS.BANK_TRANSFER) {
-    throw new ApiError(400, 'This payment is not a bank transfer')
+  const allowedMethods = [
+    PAYMENT_METHODS.BANK_TRANSFER,
+    PAYMENT_METHODS.ESEWA,
+    PAYMENT_METHODS.KHALTI,
+  ]
+  if (!allowedMethods.includes(payment.method)) {
+    throw new ApiError(400, 'This payment method cannot be rejected here')
   }
 
   if (payment.status !== PAYMENT_STATUS.PENDING_BANK_VERIFICATION) {
@@ -433,7 +443,7 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
 
   if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
     await Booking.findByIdAndUpdate(payment.referenceId, {
-      status   : BOOKING_STATUS.PENDING,
+      status   : BOOKING_STATUS.CANCELLED,
       paymentId: null,
     })
   }
@@ -442,11 +452,11 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
     const booking = await Booking.findOne({ membershipId: payment.referenceId })
     if (booking) {
       await Booking.findByIdAndUpdate(booking._id, {
-        status   : BOOKING_STATUS.PENDING,
+        status   : BOOKING_STATUS.CANCELLED,
         paymentId: null,
       })
     }
-    await Membership.findByIdAndUpdate(payment.referenceId, { status: 'pending' })
+    await Membership.findByIdAndUpdate(payment.referenceId, { status: 'cancelled' })
   }
 
   const member = await User.findById(payment.memberId).select('name email').lean()
@@ -462,19 +472,17 @@ export const rejectBankTransfer = async ({ paymentId, centerId, staffId, reason 
   await auditLog({
     centerId,
     actorId   : staffId,
-    action    : 'BANK_TRANSFER_REJECTED',
+    action    : 'PAYMENT_REJECTED',
     resource  : 'Payment',
     resourceId: payment._id,
-    meta      : { reason, memberId: payment.memberId },
+    meta      : { method: payment.method, reason, memberId: payment.memberId },
   })
 
   return payment
 }
-
 // ─────────────────────────────────────────────────────────────
 // QR PAYMENT (eSewa / Khalti personal number)
 // ─────────────────────────────────────────────────────────────
-
 export const initiateQRPayment = async ({
   centerId, memberId, referenceType, referenceId, amount, method,
 }) => {
@@ -491,13 +499,36 @@ export const initiateQRPayment = async ({
   if (!methodCfg?.enabled) {
     throw new ApiError(400, `${method} payments are not enabled for this center`)
   }
-
   if (!methodCfg.number) {
     throw new ApiError(400, `${method} number not configured. Contact the center.`)
   }
 
-  const vatAmount = calculateVat(amount)
+  // ⭐ Check if a pending payment already exists for this reference
+  const existing = await Payment.findOne({
+    centerId,
+    memberId,
+    referenceType,
+    referenceId,
+    method,
+    status: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PENDING_BANK_VERIFICATION] },
+  })
 
+  if (existing) {
+    return {
+      paymentId    : existing._id,
+      method,
+      amount       : existing.amount,
+      referenceNote: 'PAY-' + String(existing._id).slice(-8).toUpperCase(),
+      payTo: {
+        number  : methodCfg.number,
+        qrImage : methodCfg.qrImage || null,
+        name    : methodCfg.name    || null,
+      },
+    }
+  }
+
+  // Create new only if none exists
+  const vatAmount = calculateVat(amount)
   const payment = await Payment.create({
     centerId, memberId, referenceType, referenceId,
     method,

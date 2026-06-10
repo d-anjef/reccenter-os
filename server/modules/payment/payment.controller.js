@@ -2,6 +2,8 @@
 import ApiResponse       from '../../utils/ApiResponse.js'
 import * as paymentService from './payment.service.js'
 import { resolveCenterId } from '../../utils/resolveCenterId.js'
+import ApiError from '../../utils/ApiError.js'
+import { uploadBufferToCloudinary } from '../../middleware/upload.middleware.js'
 
 export const initiateEsewa = asyncHandler(async (req, res) => {
   const centerId = resolveCenterId(req)
@@ -87,14 +89,18 @@ export const submitBankTransfer = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, 'Bank transfer submitted', result))
 })
 
-export const submitQrPayment = asyncHandler(async (req, res) => {
+export const initiateQRPayment = asyncHandler(async (req, res) => {
   const centerId = resolveCenterId(req)
-  const result = await paymentService.submitQrPayment({
+  const { referenceType, referenceId, amount, method } = req.body
+  const result = await paymentService.initiateQRPayment({
     centerId,
     memberId: req.user._id,
-    ...req.body,
+    referenceType,
+    referenceId,
+    amount,
+    method,
   })
-  res.status(200).json(new ApiResponse(200, 'QR payment submitted', result))
+  res.status(200).json(new ApiResponse(200, 'QR payment initiated', result))
 })
 
 export const getPendingBankTransfers = asyncHandler(async (req, res) => {
@@ -105,10 +111,10 @@ export const getPendingBankTransfers = asyncHandler(async (req, res) => {
 
 export const approveBankTransfer = asyncHandler(async (req, res) => {
   const centerId = resolveCenterId(req)
-  const result = await paymentService.approveBankTransfer({
+  const result = await paymentService.verifyBankTransfer({
     paymentId: req.params.id,
     centerId,
-    ...req.body,
+    staffId  : req.user._id,
   })
   res.status(200).json(new ApiResponse(200, 'Transfer approved', result))
 })
@@ -118,7 +124,8 @@ export const rejectBankTransfer = asyncHandler(async (req, res) => {
   const result = await paymentService.rejectBankTransfer({
     paymentId: req.params.id,
     centerId,
-    ...req.body,
+    staffId  : req.user._id,
+    reason   : req.body.reason,
   })
   res.status(200).json(new ApiResponse(200, 'Transfer rejected', result))
 })
@@ -161,22 +168,71 @@ export const rejectQrPayment = asyncHandler(async (req, res) => {
 
 
 // ─── Aliases ──────────────────────────────────────────────────────────────────
-export const initiateBankTransfer = submitBankTransfer
 export const verifyBankTransfer   = approveBankTransfer
 export const applyPromo           = applyPromoCode
 export const getPayments          = getPaymentHistory
 export const getPayment           = getPaymentById
-export const initiateQRPayment    = submitQrPayment
+
 
 // ─── Stubs ────────────────────────────────────────────────────────────────────
-export const uploadBankTransferProof = asyncHandler(async (_req, res) => {
-  res.status(501).json({ message: 'uploadBankTransferProof not implemented' })
+export const uploadBankTransferProof = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  if (!req.file) throw new ApiError(400, 'Proof image is required')
+
+  const uploadResult = await uploadBufferToCloudinary(
+    req.file.buffer,
+    `bank-proofs/${centerId}`,
+    { public_id: `bank_${req.params.id}_${Date.now()}` }
+  )
+
+  const result = await paymentService.uploadBankTransferProof({
+    paymentId      : req.params.id,
+    centerId,
+    memberId       : req.user._id,
+    proofUrl       : uploadResult.secure_url,
+    bankName       : req.body.bankName || '',
+    referenceNumber: req.body.referenceNumber || '',
+    notes          : req.body.notes || '',
+  })
+
+  res.status(200).json(new ApiResponse(200, 'Bank transfer proof uploaded', result))
 })
 
 export const getInvoice = asyncHandler(async (_req, res) => {
   res.status(501).json({ message: 'getInvoice not implemented' })
 })
 
-export const uploadQRProof = asyncHandler(async (_req, res) => {
-  res.status(501).json({ message: 'uploadQRProof not implemented' })
+export const uploadQRProof = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  if (!req.file) throw new ApiError(400, 'Proof image is required')
+
+  // Upload to Cloudinary
+  const uploadResult = await uploadBufferToCloudinary(
+    req.file.buffer,
+    `payment-proofs/${centerId}`,
+    { public_id: `proof_${req.params.id}_${Date.now()}` }
+  )
+
+  const result = await paymentService.uploadQRProof({
+    paymentId    : req.params.id,
+    centerId,
+    memberId     : req.user._id,
+    proofUrl     : uploadResult.secure_url,
+    transactionId: req.body.transactionId || null,
+    notes        : req.body.notes || '',
+  })
+
+  res.status(200).json(new ApiResponse(200, 'Proof uploaded', result))
+})
+export const initiateBankTransfer = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  const { referenceType, referenceId, amount } = req.body
+  const result = await paymentService.initiateBankTransfer({
+    centerId,
+    memberId: req.user._id,
+    referenceType,
+    referenceId,
+    amount,
+  })
+  res.status(200).json(new ApiResponse(200, 'Bank transfer initiated', result))
 })

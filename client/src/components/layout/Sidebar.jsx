@@ -45,9 +45,10 @@ const ROLE_NAV = {
       { to: '/owner/plans',               icon: <TagIcon />,         label: 'Plans'           },
     ]},
     { section: 'Finance', items: [
-      { to: '/owner/payments',            icon: <CreditCardIcon />,  label: 'Payments'        },
-      { to: '/owner/billing',             icon: <CreditCardIcon />,  label: 'Billing'         },
-    ]},
+  { to: '/owner/pending-payments',    icon: <CreditCardIcon />,  label: 'Pending Payments' },
+  { to: '/owner/payments',            icon: <CreditCardIcon />,  label: 'Payment History'  },
+  { to: '/owner/billing',             icon: <CreditCardIcon />,  label: 'Billing'          },
+]},
     { section: 'Analytics', items: [
       { to: '/owner/reports/revenue',     icon: <BarChartIcon />,    label: 'Revenue'         },
       { to: '/owner/reports/utilization', icon: <BarChartIcon />,    label: 'Utilization'     },
@@ -69,12 +70,11 @@ const ROLE_NAV = {
       { to: '/staff/walk-in',        icon: <CreditCardIcon />,  label: 'Walk-in Booking'   },
     ]},
     { section: 'Manage', items: [
-      { to: '/staff/pending-cash',   icon: <CreditCardIcon />,  label: 'Pending Cash'      },
-      { to: '/staff/bank-transfers', icon: <CreditCardIcon />,  label: 'Bank Transfers'    },
-      { to: '/staff/approvals',      icon: <ClipboardIcon />,   label: 'Approvals'         },
-      { to: '/staff/members',        icon: <UsersIcon />,       label: 'Members'           },
-      { to: '/staff/events',         icon: <CalendarIcon />,    label: 'Events'            },
-    ]},
+  { to: '/staff/pending-payments', icon: <CreditCardIcon />,  label: 'Pending Payments' },
+  { to: '/staff/approvals',        icon: <ClipboardIcon />,   label: 'Approvals'        },
+  { to: '/staff/members',          icon: <UsersIcon />,       label: 'Members'          },
+  { to: '/staff/events',           icon: <CalendarIcon />,    label: 'Events'           },
+]},
     { section: 'Account', items: [
       { to: '/staff/profile',        icon: <UserIcon />,        label: 'Profile'           },
     ]},

@@ -206,30 +206,22 @@ export const createFutsalBooking = async (data, session) => {
   }
 
   // ─── Cash payment ──────────────────────────────────────
-  if (paymentMethod === PAYMENT_METHODS.CASH) {
-    const advance = advancePaid || 0
-    if (advance < MIN_ADVANCE) {
-      throw new ApiError(400, `Minimum advance payment is Rs ${MIN_ADVANCE}`)
-    }
-    if (advance > price) {
-      throw new ApiError(400, `Advance cannot exceed total price (Rs ${price})`)
-    }
+if (paymentMethod === PAYMENT_METHODS.CASH) {
+  const booking = await Booking.create([{
+    centerId, facilityId, memberId,
+    bookingType    : 'futsal_slot',
+    date, startTime, endTime,
+    players        : players ?? null,
+    status         : BOOKING_STATUS.PENDING_CASH,
+    paymentMethod  : PAYMENT_METHODS.CASH,
+    amountPaid     : 0,
+    advancePaid    : 0,
+    remainingAmount: price,
+    totalAmount    : price,
+  }], { session })
 
-    const booking = await Booking.create([{
-      centerId, facilityId, memberId,
-      bookingType: 'futsal_slot',
-      date, startTime, endTime,
-      players: players ?? null,
-      status: BOOKING_STATUS.PENDING_CASH,
-      paymentMethod: PAYMENT_METHODS.CASH,
-      amountPaid: advance,
-      advancePaid: advance,
-      remainingAmount: price - advance,
-      totalAmount: price,
-    }], { session })
-
-    return { booking: booking[0], amount: price, advance }
-  }
+  return { booking: booking[0], amount: price, advance: 0 }
+}
 
   // ─── Online payment (khalti, esewa, bank_transfer) ─────
   const booking = await Booking.create([{

@@ -1,49 +1,51 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
-import toast                from 'react-hot-toast'
-import DashboardShell       from '../../../components/layout/DashboardShell'
+import { useNavigate } from 'react-router-dom'
+import toast           from 'react-hot-toast'
+import DashboardShell  from '../../../components/layout/DashboardShell'
 import { getPaymentsApi, getInvoiceApi } from '../services/payment.api'
 import {
   CloseIcon, DownloadIcon, ReceiptIcon,
-  BankIcon, WalletIcon, CashIcon, CreditCardIcon,
-  ExternalLinkIcon,
+  BankIcon, WalletIcon, CashIcon, UploadIcon,
 } from '../components/PaymentIcons'
 import '../payment.styles.css'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const METHOD_META = {
-  esewa        : { Icon: WalletIcon,     label: 'eSewa',         bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0' },
-  khalti       : { Icon: WalletIcon,     label: 'Khalti',        bg: '#faf5ff', color: '#9333ea', border: '#e9d5ff' },
-  cash         : { Icon: CashIcon,       label: 'Cash',          bg: '#fffbeb', color: '#d97706', border: '#fde68a' },
-  bank_transfer: { Icon: BankIcon,       label: 'Bank Transfer', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe' },
+  esewa        : { Icon: WalletIcon, label: 'eSewa',         bg: '#f0fdf4', color: '#16a34a', border: '#bbf7d0' },
+  khalti       : { Icon: WalletIcon, label: 'Khalti',        bg: '#faf5ff', color: '#9333ea', border: '#e9d5ff' },
+  cash         : { Icon: CashIcon,   label: 'Cash',          bg: '#fffbeb', color: '#d97706', border: '#fde68a' },
+  bank_transfer: { Icon: BankIcon,   label: 'Bank Transfer', bg: '#eff6ff', color: '#2563eb', border: '#bfdbfe' },
 }
 
 const STATUS_META = {
-  completed               : { label: 'Completed',         cls: 'pay-st-completed'   },
-  pending                 : { label: 'Pending',           cls: 'pay-st-pending'     },
-  pending_cash            : { label: 'Pay at Counter',    cls: 'pay-st-pending_cash'},
-  pending_bank_verification: { label: 'Awaiting Verify', cls: 'pay-st-pending_bank'},
-  failed                  : { label: 'Failed',            cls: 'pay-st-failed'      },
-  rejected                : { label: 'Rejected',          cls: 'pay-st-failed'      },
-  refunded                : { label: 'Refunded',          cls: 'pay-st-refunded'    },
+  completed                : { label: 'Completed',         cls: 'pay-st-completed'    },
+  pending                  : { label: 'Pending',           cls: 'pay-st-pending'      },
+  pending_cash             : { label: 'Pay at Counter',    cls: 'pay-st-pending_cash' },
+  pending_bank_verification: { label: 'Awaiting Review',   cls: 'pay-st-pending_bank' },
+  awaiting_proof           : { label: 'Upload Proof',      cls: 'pay-st-pending'      },
+  failed                   : { label: 'Failed',            cls: 'pay-st-failed'       },
+  rejected                 : { label: 'Rejected',          cls: 'pay-st-failed'       },
+  refunded                 : { label: 'Refunded',          cls: 'pay-st-refunded'     },
 }
 
 const STATUS_FILTERS = [
-  { value: '',                       label: 'All'           },
-  { value: 'completed',              label: 'Completed'     },
-  { value: 'pending',                label: 'Pending'       },
-  { value: 'pending_bank_verification', label: 'Bank Pending' },
-  { value: 'failed',                 label: 'Failed'        },
-  { value: 'refunded',               label: 'Refunded'      },
+  { value: '',                          label: 'All'           },
+  { value: 'completed',                 label: 'Completed'     },
+  { value: 'pending',                   label: 'Pending'       },
+  { value: 'pending_bank_verification', label: 'Awaiting'      },
+  { value: 'failed',                    label: 'Failed'        },
+  { value: 'refunded',                  label: 'Refunded'      },
 ]
 
 const METHOD_FILTERS = [
-  { value: '',             label: 'All Methods'  },
-  { value: 'khalti',       label: 'Khalti'       },
-  { value: 'esewa',        label: 'eSewa'        },
-  { value: 'bank_transfer',label: 'Bank'         },
-  { value: 'cash',         label: 'Cash'         },
+  { value: 'khalti',        label: 'Khalti' },
+  { value: 'esewa',         label: 'eSewa'  },
+  { value: 'bank_transfer', label: 'Bank'   },
+  { value: 'cash',          label: 'Cash'   },
 ]
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString('en-GB', {
@@ -56,11 +58,29 @@ const fmtDateTime = (d) =>
     hour: '2-digit', minute: '2-digit',
   })
 
-// ─── Skeleton Rows ────────────────────────────────────────────────────────────
+const getEffectiveStatus = (payment) => {
+  // If awaiting verification but no proof uploaded → show "Upload Proof"
+  if (
+    payment.status === 'pending_bank_verification' &&
+    !payment.bankTransferProof &&
+    ['esewa', 'khalti', 'bank_transfer'].includes(payment.method)
+  ) {
+    return 'awaiting_proof'
+  }
+  return payment.status
+}
+
+const getUploadRoute = (method) => ({
+  esewa        : '/member/payment/esewa',
+  khalti       : '/member/payment/khalti',
+  bank_transfer: '/member/payment/bank-transfer',
+})[method] || null
+
+// ─── Skeleton ────────────────────────────────────────────────────────────────
 
 const SkeletonRows = () => (
   <div className="pay-skeleton-list">
-    {[0,1,2,3,4].map((i) => (
+    {[0, 1, 2, 3, 4].map((i) => (
       <div
         key={i}
         className="pay-skeleton-row"
@@ -70,20 +90,30 @@ const SkeletonRows = () => (
   </div>
 )
 
-// ─── Payment Card ─────────────────────────────────────────────────────────────
+// ─── Payment Card ────────────────────────────────────────────────────────────
 
-const PayCard = ({ payment, onClick }) => {
+const PayCard = ({ payment, onClick, onResumeUpload }) => {
   const meta   = METHOD_META[payment.method] ?? METHOD_META.cash
-  const status = STATUS_META[payment.status] ?? { label: payment.status, cls: '' }
+  const effectiveStatus = getEffectiveStatus(payment)
+  const status = STATUS_META[effectiveStatus] ?? { label: payment.status, cls: '' }
   const { Icon } = meta
+  const needsProof = effectiveStatus === 'awaiting_proof'
+
+  const handleClick = () => {
+    if (needsProof) {
+      onResumeUpload(payment)
+    } else {
+      onClick(payment)
+    }
+  }
 
   return (
     <div
       className="pay-card"
-      onClick={() => onClick(payment)}
+      onClick={handleClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && onClick(payment)}
+      onKeyDown={(e) => e.key === 'Enter' && handleClick()}
     >
       {/* Method icon */}
       <div
@@ -121,6 +151,7 @@ const PayCard = ({ payment, onClick }) => {
           Rs {Number(payment.amount).toLocaleString()}
         </span>
         <span className={`pay-status ${status.cls}`}>
+          {needsProof && <UploadIcon style={{ width: 11, height: 11, marginRight: 3 }} />}
           {status.label}
         </span>
       </div>
@@ -128,7 +159,7 @@ const PayCard = ({ payment, onClick }) => {
   )
 }
 
-// ─── Detail Modal ─────────────────────────────────────────────────────────────
+// ─── Detail Modal ────────────────────────────────────────────────────────────
 
 const DetailRow = ({ label, value, mono }) => (
   <div className="pay-modal-row">
@@ -144,7 +175,8 @@ const DetailRow = ({ label, value, mono }) => (
 
 const PayDetailModal = ({ payment, onClose, onDownload, downloading }) => {
   const meta   = METHOD_META[payment.method] ?? METHOD_META.cash
-  const status = STATUS_META[payment.status] ?? { label: payment.status, cls: '' }
+  const effectiveStatus = getEffectiveStatus(payment)
+  const status = STATUS_META[effectiveStatus] ?? { label: payment.status, cls: '' }
   const { Icon } = meta
 
   // ESC to close
@@ -251,6 +283,30 @@ const PayDetailModal = ({ payment, onClose, onDownload, downloading }) => {
               />
             )}
           </div>
+
+          {/* Proof preview if uploaded */}
+          {payment.bankTransferProof && (
+            <div style={{ marginTop: 8, width: '100%' }}>
+              <div style={{
+                fontSize: 11, fontWeight: 600, color: 'var(--pay-text-4)',
+                letterSpacing: '0.06em', textTransform: 'uppercase',
+                marginBottom: 8,
+              }}>
+                Payment Proof
+              </div>
+              <img
+                src={payment.bankTransferProof}
+                alt="Payment proof"
+                style={{
+                  width        : '100%',
+                  borderRadius : 8,
+                  border       : '1px solid var(--pay-border)',
+                  cursor       : 'pointer',
+                }}
+                onClick={() => window.open(payment.bankTransferProof, '_blank')}
+              />
+            </div>
+          )}
         </div>
 
         {/* Footer */}
@@ -281,12 +337,14 @@ const PayDetailModal = ({ payment, onClose, onDownload, downloading }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const PaymentHistory = () => {
-  const [payments, setPayments]         = useState([])
-  const [loading, setLoading]           = useState(true)
-  const [statusFilter, setStatusFilter] = useState('')
-  const [methodFilter, setMethodFilter] = useState('')
+  const navigate = useNavigate()
+
+  const [payments,      setPayments]      = useState([])
+  const [loading,       setLoading]       = useState(true)
+  const [statusFilter,  setStatusFilter]  = useState('')
+  const [methodFilter,  setMethodFilter]  = useState('')
   const [downloadingId, setDownloadingId] = useState(null)
-  const [selected, setSelected]         = useState(null)
+  const [selected,      setSelected]      = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -321,11 +379,27 @@ const PaymentHistory = () => {
     }
   }
 
+  const handleResumeUpload = (payment) => {
+    const route = getUploadRoute(payment.method)
+    if (!route) {
+      toast.error('Cannot resume this payment')
+      return
+    }
+    navigate(route, {
+      state: {
+        paymentId    : payment._id,
+        referenceType: payment.referenceType,
+        referenceId  : payment.referenceId,
+        amount       : payment.amount,
+      },
+    })
+  }
+
   // KPIs
   const completed = payments.filter((p) => p.status === 'completed')
   const totalPaid = completed.reduce((s, p) => s + (p.amount || 0), 0)
   const pending   = payments.filter((p) =>
-    ['pending','pending_bank_verification','pending_cash'].includes(p.status)
+    ['pending', 'pending_bank_verification', 'pending_cash'].includes(p.status)
   ).length
 
   return (
@@ -375,7 +449,6 @@ const PaymentHistory = () => {
 
           {/* ── Filters ── */}
           <div className="pay-filters-wrap">
-            {/* Status pills */}
             <div className="pay-filters">
               {STATUS_FILTERS.map((f) => (
                 <button
@@ -388,9 +461,8 @@ const PaymentHistory = () => {
               ))}
             </div>
 
-            {/* Method pills */}
             <div className="pay-method-pills">
-              {METHOD_FILTERS.slice(1).map((f) => (
+              {METHOD_FILTERS.map((f) => (
                 <button
                   key={f.value}
                   className={`pay-filter pay-btn-sm${methodFilter === f.value ? ' is-active' : ''}`}
@@ -434,7 +506,11 @@ const PaymentHistory = () => {
                   key={p._id}
                   style={{ animationDelay: `${Math.min(i * 30, 300)}ms` }}
                 >
-                  <PayCard payment={p} onClick={setSelected} />
+                  <PayCard
+                    payment={p}
+                    onClick={setSelected}
+                    onResumeUpload={handleResumeUpload}
+                  />
                 </div>
               ))}
             </div>

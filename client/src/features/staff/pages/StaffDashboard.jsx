@@ -212,7 +212,7 @@ const StaffDashboard = () => {
               hint="Awaiting payment"
               loading={loading}
               Icon={CashIcon}
-              to="/staff/pending-cash"
+              to="/staff/pending-payments"
             />
             <StatCard
               color="blue"
@@ -221,7 +221,7 @@ const StaffDashboard = () => {
               hint="Need verification"
               loading={loading}
               Icon={BankIcon}
-              to="/staff/bank-transfers"
+              to="/staff/pending-payments"
             />
           </div>
 

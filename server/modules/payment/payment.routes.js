@@ -21,7 +21,11 @@ const router = Router()
 router.use(resolveTenant)
 router.use(verifyToken)
 
-// ─── Methods (which payment options are enabled) ────────────
+// ════════════════════════════════════════════════════════════
+// SPECIFIC ROUTES FIRST (no :id params)
+// ════════════════════════════════════════════════════════════
+
+// ─── Methods ────────────────────────────────────────────────
 router.get('/methods', paymentController.getCenterPaymentMethods)
 
 // ─── Esewa ──────────────────────────────────────────────────
@@ -44,28 +48,21 @@ router.post('/khalti/verify',
   paymentController.verifyKhalti
 )
 
-// ─── Cash ───────────────────────────────────────────────────
-router.patch('/cash/:id/confirm',
-  verifyRole('staff', 'owner', 'superadmin'),
-  validateConfirmCash, validate,
-  paymentController.confirmCash
-)
-
 // ─── Bank Transfer ──────────────────────────────────────────
 router.post('/bank-transfer/initiate',
   validateInitiatePayment, validate,
   paymentController.initiateBankTransfer
 )
 
+router.get('/bank-transfer/pending',
+  verifyRole('staff', 'owner', 'superadmin'),
+  paymentController.getPendingBankTransfers
+)
+
 router.post('/bank-transfer/:id/proof',
   upload.single('proof'),
   validateBankTransferUpload, validate,
   paymentController.uploadBankTransferProof
-)
-
-router.get('/bank-transfer/pending',
-  verifyRole('staff', 'owner', 'superadmin'),
-  paymentController.getPendingBankTransfers
 )
 
 router.patch('/bank-transfer/:id/verify',
@@ -80,13 +77,34 @@ router.patch('/bank-transfer/:id/reject',
   paymentController.rejectBankTransfer
 )
 
+// ─── QR Payment ─────────────────────────────────────────────
+router.post('/qr/initiate',
+  validateInitiatePayment, validate,
+  paymentController.initiateQRPayment
+)
+
+router.post('/qr/:id/proof',
+  upload.single('proof'),
+  paymentController.uploadQRProof
+)
+
+// ─── Cash ───────────────────────────────────────────────────
+router.patch('/cash/:id/confirm',
+  verifyRole('staff', 'owner', 'superadmin'),
+  validateConfirmCash, validate,
+  paymentController.confirmCash
+)
+
 // ─── Promo ──────────────────────────────────────────────────
 router.post('/apply-promo',
   validateApplyPromo, validate,
   paymentController.applyPromo
 )
 
-// ─── History & detail ───────────────────────────────────────
+// ════════════════════════════════════════════════════════════
+// LIST + GENERIC :id ROUTES LAST
+// ════════════════════════════════════════════════════════════
+
 router.get('/',
   validatePaymentQuery, validate,
   paymentController.getPayments
@@ -97,28 +115,15 @@ router.get('/:id',
   paymentController.getPayment
 )
 
-// ─── Invoice ────────────────────────────────────────────────
 router.get('/:id/invoice',
   validatePaymentId, validate,
   paymentController.getInvoice
 )
 
-// ─── Mark refunded ──────────────────────────────────────────
 router.patch('/:id/mark-refunded',
   verifyRole('owner', 'superadmin'),
   validatePaymentId, validate,
   paymentController.markRefunded
-)
-
-// ─── QR Payment (eSewa / Khalti personal number) ─────────────
-router.post('/qr/initiate',
-  validateInitiatePayment, validate,
-  paymentController.initiateQRPayment
-)
-
-router.post('/qr/:id/proof',
-  upload.single('proof'),
-  paymentController.uploadQRProof
 )
 
 export default router

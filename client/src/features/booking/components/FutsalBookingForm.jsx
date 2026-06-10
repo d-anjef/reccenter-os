@@ -1,7 +1,6 @@
 import { useState, useEffect }   from 'react'
 import { useNavigate }            from 'react-router-dom'
 import toast                      from 'react-hot-toast'
-import { initiateKhaltiApi, initiateEsewaApi } from '../../payment/services/payment.api'
 import { useAuth }                from '../../../context/AuthContext'
 import {
   createBookingApi,
@@ -18,20 +17,7 @@ import {
 } from './BookingIcons'
 import '../booking.forms.css'
 
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-const submitEsewaForm = (action, fields) => {
-  const form = document.createElement('form')
-  form.method = 'POST'
-  form.action = action
-  Object.entries(fields).forEach(([key, value]) => {
-    const input = document.createElement('input')
-    input.type = 'hidden'; input.name = key; input.value = value
-    form.appendChild(input)
-  })
-  document.body.appendChild(form)
-  form.submit()
-}
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-GB', {
@@ -63,7 +49,7 @@ const FutsalBookingForm = ({ facility }) => {
   const [eventBlock, setEventBlock]       = useState(null)
   const [loyaltyStatus, setLoyaltyStatus] = useState(null)
   const [useFreeGame, setUseFreeGame]     = useState(false)
-  const [advanceAmount, setAdvanceAmount] = useState(500)
+ 
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [loading, setLoading]             = useState(false)
   const [slotsLoading, setSlotsLoading]   = useState(false)
@@ -102,71 +88,76 @@ const FutsalBookingForm = ({ facility }) => {
   ).toISOString().split('T')[0]
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!selectedSlot) return toast.error('Please select a time slot')
-    if (paymentMethod === 'cash' && !useFreeGame) {
-      if (advanceAmount < 500)  return toast.error('Minimum advance is Rs 500')
-      if (advanceAmount > total) return toast.error('Advance cannot exceed total')
+  e.preventDefault()
+  if (!selectedSlot) return toast.error('Please select a time slot')
+
+  setLoading(true)
+  try {
+    const res = await createBookingApi({
+      facilityId       : facility._id,
+      bookingType      : 'futsal_slot',
+      date,
+      startTime        : selectedSlot.startTime,
+      players          : 10,
+      paymentMethod,
+      advancePaid      : 0,
+      useFreeGameReward: useFreeGame,
+    })
+
+    const booking     = res.data?.data?.booking
+    const finalAmount = res.data?.data?.amount ?? total
+
+    // ── Free game ──
+    if (useFreeGame) {
+      toast.success('Free game booking confirmed!')
+      return navigate('/member/bookings')
     }
 
-    setLoading(true)
-    try {
-      const res = await createBookingApi({
-        facilityId       : facility._id,
-        bookingType      : 'futsal_slot',
-        date,
-        startTime        : selectedSlot.startTime,
-        players          : 10,
-        paymentMethod,
-        advancePaid      : paymentMethod === 'cash' ? advanceAmount : 0,
-        useFreeGameReward: useFreeGame,
+    // ── Cash: reserved, no advance, must call center ──
+    if (paymentMethod === 'cash') {
+      toast.success(`Booking reserved! Call the center to confirm. Pay Rs ${total} at venue.`)
+      return navigate('/member/bookings')
+    }
+
+    // ── Bank transfer flow ──
+    if (paymentMethod === 'bank_transfer') {
+      return navigate('/member/payment/bank-transfer', {
+        state: {
+          bookingId    : booking._id,
+          referenceType: 'booking',
+          amount       : finalAmount,
+        },
       })
-
-      const booking     = res.data?.data?.booking
-      const finalAmount = res.data?.data?.amount ?? total
-
-      if (useFreeGame) {
-        toast.success('Free game booking confirmed!')
-        return navigate('/member/bookings')
-      }
-
-      if (paymentMethod === 'cash') {
-        toast.success(`Booking created! Pay Rs ${total - advanceAmount} at venue.`)
-        return navigate('/member/bookings')
-      }
-
-      if (paymentMethod === 'bank_transfer') {
-        return navigate('/member/payment/bank-transfer', {
-          state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
-        })
-      }
-
-      // Online gateway
-      if (paymentMethod === 'khalti') {
-        const gRes = await initiateKhaltiApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-          description  : `Futsal booking — ${facility.name}`,
-        })
-        return (window.location.href = gRes.data.data.paymentUrl)
-      }
-
-      if (paymentMethod === 'esewa') {
-        const gRes = await initiateEsewaApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-        })
-        submitEsewaForm(gRes.data.data.gatewayUrl, gRes.data.data.formData)
-      }
-    } catch (err) {
-      showApiError(err, 'Booking failed')
-    } finally {
-      setLoading(false)
     }
-  }
 
+    // ── eSewa: navigate to manual QR + proof page ──
+    if (paymentMethod === 'esewa') {
+      return navigate('/member/payment/esewa', {
+        state: {
+          bookingId    : booking._id,
+          referenceType: 'booking',
+          amount       : finalAmount,
+        },
+      })
+    }
+
+    // ── Khalti: navigate to manual QR + proof page ──
+    if (paymentMethod === 'khalti') {
+      return navigate('/member/payment/khalti', {
+        state: {
+          bookingId    : booking._id,
+          referenceType: 'booking',
+          amount       : finalAmount,
+        },
+      })
+    }
+
+  } catch (err) {
+    showApiError(err, 'Booking failed')
+  } finally {
+    setLoading(false)
+  }
+}
   // ── Recurring mode ──
   if (mode === 'recurring') {
     return (
@@ -374,29 +365,21 @@ const FutsalBookingForm = ({ facility }) => {
                 onChange={setPaymentMethod}
               />
             </div>
-
             {paymentMethod === 'cash' && (
-              <div className="bk-field" style={{ padding: '0 24px' }}>
-                <label className="bk-label">
-                  Advance amount
-                  <span style={{ fontWeight: 400, color: 'var(--bf-text-4)', marginLeft: 6, fontSize: 11 }}>
-                    min Rs 500
-                  </span>
-                </label>
-                <input
-                  type="number"
-                  className="bk-input"
-                  style={{ paddingLeft: 12 }}
-                  value={advanceAmount}
-                  onChange={(e) => setAdvanceAmount(Number(e.target.value))}
-                  min={500}
-                  max={total}
-                />
-                <span className="bk-hint">
-                  Remaining Rs {(total - advanceAmount).toLocaleString()} paid at venue
-                </span>
-              </div>
-            )}
+  <div className="bk-field" style={{ padding: '0 24px' }}>
+    <div className="bk-info-card">
+      <strong>📞 Call the center to confirm your booking</strong>
+      <p>
+        Your slot is reserved. Please contact us within 2 hours of the
+        slot time or the booking will auto-cancel.
+      </p>
+      <p style={{ marginTop: 6 }}>
+        Pay <strong>Rs {total.toLocaleString()}</strong> in cash when you arrive.
+      </p>
+    </div>
+  </div>
+)}
+
           </>
         )}
 

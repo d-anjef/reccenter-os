@@ -1,5 +1,4 @@
-// client/src/routes/OwnerRoutes.jsx
-import { Routes, Route }   from 'react-router-dom'
+import { Routes, Route }    from 'react-router-dom'
 import PrivateRoute         from './PrivateRoute'
 import RoleRoute            from './RoleRoute'
 import OwnerDashboard       from '../features/dashboard/pages/OwnerDashboard'
@@ -17,26 +16,34 @@ import PendingApprovals     from '../features/user/pages/PendingApprovals'
 import OwnerEvents          from '../features/event/pages/OwnersEvents'
 import OwnerBilling         from '../features/billing/pages/OwnerBilling'
 
+// Shared staff pages — reused for owner
+import PendingPaymentsPage from '../features/staff/pages/PendingPaymentsPage'
+import PendingCashPage     from '../features/staff/pages/PendingCashPage'
+import BankTransfersPage   from '../features/staff/pages/BankTransfersPage'
 
 const OwnerRoutes = () => (
   <Routes>
     <Route element={<PrivateRoute />}>
       <Route element={<RoleRoute allowedRoles={['owner']} />}>
-        <Route path="dashboard"              element={<OwnerDashboard />} />
-        <Route path="facilities"             element={<ManageFacilities />} />
-        <Route path="plans"                  element={<ManagePlans />} />
-        <Route path="members"                element={<ManageUsers />} />
-        <Route path="trainers"               element={<ManageTrainers />} />
-        <Route path="settings"               element={<CenterSettings />} />
-        <Route path="reports/revenue"        element={<RevenueReport />} />
-        <Route path="reports/utilization"    element={<UtilizationReport />} />
-        <Route path="reports/members"        element={<MemberReport />} />
-        <Route path="reports/attendance"     element={<AttendanceReport />} />
-        <Route path="payments"               element={<PaymentHistory />} />
-        <Route path="approvals"              element={<PendingApprovals />} />
-        <Route path="events"                 element={<OwnerEvents />} />
-        <Route path="billing"                element={<OwnerBilling />} />
-        <Route path="trainers" element={<ManageTrainers />} />
+        <Route path="dashboard"           element={<OwnerDashboard />}     />
+        <Route path="facilities"          element={<ManageFacilities />}   />
+        <Route path="plans"               element={<ManagePlans />}        />
+        <Route path="members"             element={<ManageUsers />}        />
+        <Route path="trainers"            element={<ManageTrainers />}     />
+        <Route path="settings"            element={<CenterSettings />}     />
+        <Route path="reports/revenue"     element={<RevenueReport />}      />
+        <Route path="reports/utilization" element={<UtilizationReport />}  />
+        <Route path="reports/members"     element={<MemberReport />}       />
+        <Route path="reports/attendance"  element={<AttendanceReport />}   />
+        <Route path="payments"            element={<PaymentHistory />}     />
+        <Route path="approvals"           element={<PendingApprovals />}   />
+        <Route path="events"              element={<OwnerEvents />}        />
+        <Route path="billing"             element={<OwnerBilling />}       />
+
+        {/* Payment verification — reuses staff pages */}
+        <Route path="pending-payments"    element={<PendingPaymentsPage />} />
+        <Route path="pending-cash"        element={<PendingCashPage />}    />
+        <Route path="bank-transfers"      element={<BankTransfersPage />}  />
       </Route>
     </Route>
   </Routes>
