@@ -638,16 +638,6 @@ export const tenantRegisterMember = async ({
   }
 }
 
-  const otpCode = await upsertOtp(email, 'email_verification')
-  await sendVerificationOtpEmail(email, otpCode, name)
-
-  return {
-    userId  : user._id,
-    email   : user.email,
-    username: user.username,
-  }
-
-
 // ─────────────────────────────────────────────────────────────
 // VERIFY MEMBER EMAIL
 // ─────────────────────────────────────────────────────────────
