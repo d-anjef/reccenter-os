@@ -24,17 +24,18 @@ const resolveSlug = () => {
     return fromSession ?? fromLocal ?? null
   }
 
-  // Production — support both .xyz and .com
-  if (host.endsWith('.reccenteros.xyz') || host.endsWith('.reccenteros.com')) {
-    const slug = host
-      .replace('.reccenteros.xyz', '')
-      .replace('.reccenteros.com', '')
+ // Production — {slug}.app.reccenteros.xyz
+if (host.endsWith('.app.reccenteros.xyz')) {
+  const slug = host.replace('.app.reccenteros.xyz', '')
+  return slug
+}
 
-    // These are NOT tenants — they're main app
-    if (slug === 'www' || slug === 'app') return null
-    return slug
-  }
-
+// Legacy support
+if (host.endsWith('.reccenteros.xyz')) {
+  const slug = host.replace('.reccenteros.xyz', '')
+  if (slug === 'www' || slug === 'app') return null
+  return slug
+}
   return null
 }
 

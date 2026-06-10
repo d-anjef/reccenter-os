@@ -22,11 +22,18 @@ const getHostType = () => {
   const path = window.location.pathname
 
   if (host !== 'localhost' && host !== '127.0.0.1') {
+    // Main domains
     if (
-  host === 'reccenteros.com'      || host === 'www.reccenteros.com'      ||
-  host === 'reccenteros.xyz'      || host === 'www.reccenteros.xyz'      ||
-  host === 'app.reccenteros.xyz'  || host === 'app.reccenteros.com'
-) return 'main'
+      host === 'reccenteros.xyz'     ||
+      host === 'www.reccenteros.xyz' ||
+      host === 'app.reccenteros.xyz' ||
+      host === 'reccenteros.com'     ||
+      host === 'www.reccenteros.com'
+    ) return 'main'
+
+    // {slug}.app.reccenteros.xyz → tenant
+    if (host.endsWith('.app.reccenteros.xyz')) return 'tenant'
+
     return 'tenant'
   }
 
