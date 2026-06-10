@@ -1,8 +1,13 @@
 import axiosInstance from '../../../services/axiosInstance'
 
 // ─── Bookings ────────────────────────────────────────────────
-export const getTodayBookingsApi = (date) =>
-  axiosInstance.get('/bookings', { params: { date, limit: 100 } })
+export const getTodayBookingsApi = (dateOrParams) => {
+  const params = (dateOrParams && typeof dateOrParams === 'object')
+    ? { ...dateOrParams, limit: 100 }
+    : { date: dateOrParams, limit: 100 }
+
+  return axiosInstance.get('/bookings', { params })
+}
 
 export const getPendingCashApi = (params) =>
   axiosInstance.get('/bookings/pending-cash', { params })

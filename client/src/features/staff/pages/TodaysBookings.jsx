@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link }            from 'react-router-dom'
 import DashboardShell      from '../../../components/layout/DashboardShell'
 import { getTodayBookingsApi } from '../services/staff.api'
@@ -11,7 +11,15 @@ import '../styles/staff.styles.css'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const FILTERS = [
+const DATE_RANGES = [
+  { value: 'today',    label: 'Today'        },
+  { value: 'week',     label: 'This Week'    },
+  { value: 'month',    label: 'This Month'   },
+  { value: 'upcoming', label: 'All Upcoming' },
+  { value: 'custom',   label: 'Custom Date'  },
+]
+
+const STATUS_FILTERS = [
   { value: 'all',          label: 'All'             },
   { value: 'confirmed',    label: 'Confirmed'       },
   { value: 'pending',      label: 'Pending'         },
@@ -27,27 +35,82 @@ const STATUS_LABELS = {
   cancelled                : 'Cancelled',
 }
 
+// ─── Date helpers ─────────────────────────────────────────────────────────────
+
+const toISO = (d) => d.toISOString().split('T')[0]
+
+const getRangeParams = (range, customDate) => {
+  const today = new Date()
+  const todayStr = toISO(today)
+
+  switch (range) {
+    case 'today':
+      return { date: todayStr }
+
+    case 'week': {
+      const end = new Date(today)
+      end.setDate(end.getDate() + 6)
+      return { from: todayStr, to: toISO(end) }
+    }
+
+    case 'month': {
+      const end = new Date(today)
+      end.setDate(end.getDate() + 29)
+      return { from: todayStr, to: toISO(end) }
+    }
+
+    case 'upcoming': {
+      const end = new Date(today)
+      end.setFullYear(end.getFullYear() + 1)
+      return { from: todayStr, to: toISO(end) }
+    }
+
+    case 'custom':
+      return { date: customDate || todayStr }
+
+    default:
+      return { date: todayStr }
+  }
+}
+
+const getRangeLabel = (range, customDate, count) => {
+  const today = new Date()
+  const todayStr = toISO(today)
+
+  switch (range) {
+    case 'today':    return `${count} booking${count !== 1 ? 's' : ''} today`
+    case 'week':     return `${count} booking${count !== 1 ? 's' : ''} this week`
+    case 'month':    return `${count} booking${count !== 1 ? 's' : ''} this month`
+    case 'upcoming': return `${count} upcoming booking${count !== 1 ? 's' : ''}`
+    case 'custom':
+      return customDate === todayStr
+        ? `${count} booking${count !== 1 ? 's' : ''} today`
+        : `${count} booking${count !== 1 ? 's' : ''} on ${customDate}`
+    default:         return ''
+  }
+}
+
 // ─── Booking Card ─────────────────────────────────────────────────────────────
 
-const BookingCard = ({ booking, onCheckIn }) => {
+const BookingCard = ({ booking, onCheckIn, showDate }) => {
   const Icon       = getFacilityIcon(booking.facilityId?.type)
   const canCheckIn = booking.status === 'confirmed'
   const isCash     = booking.status === 'pending_cash'
 
   return (
     <div className={`st-booking-card status-${booking.status}`}>
-
-      {/* Time block */}
       <div className="st-booking-time">
         <div className="st-booking-time-main">
           {booking.startTime || '—'}
         </div>
-        {booking.endTime && (
+        {showDate && (
+          <div className="st-booking-time-sub">{booking.date}</div>
+        )}
+        {!showDate && booking.endTime && (
           <div className="st-booking-time-sub">{booking.endTime}</div>
         )}
       </div>
 
-      {/* Info block */}
       <div className="st-booking-info">
         <div className="st-booking-row">
           <Icon />
@@ -66,7 +129,6 @@ const BookingCard = ({ booking, onCheckIn }) => {
         </span>
       </div>
 
-      {/* Action block */}
       {(canCheckIn || isCash) && (
         <div className="st-booking-actions">
           {canCheckIn && (
@@ -90,33 +152,44 @@ const BookingCard = ({ booking, onCheckIn }) => {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const TodaysBookings = () => {
-  const today = new Date().toISOString().split('T')[0]
+  const today = toISO(new Date())
 
-  const [date,           setDate]           = useState(today)
+  const [range,          setRange]          = useState('today')
+  const [customDate,     setCustomDate]     = useState(today)
   const [bookings,       setBookings]       = useState([])
-  const [filter,         setFilter]         = useState('all')
+  const [statusFilter,   setStatusFilter]   = useState('all')
   const [loading,        setLoading]        = useState(true)
   const [checkInTarget,  setCheckInTarget]  = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await getTodayBookingsApi(date)
+      const params = getRangeParams(range, customDate)
+      const res = await getTodayBookingsApi(params)
       setBookings(res.data?.data?.bookings ?? [])
     } catch {
       setBookings([])
     } finally {
       setLoading(false)
     }
-  }, [date])
+  }, [range, customDate])
 
   useEffect(() => { load() }, [load])
 
-  const filtered = filter === 'all'
-    ? bookings
-    : bookings.filter((b) => b.status === filter)
+  // Filter by status + sort by date asc, then startTime asc
+  const filtered = useMemo(() => {
+    const list = statusFilter === 'all'
+      ? bookings
+      : bookings.filter((b) => b.status === statusFilter)
 
-  const isToday = date === today
+    return [...list].sort((a, b) => {
+      if (a.date !== b.date) return a.date < b.date ? -1 : 1
+      return (a.startTime ?? '').localeCompare(b.startTime ?? '')
+    })
+  }, [bookings, statusFilter])
+
+  // Show date column when range spans multiple days
+  const showDate = range !== 'today' && range !== 'custom'
 
   return (
     <DashboardShell>
@@ -129,20 +202,35 @@ const TodaysBookings = () => {
               <span className="st-eyebrow">Staff</span>
               <h1 className="st-title">Bookings</h1>
               <p className="st-subtitle">
-                {isToday ? "Today's bookings" : `Bookings for ${date}`}
+                {getRangeLabel(range, customDate, bookings.length)}
               </p>
             </div>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="st-date-input"
-            />
+            {range === 'custom' && (
+              <input
+                type="date"
+                value={customDate}
+                onChange={(e) => setCustomDate(e.target.value)}
+                className="st-date-input"
+              />
+            )}
           </div>
 
-          {/* ── Filter Pills ── */}
+          {/* ── Date Range Pills ── */}
+          <div className="st-filters" style={{ marginBottom: 12 }}>
+            {DATE_RANGES.map((r) => (
+              <button
+                key={r.value}
+                className={`st-filter${range === r.value ? ' is-active' : ''}`}
+                onClick={() => setRange(r.value)}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── Status Filter Pills ── */}
           <div className="st-filters">
-            {FILTERS.map((f) => {
+            {STATUS_FILTERS.map((f) => {
               const count = f.value === 'all'
                 ? bookings.length
                 : bookings.filter((b) => b.status === f.value).length
@@ -150,8 +238,8 @@ const TodaysBookings = () => {
               return (
                 <button
                   key={f.value}
-                  className={`st-filter${filter === f.value ? ' is-active' : ''}`}
-                  onClick={() => setFilter(f.value)}
+                  className={`st-filter${statusFilter === f.value ? ' is-active' : ''}`}
+                  onClick={() => setStatusFilter(f.value)}
                 >
                   {f.label}
                   <span className="st-filter-count">{count}</span>
@@ -175,7 +263,7 @@ const TodaysBookings = () => {
             <div className="st-empty">
               <div className="st-empty-icon"><CalendarIcon /></div>
               <h3>No bookings to show</h3>
-              <p>Try changing the date or filter to see different results.</p>
+              <p>Try a different date range or status filter.</p>
             </div>
           ) : (
             <div className="st-booking-grid">
@@ -187,6 +275,7 @@ const TodaysBookings = () => {
                   <BookingCard
                     booking={b}
                     onCheckIn={() => setCheckInTarget(b)}
+                    showDate={showDate}
                   />
                 </div>
               ))}
