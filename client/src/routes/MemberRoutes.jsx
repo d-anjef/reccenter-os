@@ -58,8 +58,7 @@ const MemberRoutes = () => (
         <Route path="bookings/:id"           element={<BookingDetails />}      />
         <Route path="bookings/recurring"     element={<MyRecurringBookings />} />
 
-        {/* Membership */}
-        <Route path="membership"             element={<MyMembership />}        />
+        {/* Membership */}        
         <Route path="memberships"            element={<MyMemberships />}       />
         <Route path="plans"                  element={<MembershipPlans />}     />
 
