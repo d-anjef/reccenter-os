@@ -1,9 +1,11 @@
 ﻿import WalkIn    from './walkin.model.js'
+import Booking   from '../booking/booking.model.js'
 import Facility  from '../facility/facility.model.js'
 import Attendance from '../attendance/attendance.model.js'
 import ApiError  from '../../utils/ApiError.js'
 import { paginate } from '../../utils/pagination.js'
 import { generateAndUploadQR } from '../../shared/qr/qr.service.js'
+import { ACTIVE_BOOKING_STATUSES } from '../../constants/paymentStatus.js'
 
 export const createWalkIn = async ({
   centerId, facilityId, staffId,
@@ -12,6 +14,27 @@ export const createWalkIn = async ({
 }) => {
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
   if (!facility) throw new ApiError(404, 'Facility not found')
+
+  // ⭐ Prevent walk-in clashing with existing futsal booking on same slot
+  if (facility.type === 'futsal') {
+    const conflict = await Booking.findOne({
+      facilityId,
+      date,
+      startTime,
+      status: { $in: ACTIVE_BOOKING_STATUSES },
+    })
+    if (conflict) {
+      throw new ApiError(409, 'This slot is already booked')
+    }
+
+    // Also check existing walk-in on same slot
+    const walkInConflict = await WalkIn.findOne({
+      facilityId, date, startTime,
+    })
+    if (walkInConflict) {
+      throw new ApiError(409, 'A walk-in already exists for this slot')
+    }
+  }
 
   const walkin = await WalkIn.create({
     centerId,
@@ -26,7 +49,7 @@ export const createWalkIn = async ({
     amountPaid,
   })
 
-  // Generate single-use session QR
+  // Generate session QR (non-critical)
   try {
     const qrPayload = JSON.stringify({
       walkinId : walkin._id,
@@ -35,19 +58,22 @@ export const createWalkIn = async ({
       expiresAt: date + 'T' + endTime + ':00',
     })
 
-    const qrUrl = await generateAndUploadQR(qrPayload, 'walkin-qr/' + centerId + '/' + walkin._id)
+    const qrUrl = await generateAndUploadQR(
+      qrPayload,
+      'walkin-qr/' + centerId + '/' + walkin._id
+    )
     walkin.sessionQrUrl = qrUrl
     await walkin.save()
-  } catch { /* QR generation failure is non-critical */ }
+  } catch { /* non-critical */ }
 
-  // Auto-mark attendance for walk-in
+  // Auto-mark attendance (non-critical)
   try {
     await Attendance.create({
       centerId,
-      memberId  : staffId, // use staffId as proxy — walk-in has no user account
+      memberId   : staffId,
       facilityId,
-      method    : 'walkin',
-      markedBy  : staffId,
+      method     : 'walkin',
+      markedBy   : staffId,
       checkInTime: new Date(),
     })
   } catch { /* non-critical */ }

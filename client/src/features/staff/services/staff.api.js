@@ -15,6 +15,9 @@ export const getPendingCashApi = (params) =>
 export const confirmCashPaymentApi = (bookingId) =>
    axiosInstance.post(`/bookings/${bookingId}/confirm-payment`)
 
+export const confirmBookingOnlyApi = (bookingId) =>
+  axiosInstance.post(`/bookings/${bookingId}/confirm-booking`)
+
 // ─── Members ─────────────────────────────────────────────────
 export const getMembersApi = (params) =>
   axiosInstance.get('/users', { params })

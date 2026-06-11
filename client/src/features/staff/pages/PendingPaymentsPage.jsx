@@ -5,9 +5,12 @@ import {
   getPendingBankTransfersApi,
   verifyBankTransferApi,
   rejectBankTransferApi,
-  confirmCashPaymentApi,
 } from '../../payment/services/payment.api'
-import { getPendingCashApi } from '../services/staff.api'
+import {
+  getPendingCashApi,
+  confirmCashPaymentApi,        
+  confirmBookingOnlyApi,        
+} from '../services/staff.api'
 import { showApiError }      from '../../../utils/showApiError'
 import ConfirmModal          from '../components/ConfirmModal'
 import {
@@ -178,8 +181,8 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
 }
 
 // ─── Cash Card ────────────────────────────────────────────────
-const CashCard = ({ booking, onCollect }) => {
-  const amount = booking.remainingAmount ?? booking.amountPaid
+const CashCard = ({ booking, onConfirm, onCollect }) => {
+  const amount = booking.remainingAmount ?? booking.totalAmount ?? booking.amountPaid
 
   return (
     <div className="st-cash-card">
@@ -212,13 +215,25 @@ const CashCard = ({ booking, onCollect }) => {
         </div>
       </div>
 
-      <button
-        className="st-btn st-btn-success st-btn-full"
-        onClick={() => onCollect(booking)}
-      >
-        <CheckCircleIcon />
-        Collect & Confirm
-      </button>
+      {/* ⭐ TWO BUTTONS */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <button
+          className="st-btn st-btn-ghost"
+          onClick={() => onConfirm(booking)}
+          title="Reserve slot — collect cash later"
+        >
+          <CheckCircleIcon />
+          Confirm Booking
+        </button>
+        <button
+          className="st-btn st-btn-success"
+          onClick={() => onCollect(booking)}
+          title="Cash received now — fully paid"
+        >
+          <CashIcon />
+          Collect Cash
+        </button>
+      </div>
     </div>
   )
 }
@@ -233,7 +248,7 @@ const PendingPaymentsPage = () => {
   const [screenshot,   setScreenshot]   = useState(null)
   const [approveTarget, setApproveTarget] = useState(null)
   const [rejectTarget,  setRejectTarget]  = useState(null)
-  const [cashTarget,    setCashTarget]    = useState(null)
+  const [cashAction,    setCashAction]    = useState(null)
   const [rejectReason,  setRejectReason]  = useState('')
   const [actionLoading, setActionLoading] = useState(false)
 
@@ -296,24 +311,38 @@ const PendingPaymentsPage = () => {
     }
   }
 
-  // ── Confirm cash ──
-  const handleCashConfirm = async () => {
-    if (!cashTarget) return
-    setActionLoading(true)
-    try {
-      // Find or create payment for this booking
-      // Using confirmCash endpoint via payment route
-      const amount = cashTarget.remainingAmount ?? cashTarget.amountPaid
-      await confirmCashPaymentApi(cashTarget._id)
-      toast.success('Cash collected — booking confirmed!')
-      setCashTarget(null)
-      load()
-    } catch (err) {
-      showApiError(err, 'Confirmation failed')
-    } finally {
-      setActionLoading(false)
-    }
+
+// ── Confirm booking only (no cash collected) ──
+const handleConfirmBooking = async () => {
+  if (!cashAction || cashAction.type !== 'confirm') return
+  setActionLoading(true)
+  try {
+    await confirmBookingOnlyApi(cashAction.booking._id)
+    toast.success('Booking confirmed — slot reserved!')
+    setCashAction(null)
+    load()
+  } catch (err) {
+    showApiError(err, 'Confirmation failed')
+  } finally {
+    setActionLoading(false)
   }
+}
+
+// ── Collect cash (fully paid) ──
+const handleCollectCash = async () => {
+  if (!cashAction || cashAction.type !== 'collect') return
+  setActionLoading(true)
+  try {
+    await confirmCashPaymentApi(cashAction.booking._id)
+    toast.success('Cash collected — booking fully paid!')
+    setCashAction(null)
+    load()
+  } catch (err) {
+    showApiError(err, 'Collection failed')
+  } finally {
+    setActionLoading(false)
+  }
+}
 
   const totalDigital = digital.reduce((s, p) => s + p.amount, 0)
   const totalCash    = cash.reduce((s, b) => s + (b.remainingAmount ?? b.amountPaid ?? 0), 0)
@@ -411,13 +440,14 @@ const PendingPaymentsPage = () => {
             ) : (
               <div className="st-cash-grid">
                 {cash.map((booking, i) => (
-                  <div key={booking._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
-                    <CashCard
-                      booking={booking}
-                      onCollect={setCashTarget}
-                    />
-                  </div>
-                ))}
+  <div key={booking._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
+    <CashCard
+      booking={booking}
+      onConfirm={(b) => setCashAction({ booking: b, type: 'confirm' })}
+      onCollect={(b) => setCashAction({ booking: b, type: 'collect' })}
+    />
+  </div>
+))}
               </div>
             )
           )}
@@ -504,37 +534,75 @@ const PendingPaymentsPage = () => {
           </div>
         </ConfirmModal>
       )}
+{/* ── Confirm Booking Modal (no cash) ── */}
+{cashAction?.type === 'confirm' && (
+  <ConfirmModal
+    title="Confirm Booking"
+    confirmLabel="Confirm — Reserve Slot"
+    variant="success"
+    loading={actionLoading}
+    onConfirm={handleConfirmBooking}
+    onClose={() => setCashAction(null)}
+  >
+    <div className="st-confirm-detail">
+      <div className="st-confirm-row">
+        <span>Member</span>
+        <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
+      </div>
+      <div className="st-confirm-row">
+        <span>Facility</span>
+        <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
+      </div>
+      <div className="st-confirm-row">
+        <span>Slot</span>
+        <strong>
+          {fmtDate(cashAction.booking.date)} · {cashAction.booking.startTime}
+        </strong>
+      </div>
+      <div className="st-confirm-total">
+        <span>Amount due at venue</span>
+        <strong>{fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}</strong>
+      </div>
+      <p className="st-confirm-note">
+        <CheckCircleIcon />
+        The slot will be reserved. Member receives a confirmation email plus a
+        payment-due reminder. Collect cash when they arrive.
+      </p>
+    </div>
+  </ConfirmModal>
+)}
 
-      {/* ── Cash Confirm Modal ── */}
-      {cashTarget && (
-        <ConfirmModal
-          title="Confirm Cash Payment"
-          confirmLabel={`Collect ${fmtMoney(cashTarget.remainingAmount ?? cashTarget.amountPaid)}`}
-          variant="success"
-          loading={actionLoading}
-          onConfirm={handleCashConfirm}
-          onClose={() => setCashTarget(null)}
-        >
-          <div className="st-confirm-detail">
-            <div className="st-confirm-row">
-              <span>Member</span>
-              <strong>{cashTarget.memberId?.name ?? 'Walk-in'}</strong>
-            </div>
-            <div className="st-confirm-row">
-              <span>Facility</span>
-              <strong>{cashTarget.facilityId?.name ?? '—'}</strong>
-            </div>
-            <div className="st-confirm-total">
-              <span>Collect</span>
-              <strong>{fmtMoney(cashTarget.remainingAmount ?? cashTarget.amountPaid)}</strong>
-            </div>
-            <p className="st-confirm-note">
-              <CheckCircleIcon />
-              Have you received this cash?
-            </p>
-          </div>
-        </ConfirmModal>
-      )}
+{/* ── Collect Cash Modal (fully paid) ── */}
+{cashAction?.type === 'collect' && (
+  <ConfirmModal
+    title="Collect Cash Payment"
+    confirmLabel={`Collect ${fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}`}
+    variant="success"
+    loading={actionLoading}
+    onConfirm={handleCollectCash}
+    onClose={() => setCashAction(null)}
+  >
+    <div className="st-confirm-detail">
+      <div className="st-confirm-row">
+        <span>Member</span>
+        <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
+      </div>
+      <div className="st-confirm-row">
+        <span>Facility</span>
+        <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
+      </div>
+      <div className="st-confirm-total">
+        <span>Cash to collect</span>
+        <strong>{fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}</strong>
+      </div>
+      <p className="st-confirm-note">
+        <CheckCircleIcon />
+        This will mark the booking as fully paid.
+      </p>
+    </div>
+  </ConfirmModal>
+)}
+     
     </DashboardShell>
   )
 }

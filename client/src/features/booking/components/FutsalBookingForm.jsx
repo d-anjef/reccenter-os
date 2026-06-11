@@ -222,9 +222,8 @@ const FutsalBookingForm = ({ facility }) => {
                 checked={useFreeGame}
                 onChange={(e) => {
                   setUseFreeGame(e.target.checked)
-                  if (e.target.checked) { setAdvanceAmount(0); setPaymentMethod('cash') }
-                  else setAdvanceAmount(500)
-                }}
+                  if (e.target.checked) setPaymentMethod('cash')
+                  }}
               />
               <span>Use free game</span>
             </label>

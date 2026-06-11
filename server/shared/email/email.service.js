@@ -361,3 +361,23 @@ export const sendUpgradeRejectedEmail = async ({
     html: upgradeEmailShell('Upgrade Request Declined', '#ef4444', body),
   })
 }
+export const sendBookingConfirmedPaymentDueEmail = async (to, userName, booking) => {
+  const html = loadTemplate('bookingConfirmedPaymentDue.html', {
+    USER_NAME    : userName ?? 'Member',
+    FACILITY_NAME: booking.facilityName ?? 'Facility',
+    BOOKING_DATE : booking.date,
+    START_TIME   : booking.startTime,
+    END_TIME     : booking.endTime,
+    AMOUNT_DUE   : Number(booking.amountDue ?? 0).toLocaleString('en-IN'),
+    BOOKING_ID   : booking._id,
+    APP_NAME,
+    YEAR         : new Date().getFullYear(),
+  })
+  return sendEmail({
+    to,
+    subject: 'Booking Confirmed — Payment Due at Venue · ' + APP_NAME,
+    html,
+  })
+}
+
+export { sendEmail }

@@ -1,5 +1,6 @@
 import {
   sendBookingConfirmationEmail,
+  sendBookingConfirmedPaymentDueEmail,
   sendPaymentReceiptEmail,
 } from '../../shared/email/email.service.js'
 import { sendSms } from '../../shared/sms/sms.service.js'
@@ -7,7 +8,16 @@ import User from '../user/user.model.js'
 import Facility from '../facility/facility.model.js'
 import Center from '../center/center.model.js'
 
-export const sendBookingNotification = async (booking, payment = null) => {
+/**
+ * Send booking notification to member.
+ *
+ * @param {Object} booking - Booking document
+ * @param {Object} payment - Optional payment document (sends receipt too)
+ * @param {Object} options - { paymentStillDue: bool } — sends different email if true
+ */
+export const sendBookingNotification = async (booking, payment = null, options = {}) => {
+  const { paymentStillDue = false } = options
+
   try {
     const [member, facility, center] = await Promise.all([
       User.findById(booking.memberId).lean(),
@@ -17,26 +27,48 @@ export const sendBookingNotification = async (booking, payment = null) => {
 
     if (!member || !facility || !center) return
 
+    // ── Build base booking data ──
     const bookingData = {
-      _id: booking._id,
-      facilityName: facility.name,
-      date: booking.date,
-      startTime: booking.startTime,
-      endTime: booking.endTime,
-      amountPaid: booking.amountPaid,
+      _id          : booking._id,
+      facilityName : facility.name,
+      date         : booking.date,
+      startTime    : booking.startTime,
+      endTime      : booking.endTime,
+      amountPaid   : booking.amountPaid,
+      amountDue    : booking.remainingAmount ?? 0,
       paymentMethod: booking.paymentMethod,
     }
 
+    // ── Email ──
     if (member.email && member.notificationPrefs?.email !== false) {
-      await sendBookingConfirmationEmail(member.email, member.name, bookingData)
+      if (paymentStillDue) {
+        // Booking confirmed but cash still owed
+        await sendBookingConfirmedPaymentDueEmail(
+          member.email,
+          member.name,
+          bookingData
+        )
+      } else {
+        // Normal confirmation (fully paid)
+        await sendBookingConfirmationEmail(
+          member.email,
+          member.name,
+          bookingData
+        )
+      }
     }
 
+    // ── SMS ──
     if (member.phone && member.notificationPrefs?.sms !== false) {
-      const smsText = `${center.name}: Booking confirmed for ${facility.name} on ${booking.date} at ${booking.startTime}. Amount: Rs ${booking.amountPaid}. Booking ID: ${booking._id}`
+      const smsText = paymentStillDue
+        ? `${center.name}: Booking confirmed for ${facility.name} on ${booking.date} at ${booking.startTime}. Rs ${bookingData.amountDue} due at venue. Booking ID: ${booking._id}`
+        : `${center.name}: Booking confirmed for ${facility.name} on ${booking.date} at ${booking.startTime}. Amount: Rs ${booking.amountPaid}. Booking ID: ${booking._id}`
+
       await sendSms(member.phone, smsText)
     }
 
-    if (payment && member.email) {
+    // ── Payment receipt (only if actually paid) ──
+    if (payment && member.email && !paymentStillDue) {
       await sendPaymentReceiptEmail(member.email, member.name, payment)
     }
 
@@ -52,31 +84,21 @@ export const sendMembershipNotification = async (membership, member, center) => 
     if (!member.email) return
 
     const emailData = {
-      userName: member.name,
-      planName: membership.planName,
-      startDate: membership.startDate,
+      userName  : member.name,
+      planName  : membership.planName,
+      startDate : membership.startDate,
       expiryDate: membership.expiryDate,
-      amount: membership.amountPaid,
+      amount    : membership.amountPaid,
       centerName: center.name,
     }
 
-    const html = `
-      <h2>Membership Activated</h2>
-      <p>Dear ${emailData.userName},</p>
-      <p>Your <strong>${emailData.planName}</strong> membership has been activated at ${emailData.centerName}.</p>
-      <p><strong>Valid From:</strong> ${emailData.startDate}</p>
-      <p><strong>Valid Until:</strong> ${emailData.expiryDate}</p>
-      <p><strong>Amount Paid:</strong> Rs ${emailData.amount}</p>
-      <p>Thank you for choosing us!</p>
-    `
-
     await sendBookingConfirmationEmail(member.email, member.name, {
-      _id: membership._id,
-      facilityName: emailData.planName,
-      date: emailData.startDate,
-      startTime: 'All Day',
-      endTime: 'Access',
-      amountPaid: emailData.amount,
+      _id          : membership._id,
+      facilityName : emailData.planName,
+      date         : emailData.startDate,
+      startTime    : 'All Day',
+      endTime      : 'Access',
+      amountPaid   : emailData.amount,
       paymentMethod: 'membership',
     })
 

@@ -3,10 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import toast           from 'react-hot-toast'
 import { createBookingApi } from '../services/booking.api'
 import { showApiError }     from '../../../utils/showApiError'
-import {
-  initiateKhaltiApi,
-  initiateEsewaApi,
-} from '../../payment/services/payment.api'
 import PaymentMethodSelector from '../../payment/components/PaymentMethodSelector'
 import { CalendarIcon, ClockIcon, SwimmingIcon } from './BookingIcons'
 import '../booking.forms.css'
@@ -15,18 +11,6 @@ import '../booking.forms.css'
 
 const TICKET_LABELS  = { child: 'Child', student: 'Student', adult: 'Adult' }
 const DEFAULT_PRICES = { child: 150, student: 200, adult: 250 }
-
-const submitEsewaForm = (action, fields) => {
-  const form = document.createElement('form')
-  form.method = 'POST'; form.action = action
-  Object.entries(fields).forEach(([k, v]) => {
-    const inp = document.createElement('input')
-    inp.type = 'hidden'; inp.name = k; inp.value = v
-    form.appendChild(inp)
-  })
-  document.body.appendChild(form)
-  form.submit()
-}
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-GB', {
@@ -47,21 +31,19 @@ const SummaryRow = ({ label, value }) => (
 const SwimmingBookingForm = ({ facility }) => {
   const navigate = useNavigate()
 
-  const [bookingType, setBookingType] = useState('ticket')
-  const [date,        setDate]        = useState(new Date().toISOString().split('T')[0])
-  const [startTime,   setStartTime]   = useState('10:00')
-  const [category,    setCategory]    = useState('adult')
-  const [numPeople,   setNumPeople]   = useState(1)
-  const [studentId,   setStudentId]   = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('cash')
-  const [loading, setLoading] = useState(false)
+  const [bookingType,    setBookingType]    = useState('ticket')
+  const [date,           setDate]           = useState(new Date().toISOString().split('T')[0])
+  const [category,       setCategory]       = useState('adult')
+  const [numPeople,      setNumPeople]      = useState(1)
+  const [studentId,      setStudentId]      = useState('')
+  const [paymentMethod,  setPaymentMethod]  = useState('cash')
+  const [loading,        setLoading]        = useState(false)
 
   const getPrice = (cat) => {
     const t = facility.ticketPricing?.find((x) => x.category === cat)
     return t?.price ?? DEFAULT_PRICES[cat]
   }
 
-  // Pricing
   const getDiscount = () => {
     if (numPeople >= 50) return 0.15
     if (numPeople >= 10) return 0.10
@@ -78,68 +60,62 @@ const SwimmingBookingForm = ({ facility }) => {
   const total       = calcTotal()
   const discountPct = getDiscount()
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    setLoading(true)
+const handleSubmit = async (e) => {
+  e.preventDefault()
+  setLoading(true)
 
-    try {
-      const payload = {
-        facilityId  : facility._id,
-        bookingType : bookingType === 'training' ? 'swimming_training' : 'swimming_ticket',
-        date,
-        startTime,
-        paymentMethod,
-      }
-
-      if (bookingType === 'ticket') {
-        payload.ticketCategory = category
-        payload.numberOfPeople = numPeople
-        if (category === 'student') payload.studentIdNumber = studentId
-      }
-
-      const res = await createBookingApi(payload)
-      const booking     = res.data?.data?.booking
-      const finalAmount = res.data?.data?.amount ?? total
-
-      if (paymentMethod === 'cash') {
-        toast.success(bookingType === 'training' ? 'Training booked!' : 'Ticket booked!')
-        return navigate('/member/bookings')
-      }
-
-      if (paymentMethod === 'bank_transfer') {
-        return navigate('/member/payment/bank-transfer', {
-          state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
-        })
-      }
-
-      const description = bookingType === 'training'
-        ? 'Swimming training package'
-        : 'Swimming ticket'
-
-      if (paymentMethod === 'khalti') {
-        const gRes = await initiateKhaltiApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-          description,
-        })
-        return (window.location.href = gRes.data.data.paymentUrl)
-      }
-
-      if (paymentMethod === 'esewa') {
-        const gRes = await initiateEsewaApi({
-          referenceType: 'booking',
-          referenceId  : booking._id,
-          amount       : finalAmount,
-        })
-        submitEsewaForm(gRes.data.data.gatewayUrl, gRes.data.data.formData)
-      }
-    } catch (err) {
-      showApiError(err, 'Booking failed')
-    } finally {
-      setLoading(false)
+  try {
+    const payload = {
+      facilityId  : facility._id,
+      bookingType : bookingType === 'training' ? 'swimming_training' : 'swimming_ticket',
+      date,
+      paymentMethod,
+      // NO startTime here
     }
+
+    if (bookingType === 'ticket') {
+      payload.ticketCategory = category
+      payload.numberOfPeople = numPeople
+      if (category === 'student') payload.studentIdNumber = studentId
+    }
+
+    const res         = await createBookingApi(payload)
+    const booking     = res.data?.data?.booking
+    const finalAmount = res.data?.data?.amount ?? total
+
+    if (paymentMethod === 'cash') {
+      toast.success(
+        bookingType === 'training'
+          ? 'Training booked! Call the center to confirm.'
+          : 'Ticket booked! Call the center to confirm.'
+      )
+      return navigate('/member/bookings')
+    }
+
+    if (paymentMethod === 'esewa') {
+      return navigate('/member/payment/esewa', {
+        state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
+      })
+    }
+
+    if (paymentMethod === 'khalti') {
+      return navigate('/member/payment/khalti', {
+        state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
+      })
+    }
+
+    if (paymentMethod === 'bank_transfer') {
+      return navigate('/member/payment/bank-transfer', {
+        state: { bookingId: booking._id, referenceType: 'booking', amount: finalAmount },
+      })
+    }
+
+  } catch (err) {
+    showApiError(err, 'Booking failed')
+  } finally {
+    setLoading(false)
   }
+}
 
   return (
     <form onSubmit={handleSubmit} className="bk-card">
@@ -159,7 +135,7 @@ const SwimmingBookingForm = ({ facility }) => {
           <SwimmingIcon />
           {bookingType === 'training'
             ? 'Rs 3,500 / mo'
-            : `from Rs ${Math.min(...['child','student','adult'].map(getPrice))}`
+            : `from Rs ${Math.min(...['child', 'student', 'adult'].map(getPrice))}`
           }
         </span>
       </div>
@@ -184,37 +160,22 @@ const SwimmingBookingForm = ({ facility }) => {
         </button>
       </div>
 
-      {/* ── Date & Time ── */}
-      <div className="bk-grid-2" style={{ padding: '0 24px', marginBottom: 0 }}>
-        <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
-          <label className="bk-label">Date</label>
-          <div className="bk-input-wrap">
-            <span className="bk-input-icon"><CalendarIcon /></span>
-            <input
-              type="date"
-              className="bk-input"
-              value={date}
-              min={new Date().toISOString().split('T')[0]}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
-          </div>
-        </div>
-
-        <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
-          <label className="bk-label">Time</label>
-          <div className="bk-input-wrap">
-            <span className="bk-input-icon"><ClockIcon /></span>
-            <input
-              type="time"
-              className="bk-input"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              required
-            />
-          </div>
-        </div>
-      </div>
+    {/* ── Date only (no time) ── */}
+<div className="bk-field" style={{ padding: '16px 24px 0', marginBottom: 0 }}>
+  <label className="bk-label">Date</label>
+  <div className="bk-input-wrap">
+    <span className="bk-input-icon"><CalendarIcon /></span>
+    <input
+      type="date"
+      className="bk-input"
+      value={date}
+      min={new Date().toISOString().split('T')[0]}
+      onChange={(e) => setDate(e.target.value)}
+      required
+    />
+  </div>
+</div>
+    
 
       {/* ── Ticket Fields ── */}
       {bookingType === 'ticket' && (
@@ -225,7 +186,7 @@ const SwimmingBookingForm = ({ facility }) => {
           <div className="bk-field" style={{ padding: '0 24px' }}>
             <label className="bk-label bk-label-lg">Ticket category</label>
             <div className="bk-tile-grid">
-              {['child','student','adult'].map((cat) => (
+              {['child', 'student', 'adult'].map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -289,13 +250,45 @@ const SwimmingBookingForm = ({ facility }) => {
         </>
       )}
 
-      <div className="bk-divider" style={{ margin: '8px 24px 16px' }} />
+      {/* ── Training info banner ── */}
+      {bookingType === 'training' && (
+        <div className="bk-field" style={{ padding: '16px 24px 0' }}>
+          <div className="bk-info-card">
+            <strong>🏊 Monthly Training Package</strong>
+            <p>
+              Includes structured coaching sessions. The center will contact
+              you to set your weekly schedule after payment confirmation.
+            </p>
+            <p style={{ marginTop: 6 }}>
+              Pay <strong>Rs 3,500</strong> for the full month.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="bk-divider" style={{ margin: '16px 24px' }} />
 
       {/* ── Payment ── */}
       <div className="bk-field" style={{ padding: '0 24px' }}>
         <label className="bk-label bk-label-lg">Payment method</label>
         <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
       </div>
+
+      {/* ── Cash info ── */}
+      {paymentMethod === 'cash' && (
+        <div className="bk-field" style={{ padding: '0 24px' }}>
+          <div className="bk-info-card">
+            <strong>📞 Call the center to confirm your booking</strong>
+            <p>
+              Your slot is reserved. Please contact us within 2 hours or the
+              booking will auto-cancel.
+            </p>
+            <p style={{ marginTop: 6 }}>
+              Pay <strong>Rs {total.toLocaleString()}</strong> in cash when you arrive.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* ── Summary ── */}
       <div style={{ padding: '0 24px' }}>
@@ -304,8 +297,8 @@ const SwimmingBookingForm = ({ facility }) => {
             label="Activity"
             value={bookingType === 'training' ? 'Swimming Training' : 'Swimming Day Pass'}
           />
-          <SummaryRow label="Date"  value={fmtDate(date)}  />
-          <SummaryRow label="Time"  value={startTime}       />
+          <SummaryRow label="Date" value={fmtDate(date)} />
+          
           {bookingType === 'ticket' && (
             <>
               <SummaryRow label="Category" value={TICKET_LABELS[category]} />
@@ -335,10 +328,7 @@ const SwimmingBookingForm = ({ facility }) => {
         disabled={loading}
       >
         <SwimmingIcon />
-        {loading
-          ? 'Booking…'
-          : `Confirm · Rs ${total.toLocaleString()}`
-        }
+        {loading ? 'Booking…' : `Confirm · Rs ${total.toLocaleString()}`}
       </button>
 
     </form>

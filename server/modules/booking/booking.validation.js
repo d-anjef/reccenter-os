@@ -13,10 +13,7 @@ const ALLOWED_BOOKING_TYPES = [
 ]
 
 const SLOT_BASED_TYPES = [
-  'futsal_slot', 'cardio_slot',
-  'swimming_ticket', 'swimming_training',
-  'gym_daypass', 'cardio_daypass',
-  'zumba_enrollment',
+  'futsal_slot'
 ]
 
 const MEMBERSHIP_TYPES = ['gym_membership', 'cardio_membership', 'zumba_membership']

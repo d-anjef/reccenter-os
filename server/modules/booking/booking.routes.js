@@ -94,4 +94,9 @@ router.post(
   bookingController.generateRecurringSlots
 )
 
+router.post(
+  '/:id/confirm-booking',
+  verifyRole('staff', 'owner', 'superadmin'),
+  bookingController.confirmBookingOnly
+)
 export default router

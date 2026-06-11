@@ -107,3 +107,13 @@ export const generateRecurringSlots = asyncHandler(async (req, res) => {
     .status(200)
     .json(new ApiResponse(200, 'Recurring slots generated', result))
 })
+// ⭐ NEW: Confirm booking only — slot reserved, cash collected later
+export const confirmBookingOnly = asyncHandler(async (req, res) => {
+  const result = await bookingService.confirmBookingOnly(
+    req.params.id,
+    req.user._id
+  )
+  res
+    .status(200)
+    .json(new ApiResponse(200, 'Booking confirmed — payment still due', result))
+})

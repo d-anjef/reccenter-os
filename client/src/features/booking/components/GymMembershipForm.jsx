@@ -3,10 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import toast           from 'react-hot-toast'
 import { createBookingApi } from '../services/booking.api'
 import { showApiError }     from '../../../utils/showApiError'
-import {
-  initiateKhaltiApi,
-  initiateEsewaApi,
-} from '../../payment/services/payment.api'
 import PaymentMethodSelector from '../../payment/components/PaymentMethodSelector'
 import { CalendarIcon, GymIcon, PricingIcon } from './BookingIcons'
 import '../booking.forms.css'
@@ -29,18 +25,6 @@ const fmtDate = (d) =>
     day: 'numeric', month: 'short', year: 'numeric',
   }) : '—'
 
-const submitEsewaForm = (action, fields) => {
-  const form = document.createElement('form')
-  form.method = 'POST'; form.action = action
-  Object.entries(fields).forEach(([k, v]) => {
-    const inp = document.createElement('input')
-    inp.type = 'hidden'; inp.name = k; inp.value = v
-    form.appendChild(inp)
-  })
-  document.body.appendChild(form)
-  form.submit()
-}
-
 // ─── Summary Row ─────────────────────────────────────────────────────────────
 
 const SummaryRow = ({ label, value }) => (
@@ -55,21 +39,21 @@ const SummaryRow = ({ label, value }) => (
 const GymMembershipForm = ({ facility }) => {
   const navigate = useNavigate()
 
-  const [bookingType, setBookingType] = useState('membership')
-  const [facilityTypes, setFacilityTypes] = useState([facility.type])
-  const [duration, setDuration]       = useState(30)
-  const [date, setDate]               = useState(new Date().toISOString().split('T')[0])
-  const [paymentMethod, setPaymentMethod] = useState('cash')
-  const [loading, setLoading]         = useState(false)
+  const [bookingType,    setBookingType]    = useState('membership')
+  const [facilityTypes,  setFacilityTypes]  = useState([facility.type])
+  const [duration,       setDuration]       = useState(30)
+  const [date,           setDate]           = useState(new Date().toISOString().split('T')[0])
+  const [paymentMethod,  setPaymentMethod]  = useState('cash')
+  const [loading,        setLoading]        = useState(false)
 
-  // Pricing calculations
-  const durConfig  = DURATION_OPTIONS.find((d) => d.value === duration)
+  // ── Pricing ──
+  const durConfig   = DURATION_OPTIONS.find((d) => d.value === duration)
   const baseMonthly = facilityTypes.reduce((s, t) => s + (PRICING[t] || 0), 0)
-  const months     = duration / 30
-  const subtotal   = baseMonthly * months
-  const discount   = Math.round(subtotal * (durConfig?.discount ?? 0))
+  const months      = duration / 30
+  const subtotal    = baseMonthly * months
+  const discount    = Math.round(subtotal * (durConfig?.discount ?? 0))
   const membershipTotal = subtotal - discount
-  const total      = bookingType === 'daypass'
+  const total       = bookingType === 'daypass'
     ? (facility.dayPassPrice || 500)
     : membershipTotal
 
@@ -102,46 +86,59 @@ const GymMembershipForm = ({ facility }) => {
         payload.date = date
       }
 
-      const res = await createBookingApi(payload)
+      const res         = await createBookingApi(payload)
       const result      = res.data?.data
       const booking     = result?.booking
-      const refType     = bookingType === 'membership' ? 'membership' : 'booking'
-      const refId       = bookingType === 'membership'
+      // Memberships return a membership object; day passes return a booking
+      const referenceType = bookingType === 'membership' ? 'membership' : 'booking'
+      const referenceId   = bookingType === 'membership'
         ? result?.membership?._id
         : booking?._id
       const finalAmount = result?.amount ?? total
 
+      // ── Cash: reserved, no advance ──
       if (paymentMethod === 'cash') {
-        toast.success(bookingType === 'membership' ? 'Membership created!' : 'Day pass booked!')
+        toast.success(
+          bookingType === 'membership'
+            ? 'Membership created! Pay at the center when you arrive.'
+            : 'Day pass booked! Call the center to confirm.'
+        )
         return navigate('/member/bookings')
       }
 
+      // ── eSewa: manual QR + proof upload ──
+      if (paymentMethod === 'esewa') {
+        return navigate('/member/payment/esewa', {
+          state: {
+            bookingId    : referenceId,
+            referenceType,
+            amount       : finalAmount,
+          },
+        })
+      }
+
+      // ── Khalti: manual QR + proof upload ──
+      if (paymentMethod === 'khalti') {
+        return navigate('/member/payment/khalti', {
+          state: {
+            bookingId    : referenceId,
+            referenceType,
+            amount       : finalAmount,
+          },
+        })
+      }
+
+      // ── Bank transfer: manual proof upload ──
       if (paymentMethod === 'bank_transfer') {
         return navigate('/member/payment/bank-transfer', {
-          state: { bookingId: refId, referenceType: refType, amount: finalAmount },
+          state: {
+            bookingId    : referenceId,
+            referenceType,
+            amount       : finalAmount,
+          },
         })
       }
 
-      const description = `${FACILITY_LABELS[facility.type]} ${bookingType}`
-
-      if (paymentMethod === 'khalti') {
-        const gRes = await initiateKhaltiApi({
-          referenceType: refType,
-          referenceId  : refId,
-          amount       : finalAmount,
-          description,
-        })
-        return (window.location.href = gRes.data.data.paymentUrl)
-      }
-
-      if (paymentMethod === 'esewa') {
-        const gRes = await initiateEsewaApi({
-          referenceType: refType,
-          referenceId  : refId,
-          amount       : finalAmount,
-        })
-        submitEsewaForm(gRes.data.data.gatewayUrl, gRes.data.data.formData)
-      }
     } catch (err) {
       showApiError(err, 'Booking failed')
     } finally {
@@ -194,7 +191,7 @@ const GymMembershipForm = ({ facility }) => {
       {/* ── Membership Fields ── */}
       {bookingType === 'membership' && (
         <>
-          <div className="bk-field" style={{ padding: '0 24px' }}>
+          <div className="bk-field" style={{ padding: '16px 24px 0' }}>
             <label className="bk-label bk-label-lg">Select facilities</label>
             <div className="bk-tile-grid">
               {['gym', 'cardio', 'zumba'].map((type) => {
@@ -218,7 +215,7 @@ const GymMembershipForm = ({ facility }) => {
           </div>
 
           <div className="bk-field" style={{ padding: '0 24px' }}>
-            <label className="bk-label">Duration</label>
+            <label className="bk-label bk-label-lg">Duration</label>
             <div className="bk-tile-grid">
               {DURATION_OPTIONS.map((opt) => (
                 <button
@@ -245,7 +242,7 @@ const GymMembershipForm = ({ facility }) => {
 
       {/* ── Day Pass Date ── */}
       {bookingType === 'daypass' && (
-        <div className="bk-field" style={{ padding: '0 24px' }}>
+        <div className="bk-field" style={{ padding: '16px 24px 0' }}>
           <label className="bk-label">Date</label>
           <div className="bk-input-wrap">
             <span className="bk-input-icon"><CalendarIcon /></span>
@@ -261,16 +258,38 @@ const GymMembershipForm = ({ facility }) => {
         </div>
       )}
 
-      <div className="bk-divider" style={{ margin: '8px 24px 16px' }} />
+      <div className="bk-divider" style={{ margin: '16px 24px' }} />
 
       {/* ── Payment ── */}
       <div className="bk-field" style={{ padding: '0 24px' }}>
         <label className="bk-label bk-label-lg">Payment method</label>
-        <PaymentMethodSelector
-          value={paymentMethod}
-          onChange={setPaymentMethod}
-        />
+        <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
       </div>
+
+      {/* ── Cash info ── */}
+      {paymentMethod === 'cash' && (
+        <div className="bk-field" style={{ padding: '0 24px' }}>
+          <div className="bk-info-card">
+            {bookingType === 'membership' ? (
+              <>
+                <strong>🏋️ Pay at the center</strong>
+                <p>
+                  Your membership will be activated once you pay
+                  <strong> Rs {total.toLocaleString()}</strong> at the front desk.
+                </p>
+              </>
+            ) : (
+              <>
+                <strong>📞 Call the center to confirm</strong>
+                <p>
+                  Your day pass is reserved. Pay{' '}
+                  <strong>Rs {total.toLocaleString()}</strong> in cash when you arrive.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Summary ── */}
       <div style={{ padding: '0 24px' }}>
@@ -314,7 +333,7 @@ const GymMembershipForm = ({ facility }) => {
         type="submit"
         className="bk-confirm-btn"
         style={{ margin: '16px 24px 24px' }}
-        disabled={loading}
+        disabled={loading || (bookingType === 'membership' && !facilityTypes.length)}
       >
         <GymIcon />
         {loading

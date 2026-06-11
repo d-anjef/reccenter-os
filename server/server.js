@@ -52,6 +52,7 @@ const boot = async () => {
 
     // Start background jobs
     await import('./jobs/expireMemberships.job.js')
+    await import('./jobs/autoCancelUnconfirmed.job.js') 
 
     httpServer.listen(PORT, () => {
       console.log(`✅ Server running on port ${PORT}`)
