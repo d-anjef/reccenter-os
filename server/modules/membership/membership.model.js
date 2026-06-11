@@ -27,10 +27,10 @@ const membershipSchema = new mongoose.Schema(
     expiryDate: { type: String, required: true },
 
     status: {
-      type   : String,
-      enum   : ['active','expired','suspended','cancelled','frozen'],
-      default: 'active',
-    },
+  type   : String,
+  enum   : ['pending','active','expired','suspended','cancelled','frozen'],
+  default: 'pending',
+},
 
     paymentId : { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
     amountPaid: { type: Number, required: true },

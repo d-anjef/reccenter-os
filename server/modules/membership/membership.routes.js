@@ -64,7 +64,7 @@ router.post('/',
 
 router.get('/my',
   verifyRole('member'),
-  membershipController.getMyMemberships  // alias → getMemberMemberships
+    membershipController.getMyMembershipsGrouped 
 )
 
 router.get('/',
@@ -75,7 +75,7 @@ router.get('/',
 router.get('/:id',
   validateMembershipId,
   validate,
-  membershipController.getMembership     // alias → getMembershipById
+  membershipController.getMembership    
 )
 
 // ─── Freeze ───────────────────────────────────────────────────────────────────

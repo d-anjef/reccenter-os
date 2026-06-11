@@ -43,7 +43,10 @@ const groupBookingSchema = new mongoose.Schema(
 const bookingSchema = new mongoose.Schema(
   {
     centerId  : { type: mongoose.Schema.Types.ObjectId, ref: 'Center', required: true },
-    facilityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Facility', required: true },
+    facilityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Facility',required: function() {
+    return !['gym_membership', 'cardio_membership', 'zumba_membership'].includes(this.bookingType)
+  },
+},
     memberId  : { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
 
     bookingType: {

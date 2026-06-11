@@ -2,7 +2,11 @@
 import MembershipPlan from './package.model.js'
 import ApiError      from '../../utils/ApiError.js'
 import { paginate }  from '../../utils/pagination.js'
-import { PAYMENT_METHODS } from '../../constants/paymentStatus.js'
+import { PAYMENT_METHODS,
+  PAYMENT_STATUS,
+  BOOKING_STATUS
+ } from '../../constants/paymentStatus.js'
+ import Booking from '../booking/booking.model.js'
 
 const PLAN_DURATION_DAYS = {
   monthly  : 30,
@@ -11,6 +15,15 @@ const PLAN_DURATION_DAYS = {
 }
 
 const MAX_FREEZE_DAYS_PER_YEAR = 30
+
+const getInitialStatus = (paymentMethod) => {
+  switch (paymentMethod) {
+    case PAYMENT_METHODS.CASH:          return BOOKING_STATUS.PENDING_CASH
+    case PAYMENT_METHODS.BANK_TRANSFER: return BOOKING_STATUS.PENDING_BANK_VERIFICATION
+    default:                             return BOOKING_STATUS.PENDING
+  }
+}
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PRIVATE HELPERS
@@ -95,7 +108,8 @@ export const purchaseMembership = async ({
   const plan = await MembershipPlan.findOne({ _id: planId, centerId, isActive: true })
   if (!plan) throw new ApiError(404, 'Membership plan not found or inactive')
 
-  const today             = new Date().toISOString().split('T')[0]
+  // Check overlap with ACTIVE memberships only
+  const today = new Date().toISOString().split('T')[0]
   const overlappingActive = await Membership.findOne({
     memberId,
     centerId,
@@ -111,11 +125,27 @@ export const purchaseMembership = async ({
     )
   }
 
+  // Block duplicate pending purchases
+  const pendingDuplicate = await Membership.findOne({
+    memberId,
+    centerId,
+    planId,
+    status: 'pending',
+  })
+
+  if (pendingDuplicate) {
+    throw new ApiError(
+      409,
+      'You already have a pending purchase for this plan. Please complete or cancel it first.'
+    )
+  }
+
   const effectiveStartDate = startDate ?? today
   const expiryDate         = calculateExpiryDate(
     effectiveStartDate, plan.planType, plan.durationDays
   )
 
+  // Step 1: Create pending Membership
   const membership = await Membership.create({
     centerId,
     memberId,
@@ -125,13 +155,47 @@ export const purchaseMembership = async ({
     facilityTypes: plan.facilityTypes,
     startDate    : effectiveStartDate,
     expiryDate,
-    status       : 'active',
-    amountPaid   : plan.price,
+    status       : 'pending',
+    amountPaid   : 0,
   })
 
-  return { membership, amount: plan.price }
-}
+  // Step 2: Map plan facility type to bookingType
+  // (Pick first facility — if plan has gym+cardio, count it as gym_membership)
+  const primaryFacility = plan.facilityTypes[0]
+  const bookingTypeMap = {
+    gym   : 'gym_membership',
+    cardio: 'cardio_membership',
+    zumba : 'zumba_membership',
+  }
+  const bookingType = bookingTypeMap[primaryFacility] || 'gym_membership'
 
+  // Step 3: Create matching Booking (so staff Pending Cash tab sees it)
+  // For day-spanning memberships, use 00:00-23:59 as times
+  // facilityId is null because memberships aren't tied to a specific facility
+  const booking = await Booking.create({
+    centerId,
+    facilityId      : null,           // Memberships don't have a specific facility
+    memberId,
+    bookingType,
+    date            : effectiveStartDate,
+    startTime       : '00:00',
+    endTime         : '23:59',
+    membershipId    : membership._id,
+    status          : getInitialStatus(paymentMethod),
+    paymentMethod,
+    amountPaid      : 0,
+    totalAmount     : plan.price,
+    remainingAmount : plan.price,
+  })
+
+  return {
+    membership,
+    booking,                    // ⭐ return booking too
+    plan,
+    amount       : plan.price,
+    paymentMethod,
+  }
+}
 // ─────────────────────────────────────────────────────────────────────────────
 // MEMBER QUERIES
 // ─────────────────────────────────────────────────────────────────────────────

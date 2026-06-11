@@ -4,6 +4,7 @@ import DashboardShell          from '../../../components/layout/DashboardShell'
 import axiosInstance           from '../../../services/axiosInstance'
 import toast                   from 'react-hot-toast'
 import { CheckIcon, TagIcon, ArrowRightIcon } from '../components/MembershipIcons.jsx'
+import PurchasePaymentModal    from '../components/PurchasePaymentModal.jsx'
 import '../membership.styles.css'
 
 // ─── Skeleton ─────────────────────────────────────────────────────────────────
@@ -23,10 +24,11 @@ const PlanSkeleton = () => (
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const MembershipPlans = () => {
-  const navigate                = useNavigate()
-  const [plans, setPlans]       = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [purchasing, setPurchasing] = useState(null)
+  const navigate                    = useNavigate()
+  const [plans, setPlans]           = useState([])
+  const [isLoading, setIsLoading]   = useState(true)
+  const [purchasing, setPurchasing] = useState(false)
+  const [selectedPlan, setSelectedPlan] = useState(null)   // ⭐ plan picked for purchase
 
   useEffect(() => {
     axiosInstance.get('/memberships/plans')
@@ -35,22 +37,68 @@ const MembershipPlans = () => {
       .finally(() => setIsLoading(false))
   }, [])
 
-  const handlePurchase = async (planId, planName) => {
-    setPurchasing(planId)
-    try {
-      await axiosInstance.post('/memberships', {
-        planId,
-        paymentMethod: 'cash',
-      })
-      toast.success(`${planName} membership purchased!`)
-      navigate('/member/membership')
-    } catch (err) {
-      toast.error(err.response?.data?.message ?? 'Purchase failed')
-    } finally {
-      setPurchasing(null)
-    }
+  // Triggered by clicking "Get Started" on a plan card
+  const openPaymentModal = (plan) => {
+    setSelectedPlan(plan)
   }
 
+  const closePaymentModal = () => {
+    if (purchasing) return // don't close mid-request
+    setSelectedPlan(null)
+  }
+const handleConfirmPurchase = async (paymentMethod) => {
+  if (!selectedPlan) return
+
+  setPurchasing(true)
+  try {
+    const res = await axiosInstance.post('/memberships', {
+      planId       : selectedPlan._id,
+      paymentMethod,
+    })
+
+    const data       = res.data?.data
+    const booking    = data?.booking
+    const membership = data?.membership
+    const amount     = data?.amount ?? selectedPlan.price
+
+    if (!booking?._id) {
+      toast.error('Could not create booking — try again')
+      return
+    }
+
+    // Use BOOKING id (not membership id) for payment context
+    const paymentCtx = {
+      referenceType: 'booking',           // ← booking, not membership
+      bookingId    : booking._id,         // ← booking._id, not membership._id
+      amount,
+      facility     : selectedPlan.name,
+      date         : new Date().toISOString().split('T')[0],
+    }
+
+    setSelectedPlan(null)
+
+    switch (paymentMethod) {
+      case 'cash':
+        navigate('/member/payment/cash', { state: paymentCtx })
+        break
+      case 'esewa':
+        navigate('/member/payment/esewa', { state: paymentCtx })
+        break
+      case 'khalti':
+        navigate('/member/payment/khalti', { state: paymentCtx })
+        break
+      case 'bank_transfer':
+        navigate('/member/payment/bank-transfer', { state: paymentCtx })
+        break
+      default:
+        toast.error('Unknown payment method')
+    }
+  } catch (err) {
+    toast.error(err.response?.data?.message ?? 'Purchase failed')
+  } finally {
+    setPurchasing(false)
+  }
+}
   return (
     <DashboardShell>
       <div className="mem-root">
@@ -78,7 +126,6 @@ const MembershipPlans = () => {
             <div className="plan-cards">
               {plans.map((plan, index) => {
                 const isPopular = index === 1
-                const isBuying  = purchasing === plan._id
 
                 return (
                   <div
@@ -89,13 +136,9 @@ const MembershipPlans = () => {
                       <div className="plan-popular-badge">Most Popular</div>
                     )}
 
-                    {/* Name */}
                     <div className="plan-name">{plan.name}</div>
-
-                    {/* Type */}
                     <div className="plan-type">{plan.planType}</div>
 
-                    {/* Price */}
                     <div className="plan-price">
                       <span className="plan-price-amount">
                         Rs {plan.price?.toLocaleString()}
@@ -105,7 +148,6 @@ const MembershipPlans = () => {
                       </span>
                     </div>
 
-                    {/* Facilities */}
                     {plan.facilityTypes?.length > 0 && (
                       <div className="plan-facilities">
                         {plan.facilityTypes.map((t) => (
@@ -114,7 +156,6 @@ const MembershipPlans = () => {
                       </div>
                     )}
 
-                    {/* Features */}
                     {plan.features?.length > 0 && (
                       <div className="plan-features">
                         {plan.features.map((feat, i) => (
@@ -128,7 +169,6 @@ const MembershipPlans = () => {
                       </div>
                     )}
 
-                    {/* Description */}
                     {plan.description && (
                       <p style={{
                         fontSize    : 13,
@@ -141,15 +181,13 @@ const MembershipPlans = () => {
                       </p>
                     )}
 
-                    {/* CTA */}
                     <button
                       className={`mem-btn mem-btn-lg mem-btn-full${isPopular ? ' mem-btn-primary' : ' mem-btn-ghost'}`}
-                      onClick={() => handlePurchase(plan._id, plan.name)}
-                      disabled={isBuying}
+                      onClick={() => openPaymentModal(plan)}
                       style={{ marginTop: 'auto' }}
                     >
-                      {isBuying ? 'Processing…' : 'Get Started'}
-                      {!isBuying && <ArrowRightIcon />}
+                      Get Started
+                      <ArrowRightIcon />
                     </button>
                   </div>
                 )
@@ -167,6 +205,16 @@ const MembershipPlans = () => {
 
         </div>
       </div>
+
+      {/* ── Payment Modal ── */}
+      {selectedPlan && (
+        <PurchasePaymentModal
+          plan={selectedPlan}
+          isLoading={purchasing}
+          onConfirm={handleConfirmPurchase}
+          onClose={closePaymentModal}
+        />
+      )}
     </DashboardShell>
   )
 }

@@ -46,7 +46,13 @@ export const purchaseMembership = asyncHandler(async (req, res) => {
     paymentMethod,
     startDate,
   })
-  res.status(201).json(new ApiResponse(201, 'Membership purchased', result))
+  
+  // Return both membership AND booking IDs so frontend can navigate
+  res.status(201).json(new ApiResponse(201, 'Membership purchased', {
+    membership: result.membership,
+    booking   : result.booking,
+    amount    : result.amount,
+  }))
 })
 
 export const getMemberMemberships = asyncHandler(async (req, res) => {
@@ -71,6 +77,11 @@ export const getMembershipById = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, 'Membership retrieved', membership))
 })
 
+export const getMyMembershipsGrouped = asyncHandler(async (req, res) => {
+  const centerId = resolveCenterId(req)
+  const result = await membershipService.getMyMemberships(req.user._id, centerId)
+  res.status(200).json(new ApiResponse(200, 'Memberships retrieved', result))
+})
 // ─── Freeze ───────────────────────────────────────────────────────────────────
 export const requestFreeze = asyncHandler(async (req, res) => {
   const centerId = resolveCenterId(req)
@@ -106,3 +117,5 @@ export const getPublicPlans = asyncHandler(async (req, res) => {
 export const getPlan          = getPlanById
 export const getMyMemberships = getMemberMemberships
 export const getMembership    = getMembershipById
+
+

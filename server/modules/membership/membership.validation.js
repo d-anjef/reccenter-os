@@ -42,10 +42,10 @@ export const validatePurchaseMembership = [
     .notEmpty().withMessage('Plan ID is required')
     .isMongoId().withMessage('Invalid plan ID'),
 
-  body('paymentMethod')
-    .notEmpty().withMessage('Payment method is required')
-    .isIn(['esewa', 'khalti', 'cash'])
-    .withMessage('Invalid payment method'),
+ body('paymentMethod')
+  .notEmpty().withMessage('Payment method is required')
+  .isIn(['esewa', 'khalti', 'cash', 'bank_transfer'])
+  .withMessage('Invalid payment method'),
 
   body('startDate')
     .optional()

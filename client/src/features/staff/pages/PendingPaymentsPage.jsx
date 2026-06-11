@@ -184,9 +184,19 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
     </div>
   )
 }
-
 const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
   const amount = booking.remainingAmount ?? booking.totalAmount ?? booking.amountPaid
+  const isMembership = booking.bookingType?.includes('membership')
+  
+  // Helper to display facility/plan info
+  const facilityDisplay = isMembership
+    ? '🎫 Membership'
+    : (booking.facilityId?.name ?? '—')
+  
+  // Helper to display time (memberships don't have times)
+  const timeDisplay = isMembership
+    ? `${booking.membershipDuration ?? 30} days`
+    : `${booking.startTime ?? '—'}${booking.endTime ? ` – ${booking.endTime}` : ''}`
 
   return (
     <div className="st-cash-card">
@@ -203,19 +213,16 @@ const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
 
       <div className="st-cash-body">
         <div className="st-cash-row">
-          <span>Facility</span>
-          <strong>{booking.facilityId?.name ?? '—'}</strong>
+          <span>{isMembership ? 'Type' : 'Facility'}</span>
+          <strong>{facilityDisplay}</strong>
         </div>
         <div className="st-cash-row">
-          <span>Date</span>
+          <span>{isMembership ? 'Starts' : 'Date'}</span>
           <strong>{fmtDate(booking.date)}</strong>
         </div>
         <div className="st-cash-row">
-          <span>Time</span>
-          <strong>
-            {booking.startTime ?? '—'}
-            {booking.endTime && ` – ${booking.endTime}`}
-          </strong>
+          <span>{isMembership ? 'Duration' : 'Time'}</span>
+          <strong>{timeDisplay}</strong>
         </div>
       </div>
 
@@ -250,7 +257,6 @@ const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
     </div>
   )
 }
-
 const PendingPaymentsPage = () => {
   const [activeTab, setActiveTab] = useState('digital')
   const [digital, setDigital] = useState([])
