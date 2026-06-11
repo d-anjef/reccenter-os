@@ -312,6 +312,7 @@
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border-bottom  : 1px solid var(--tp-border);
+  padding-top    : env(safe-area-inset-top);
 }
 
 .tp-navbar-inner {

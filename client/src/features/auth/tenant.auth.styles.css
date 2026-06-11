@@ -20,6 +20,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 24px 40px;
+  padding-top: calc(24px + env(safe-area-inset-top));  /* ✅ iOS notch fix */
   background: white;
   border-bottom: 1px solid var(--auth-gray-100);
 }
@@ -531,6 +532,7 @@
 @media (max-width: 768px) {
   .ta-topbar {
     padding: 16px 20px;
+    padding-top: calc(16px + env(safe-area-inset-top));  /* ✅ iOS notch fix */
   }
 
   .ta-powered {
