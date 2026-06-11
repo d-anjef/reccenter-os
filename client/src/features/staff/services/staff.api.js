@@ -60,3 +60,8 @@ export const getAttendanceApi = (params) =>
 
 export const getFacilityOccupancyApi = (facilityId) =>
   axiosInstance.get(`/attendance/occupancy/${facilityId}`)
+
+export const getPaymentDueApi = (params = {}) =>
+  axiosInstance.get('/bookings', {
+    params: { hasRemainingBalance: 'true', ...params },
+  })

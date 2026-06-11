@@ -143,6 +143,7 @@ export const validateGetBookings = [
   query('date').optional().matches(dateRegex),
   query('from').optional().matches(dateRegex),
   query('to').optional().matches(dateRegex),
+  query('hasRemainingBalance').optional().isIn(['true', 'false']),
 ]
 
 export const validateBlockSlot = [

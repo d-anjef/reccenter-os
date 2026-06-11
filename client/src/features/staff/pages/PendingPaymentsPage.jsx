@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import toast                                from 'react-hot-toast'
-import DashboardShell                       from '../../../components/layout/DashboardShell'
+import toast from 'react-hot-toast'
+import DashboardShell from '../../../components/layout/DashboardShell'
 import {
   getPendingBankTransfersApi,
   verifyBankTransferApi,
@@ -8,45 +8,55 @@ import {
 } from '../../payment/services/payment.api'
 import {
   getPendingCashApi,
-  confirmCashPaymentApi,        
-  confirmBookingOnlyApi,        
+  confirmCashPaymentApi,
+  confirmBookingOnlyApi,
+  getPaymentDueApi,
 } from '../services/staff.api'
-import { showApiError }      from '../../../utils/showApiError'
-import ConfirmModal          from '../components/ConfirmModal'
+import { showApiError } from '../../../utils/showApiError'
+import ConfirmModal from '../components/ConfirmModal'
 import {
-  CheckCircleIcon, PartyIcon, CashIcon,
-  CloseIcon, EyeIcon,
+  CheckCircleIcon,
+  PartyIcon,
+  CashIcon,
+  CloseIcon,
+  EyeIcon,
 } from '../components/StaffIcons'
 import '../styles/staff.styles.css'
 
-// ─── Helpers ──────────────────────────────────────────────────
-
 const fmtMoney = (n) => `Rs ${Number(n ?? 0).toLocaleString('en-IN')}`
-const fmtDate  = (d) => d
-  ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-  : '—'
-const fmtTime  = (d) => d
-  ? new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  : '—'
+const fmtDate = (d) =>
+  d
+    ? new Date(d).toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+    : '—'
+const fmtTime = (d) =>
+  d
+    ? new Date(d).toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '—'
 
-// ─── Tab config ───────────────────────────────────────────────
 const TABS = [
-  { id: 'digital', label: 'eSewa / Khalti / Bank', count: null },
-  { id: 'cash',    label: 'Cash',                  count: null },
+  { id: 'digital', label: 'eSewa / Khalti / Bank' },
+  { id: 'cash', label: 'Cash' },
+  { id: 'due', label: 'Payment Due' },
 ]
 
-// ─── Screenshot Viewer ────────────────────────────────────────
 const ScreenshotViewer = ({ url, onClose }) => (
   <div
     style={{
-      position      : 'fixed',
-      inset         : 0,
-      background    : 'rgba(0,0,0,0.85)',
-      zIndex        : 2000,
-      display       : 'flex',
-      alignItems    : 'center',
+      position: 'fixed',
+      inset: 0,
+      background: 'rgba(0,0,0,0.85)',
+      zIndex: 2000,
+      display: 'flex',
+      alignItems: 'center',
       justifyContent: 'center',
-      padding       : 24,
+      padding: 24,
     }}
     onClick={onClose}
   >
@@ -54,28 +64,28 @@ const ScreenshotViewer = ({ url, onClose }) => (
       src={url}
       alt="Payment proof"
       style={{
-        maxWidth    : '90vw',
-        maxHeight   : '85vh',
-        objectFit   : 'contain',
+        maxWidth: '90vw',
+        maxHeight: '85vh',
+        objectFit: 'contain',
         borderRadius: 12,
-        boxShadow   : '0 24px 80px rgba(0,0,0,0.6)',
+        boxShadow: '0 24px 80px rgba(0,0,0,0.6)',
       }}
       onClick={(e) => e.stopPropagation()}
     />
     <button
       onClick={onClose}
       style={{
-        position  : 'absolute',
-        top       : 20,
-        right     : 20,
-        width     : 40,
-        height    : 40,
+        position: 'absolute',
+        top: 20,
+        right: 20,
+        width: 40,
+        height: 40,
         borderRadius: '50%',
         background: 'rgba(255,255,255,0.1)',
-        border    : '1px solid rgba(255,255,255,0.2)',
-        color     : '#fff',
-        cursor    : 'pointer',
-        display   : 'flex',
+        border: '1px solid rgba(255,255,255,0.2)',
+        color: '#fff',
+        cursor: 'pointer',
+        display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -85,28 +95,30 @@ const ScreenshotViewer = ({ url, onClose }) => (
   </div>
 )
 
-// ─── Digital Payment Card ─────────────────────────────────────
 const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
-  const member  = payment.memberId
-  const method  = payment.method  // esewa | khalti | bank_transfer
-  const methodLabel = { esewa: 'eSewa', khalti: 'Khalti', bank_transfer: 'Bank Transfer' }[method] || method
+  const member = payment.memberId
+  const method = payment.method
+  const methodLabel =
+    { esewa: 'eSewa', khalti: 'Khalti', bank_transfer: 'Bank Transfer' }[
+      method
+    ] || method
 
   const methodColor = {
-    esewa        : '#60bb46',
-    khalti       : '#5C2D91',
+    esewa: '#60bb46',
+    khalti: '#5C2D91',
     bank_transfer: '#2563eb',
   }[method] || '#0a0a0a'
 
   return (
     <div className="st-cash-card">
-
-      {/* Head */}
       <div className="st-cash-head">
         <div
           className="st-cash-icon"
           style={{ background: methodColor + '18', color: methodColor }}
         >
-          <span style={{ fontSize: 11, fontWeight: 800 }}>{methodLabel[0]}</span>
+          <span style={{ fontSize: 11, fontWeight: 800 }}>
+            {methodLabel[0]}
+          </span>
         </div>
         <div className="st-cash-meta">
           <strong>{member?.name ?? 'Unknown'}</strong>
@@ -115,7 +127,6 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
         <div className="st-cash-amount">{fmtMoney(payment.amount)}</div>
       </div>
 
-      {/* Body */}
       <div className="st-cash-body">
         <div className="st-cash-row">
           <span>Method</span>
@@ -137,7 +148,9 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
         )}
         <div className="st-cash-row">
           <span>Submitted</span>
-          <strong>{fmtDate(payment.createdAt)} {fmtTime(payment.createdAt)}</strong>
+          <strong>
+            {fmtDate(payment.createdAt)} {fmtTime(payment.createdAt)}
+          </strong>
         </div>
         {payment.bankTransferNotes && (
           <div className="st-cash-row">
@@ -147,7 +160,6 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
         )}
       </div>
 
-      {/* Screenshot */}
       {payment.bankTransferProof && (
         <button
           type="button"
@@ -160,18 +172,11 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
         </button>
       )}
 
-      {/* Actions */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <button
-          className="st-btn st-btn-danger"
-          onClick={() => onReject(payment)}
-        >
+        <button className="st-btn st-btn-danger" onClick={() => onReject(payment)}>
           Reject
         </button>
-        <button
-          className="st-btn st-btn-success"
-          onClick={() => onApprove(payment)}
-        >
+        <button className="st-btn st-btn-success" onClick={() => onApprove(payment)}>
           <CheckCircleIcon />
           Approve
         </button>
@@ -180,8 +185,7 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
   )
 }
 
-// ─── Cash Card ────────────────────────────────────────────────
-const CashCard = ({ booking, onConfirm, onCollect }) => {
+const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
   const amount = booking.remainingAmount ?? booking.totalAmount ?? booking.amountPaid
 
   return (
@@ -215,69 +219,78 @@ const CashCard = ({ booking, onConfirm, onCollect }) => {
         </div>
       </div>
 
-      {/* ⭐ TWO BUTTONS */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+      {variant === 'dual' ? (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <button
+            className="st-btn st-btn-ghost"
+            onClick={() => onConfirm(booking)}
+            title="Reserve slot — collect cash later"
+          >
+            <CheckCircleIcon />
+            Confirm Booking
+          </button>
+          <button
+            className="st-btn st-btn-success"
+            onClick={() => onCollect(booking)}
+            title="Cash received now — fully paid"
+          >
+            <CashIcon />
+            Collect Cash
+          </button>
+        </div>
+      ) : (
         <button
-          className="st-btn st-btn-ghost"
-          onClick={() => onConfirm(booking)}
-          title="Reserve slot — collect cash later"
-        >
-          <CheckCircleIcon />
-          Confirm Booking
-        </button>
-        <button
-          className="st-btn st-btn-success"
+          className="st-btn st-btn-success st-btn-full"
           onClick={() => onCollect(booking)}
-          title="Cash received now — fully paid"
         >
           <CashIcon />
           Collect Cash
         </button>
-      </div>
+      )}
     </div>
   )
 }
 
-// ─── Main Component ───────────────────────────────────────────
-
 const PendingPaymentsPage = () => {
-  const [activeTab,    setActiveTab]    = useState('digital')
-  const [digital,      setDigital]      = useState([])
-  const [cash,         setCash]         = useState([])
-  const [loading,      setLoading]      = useState(true)
-  const [screenshot,   setScreenshot]   = useState(null)
+  const [activeTab, setActiveTab] = useState('digital')
+  const [digital, setDigital] = useState([])
+  const [cash, setCash] = useState([])
+  const [due, setDue] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [screenshot, setScreenshot] = useState(null)
   const [approveTarget, setApproveTarget] = useState(null)
-  const [rejectTarget,  setRejectTarget]  = useState(null)
-  const [cashAction,    setCashAction]    = useState(null)
-  const [rejectReason,  setRejectReason]  = useState('')
+  const [rejectTarget, setRejectTarget] = useState(null)
+  const [cashAction, setCashAction] = useState(null)
+  const [rejectReason, setRejectReason] = useState('')
   const [actionLoading, setActionLoading] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [digRes, cashRes] = await Promise.allSettled([
+      const [digRes, cashRes, dueRes] = await Promise.allSettled([
         getPendingBankTransfersApi({ limit: 50 }),
         getPendingCashApi({ limit: 50 }),
+        getPaymentDueApi({ limit: 50 }),
       ])
 
       setDigital(
-        digRes.status === 'fulfilled'
-          ? digRes.value.data?.data?.payments ?? []
-          : []
+        digRes.status === 'fulfilled' ? digRes.value.data?.data?.payments ?? [] : []
       )
       setCash(
-        cashRes.status === 'fulfilled'
-          ? cashRes.value.data?.data?.bookings ?? []
-          : []
+        cashRes.status === 'fulfilled' ? cashRes.value.data?.data?.bookings ?? [] : []
+      )
+      setDue(
+        dueRes.status === 'fulfilled' ? dueRes.value.data?.data?.bookings ?? [] : []
       )
     } finally {
       setLoading(false)
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
-  // ── Approve digital ──
   const handleApprove = async () => {
     if (!approveTarget) return
     setActionLoading(true)
@@ -293,7 +306,6 @@ const PendingPaymentsPage = () => {
     }
   }
 
-  // ── Reject digital ──
   const handleReject = async () => {
     if (!rejectTarget) return
     if (!rejectReason.trim()) return toast.error('Enter a rejection reason')
@@ -311,58 +323,58 @@ const PendingPaymentsPage = () => {
     }
   }
 
-
-// ── Confirm booking only (no cash collected) ──
-const handleConfirmBooking = async () => {
-  if (!cashAction || cashAction.type !== 'confirm') return
-  setActionLoading(true)
-  try {
-    await confirmBookingOnlyApi(cashAction.booking._id)
-    toast.success('Booking confirmed — slot reserved!')
-    setCashAction(null)
-    load()
-  } catch (err) {
-    showApiError(err, 'Confirmation failed')
-  } finally {
-    setActionLoading(false)
+  const handleConfirmBooking = async () => {
+    if (!cashAction || cashAction.type !== 'confirm') return
+    setActionLoading(true)
+    try {
+      await confirmBookingOnlyApi(cashAction.booking._id)
+      toast.success('Booking confirmed — slot reserved!')
+      setCashAction(null)
+      load()
+    } catch (err) {
+      showApiError(err, 'Confirmation failed')
+    } finally {
+      setActionLoading(false)
+    }
   }
-}
 
-// ── Collect cash (fully paid) ──
-const handleCollectCash = async () => {
-  if (!cashAction || cashAction.type !== 'collect') return
-  setActionLoading(true)
-  try {
-    await confirmCashPaymentApi(cashAction.booking._id)
-    toast.success('Cash collected — booking fully paid!')
-    setCashAction(null)
-    load()
-  } catch (err) {
-    showApiError(err, 'Collection failed')
-  } finally {
-    setActionLoading(false)
+  const handleCollectCash = async () => {
+    if (!cashAction || cashAction.type !== 'collect') return
+    setActionLoading(true)
+    try {
+      await confirmCashPaymentApi(cashAction.booking._id)
+      toast.success('Cash collected — booking fully paid!')
+      setCashAction(null)
+      load()
+    } catch (err) {
+      showApiError(err, 'Collection failed')
+    } finally {
+      setActionLoading(false)
+    }
   }
-}
 
   const totalDigital = digital.reduce((s, p) => s + p.amount, 0)
-  const totalCash    = cash.reduce((s, b) => s + (b.remainingAmount ?? b.amountPaid ?? 0), 0)
+  const totalCash = cash.reduce(
+    (s, b) => s + (b.remainingAmount ?? b.amountPaid ?? 0),
+    0
+  )
+  const totalDue = due.reduce((s, b) => s + (b.remainingAmount ?? 0), 0)
 
   return (
     <DashboardShell>
       <div className="st-root">
         <div className="st-page">
-
-          {/* ── Header ── */}
           <div className="st-header">
             <div className="st-header-left">
               <span className="st-eyebrow">Staff</span>
               <h1 className="st-title">Pending Payments</h1>
               <p className="st-subtitle">
-                {digital.length + cash.length} payment{(digital.length + cash.length) !== 1 ? 's' : ''} need attention
+                {digital.length + cash.length + due.length} payment
+                {digital.length + cash.length + due.length !== 1 ? 's' : ''} need
+                attention
               </p>
             </div>
 
-            {/* KPI row */}
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <div className="st-kpi-pill">
                 <span className="st-kpi-pill-label">Digital</span>
@@ -374,13 +386,22 @@ const handleCollectCash = async () => {
                 <span className="st-kpi-pill-value">{cash.length}</span>
                 <span className="st-kpi-pill-amount">{fmtMoney(totalCash)}</span>
               </div>
+              <div className="st-kpi-pill">
+                <span className="st-kpi-pill-label">Due</span>
+                <span className="st-kpi-pill-value">{due.length}</span>
+                <span className="st-kpi-pill-amount">{fmtMoney(totalDue)}</span>
+              </div>
             </div>
           </div>
 
-          {/* ── Tabs ── */}
           <div className="st-tab-bar">
             {TABS.map((tab) => {
-              const count = tab.id === 'digital' ? digital.length : cash.length
+              const count =
+                tab.id === 'digital'
+                  ? digital.length
+                  : tab.id === 'cash'
+                  ? cash.length
+                  : due.length
               return (
                 <button
                   key={tab.id}
@@ -388,18 +409,15 @@ const handleCollectCash = async () => {
                   onClick={() => setActiveTab(tab.id)}
                 >
                   {tab.label}
-                  {count > 0 && (
-                    <span className="st-tab-badge">{count}</span>
-                  )}
+                  {count > 0 && <span className="st-tab-badge">{count}</span>}
                 </button>
               )
             })}
           </div>
 
-          {/* ── Content ── */}
           {loading ? (
             <div className="st-skeleton-list">
-              {[0,1,2].map((i) => (
+              {[0, 1, 2].map((i) => (
                 <div
                   key={i}
                   className="st-skeleton-row"
@@ -407,18 +425,22 @@ const handleCollectCash = async () => {
                 />
               ))}
             </div>
-
           ) : activeTab === 'digital' ? (
             digital.length === 0 ? (
               <div className="st-empty">
-                <div className="st-empty-icon"><PartyIcon /></div>
+                <div className="st-empty-icon">
+                  <PartyIcon />
+                </div>
                 <h3>All caught up!</h3>
                 <p>No digital payments pending verification</p>
               </div>
             ) : (
               <div className="st-cash-grid">
                 {digital.map((payment, i) => (
-                  <div key={payment._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
+                  <div
+                    key={payment._id}
+                    style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}
+                  >
                     <DigitalCard
                       payment={payment}
                       onApprove={setApproveTarget}
@@ -429,38 +451,63 @@ const handleCollectCash = async () => {
                 ))}
               </div>
             )
-
-          ) : (
+          ) : activeTab === 'cash' ? (
             cash.length === 0 ? (
               <div className="st-empty">
-                <div className="st-empty-icon"><PartyIcon /></div>
+                <div className="st-empty-icon">
+                  <PartyIcon />
+                </div>
                 <h3>All caught up!</h3>
                 <p>No cash payments pending</p>
               </div>
             ) : (
               <div className="st-cash-grid">
                 {cash.map((booking, i) => (
-  <div key={booking._id} style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}>
-    <CashCard
-      booking={booking}
-      onConfirm={(b) => setCashAction({ booking: b, type: 'confirm' })}
-      onCollect={(b) => setCashAction({ booking: b, type: 'collect' })}
-    />
-  </div>
-))}
+                  <div
+                    key={booking._id}
+                    style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}
+                  >
+                    <CashCard
+                      booking={booking}
+                      variant="dual"
+                      onConfirm={(b) => setCashAction({ booking: b, type: 'confirm' })}
+                      onCollect={(b) => setCashAction({ booking: b, type: 'collect' })}
+                    />
+                  </div>
+                ))}
               </div>
             )
+          ) : due.length === 0 ? (
+            <div className="st-empty">
+              <div className="st-empty-icon">
+                <PartyIcon />
+              </div>
+              <h3>All caught up!</h3>
+              <p>No outstanding payments to collect</p>
+            </div>
+          ) : (
+            <div className="st-cash-grid">
+              {due.map((booking, i) => (
+                <div
+                  key={booking._id}
+                  style={{ animationDelay: `${Math.min(i * 40, 300)}ms` }}
+                >
+                  <CashCard
+                    booking={booking}
+                    variant="single"
+                    onCollect={(b) => setCashAction({ booking: b, type: 'collect' })}
+                  />
+                </div>
+              ))}
+            </div>
           )}
-
         </div>
       </div>
 
-      {/* ── Screenshot Viewer ── */}
       {screenshot && (
         <ScreenshotViewer url={screenshot} onClose={() => setScreenshot(null)} />
       )}
 
-      {/* ── Approve Modal ── */}
       {approveTarget && (
         <ConfirmModal
           title="Approve Payment"
@@ -493,7 +540,6 @@ const handleCollectCash = async () => {
         </ConfirmModal>
       )}
 
-      {/* ── Reject Modal ── */}
       {rejectTarget && (
         <ConfirmModal
           title="Reject Payment"
@@ -501,7 +547,10 @@ const handleCollectCash = async () => {
           variant="danger"
           loading={actionLoading}
           onConfirm={handleReject}
-          onClose={() => { setRejectTarget(null); setRejectReason('') }}
+          onClose={() => {
+            setRejectTarget(null)
+            setRejectReason('')
+          }}
         >
           <div className="st-confirm-detail">
             <div className="st-confirm-row">
@@ -512,7 +561,14 @@ const handleCollectCash = async () => {
               <span>Amount</span>
               <strong>{fmtMoney(rejectTarget.amount)}</strong>
             </div>
-            <div className="st-confirm-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+            <div
+              className="st-confirm-row"
+              style={{
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 6,
+              }}
+            >
               <span>Reason for rejection *</span>
               <textarea
                 rows={3}
@@ -520,89 +576,97 @@ const handleCollectCash = async () => {
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
                 style={{
-                  width       : '100%',
-                  padding     : '8px 12px',
+                  width: '100%',
+                  padding: '8px 12px',
                   borderRadius: 8,
-                  border      : '1px solid var(--st-border)',
-                  fontSize    : 13,
-                  fontFamily  : 'inherit',
-                  resize      : 'vertical',
-                  outline     : 'none',
+                  border: '1px solid var(--st-border)',
+                  fontSize: 13,
+                  fontFamily: 'inherit',
+                  resize: 'vertical',
+                  outline: 'none',
                 }}
               />
             </div>
           </div>
         </ConfirmModal>
       )}
-{/* ── Confirm Booking Modal (no cash) ── */}
-{cashAction?.type === 'confirm' && (
-  <ConfirmModal
-    title="Confirm Booking"
-    confirmLabel="Confirm — Reserve Slot"
-    variant="success"
-    loading={actionLoading}
-    onConfirm={handleConfirmBooking}
-    onClose={() => setCashAction(null)}
-  >
-    <div className="st-confirm-detail">
-      <div className="st-confirm-row">
-        <span>Member</span>
-        <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
-      </div>
-      <div className="st-confirm-row">
-        <span>Facility</span>
-        <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
-      </div>
-      <div className="st-confirm-row">
-        <span>Slot</span>
-        <strong>
-          {fmtDate(cashAction.booking.date)} · {cashAction.booking.startTime}
-        </strong>
-      </div>
-      <div className="st-confirm-total">
-        <span>Amount due at venue</span>
-        <strong>{fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}</strong>
-      </div>
-      <p className="st-confirm-note">
-        <CheckCircleIcon />
-        The slot will be reserved. Member receives a confirmation email plus a
-        payment-due reminder. Collect cash when they arrive.
-      </p>
-    </div>
-  </ConfirmModal>
-)}
 
-{/* ── Collect Cash Modal (fully paid) ── */}
-{cashAction?.type === 'collect' && (
-  <ConfirmModal
-    title="Collect Cash Payment"
-    confirmLabel={`Collect ${fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}`}
-    variant="success"
-    loading={actionLoading}
-    onConfirm={handleCollectCash}
-    onClose={() => setCashAction(null)}
-  >
-    <div className="st-confirm-detail">
-      <div className="st-confirm-row">
-        <span>Member</span>
-        <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
-      </div>
-      <div className="st-confirm-row">
-        <span>Facility</span>
-        <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
-      </div>
-      <div className="st-confirm-total">
-        <span>Cash to collect</span>
-        <strong>{fmtMoney(cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount)}</strong>
-      </div>
-      <p className="st-confirm-note">
-        <CheckCircleIcon />
-        This will mark the booking as fully paid.
-      </p>
-    </div>
-  </ConfirmModal>
-)}
-     
+      {cashAction?.type === 'confirm' && (
+        <ConfirmModal
+          title="Confirm Booking"
+          confirmLabel="Confirm — Reserve Slot"
+          variant="success"
+          loading={actionLoading}
+          onConfirm={handleConfirmBooking}
+          onClose={() => setCashAction(null)}
+        >
+          <div className="st-confirm-detail">
+            <div className="st-confirm-row">
+              <span>Member</span>
+              <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Facility</span>
+              <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Slot</span>
+              <strong>
+                {fmtDate(cashAction.booking.date)} · {cashAction.booking.startTime}
+              </strong>
+            </div>
+            <div className="st-confirm-total">
+              <span>Amount due at venue</span>
+              <strong>
+                {fmtMoney(
+                  cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount
+                )}
+              </strong>
+            </div>
+            <p className="st-confirm-note">
+              <CheckCircleIcon />
+              The slot will be reserved. Member receives a confirmation email plus a
+              payment-due reminder. Collect cash when they arrive.
+            </p>
+          </div>
+        </ConfirmModal>
+      )}
+
+      {cashAction?.type === 'collect' && (
+        <ConfirmModal
+          title="Collect Cash Payment"
+          confirmLabel={`Collect ${fmtMoney(
+            cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount
+          )}`}
+          variant="success"
+          loading={actionLoading}
+          onConfirm={handleCollectCash}
+          onClose={() => setCashAction(null)}
+        >
+          <div className="st-confirm-detail">
+            <div className="st-confirm-row">
+              <span>Member</span>
+              <strong>{cashAction.booking.memberId?.name ?? 'Walk-in'}</strong>
+            </div>
+            <div className="st-confirm-row">
+              <span>Facility</span>
+              <strong>{cashAction.booking.facilityId?.name ?? '—'}</strong>
+            </div>
+            <div className="st-confirm-total">
+              <span>Cash to collect</span>
+              <strong>
+                {fmtMoney(
+                  cashAction.booking.remainingAmount ?? cashAction.booking.totalAmount
+                )}
+              </strong>
+            </div>
+            <p className="st-confirm-note">
+              <CheckCircleIcon />
+              This will mark the booking as fully paid.
+            </p>
+          </div>
+        </ConfirmModal>
+      )}
     </DashboardShell>
   )
 }

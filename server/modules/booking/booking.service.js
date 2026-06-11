@@ -763,34 +763,43 @@ export const createBooking = async (bookingData) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // CASH PAYMENT CONFIRMATION
 // ─────────────────────────────────────────────────────────────────────────────
-
 export const confirmPayment = async (bookingId, staffId) => {
   const booking = await Booking.findById(bookingId)
   if (!booking) throw new ApiError(404, 'Booking not found')
 
-  if (booking.status !== BOOKING_STATUS.PENDING_CASH) {
-    throw new ApiError(400, 'Only pending cash bookings can be confirmed')
+  // ✅ Allow pending_cash OR confirmed-with-remaining-balance
+  const isPendingCash = booking.status === BOOKING_STATUS.PENDING_CASH
+  const isConfirmedWithBalance =
+    booking.status === BOOKING_STATUS.CONFIRMED &&
+    (booking.remainingAmount ?? 0) > 0
+
+  if (!isPendingCash && !isConfirmedWithBalance) {
+    throw new ApiError(
+      400,
+      'Only pending cash bookings or confirmed bookings with remaining balance can be collected'
+    )
   }
 
-  // Move from pending_cash to confirmed
   const totalToCollect = booking.remainingAmount
-  booking.status = BOOKING_STATUS.CONFIRMED
-  booking.amountPaid = booking.totalAmount // Now fully paid
+
+  // Move to confirmed + fully paid
+  booking.status          = BOOKING_STATUS.CONFIRMED
+  booking.amountPaid      = booking.totalAmount
   booking.remainingAmount = 0
   await booking.save()
 
   // Create Payment record
   const payment = await Payment.create({
-    centerId: booking.centerId,
-    memberId: booking.memberId,
-    referenceType: booking.membershipId ? 'membership' : 'booking',
-    referenceId: booking.membershipId || booking._id,
-    method: PAYMENT_METHODS.CASH,
-    amount: booking.totalAmount,
+    centerId      : booking.centerId,
+    memberId      : booking.memberId,
+    referenceType : booking.membershipId ? 'membership' : 'booking',
+    referenceId   : booking.membershipId || booking._id,
+    method        : PAYMENT_METHODS.CASH,
+    amount        : booking.totalAmount,
     amountReceived: totalToCollect + (booking.advancePaid || 0),
-    status: PAYMENT_STATUS.COMPLETED,
-    confirmedBy: staffId,
-    confirmedAt: new Date(),
+    status        : PAYMENT_STATUS.COMPLETED,
+    confirmedBy   : staffId,
+    confirmedAt   : new Date(),
   })
 
   booking.paymentId = payment._id
@@ -799,28 +808,31 @@ export const confirmPayment = async (bookingId, staffId) => {
   // Activate membership if applicable
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, {
-      status: 'active',
-      paymentId: payment._id,
+      status    : 'active',
+      paymentId : payment._id,
       amountPaid: booking.totalAmount,
     })
   }
 
-  // Track loyalty for futsal
-  if (booking.bookingType === 'futsal_slot' && !booking.isRecurring) {
+  // Loyalty for futsal (only fire once — when transitioning from pending_cash)
+  if (
+    isPendingCash &&
+    booking.bookingType === 'futsal_slot' &&
+    !booking.isRecurring
+  ) {
     await trackFutsalGame(booking.centerId, booking.memberId, booking._id)
   }
 
-  // Generate recurring slots if this was a recurring parent
-  if (booking.bookingType === 'futsal_recurring') {
+  // Generate recurring slots (only when transitioning from pending_cash)
+  if (isPendingCash && booking.bookingType === 'futsal_recurring') {
     await generateRecurringSlots(booking._id)
   }
 
-  // Send notifications
+  // Notify member
   sendBookingNotification(booking, payment).catch(() => {})
 
   return { booking, payment }
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 // CALLED BY PAYMENT SERVICE AFTER ONLINE PAYMENT SUCCESS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -863,90 +875,91 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // QUERIES
 // ─────────────────────────────────────────────────────────────────────────────
-
 export const getBookings = async (requestingUser, centerId, query) => {
   const filter = { centerId }
 
   if (requestingUser.role === 'member') filter.memberId = requestingUser._id
 
-  if (query.status)      filter.status      = query.status
+  if (query.status) filter.status = query.status
   if (query.bookingType) filter.bookingType = query.bookingType
-  if (query.facilityId)  filter.facilityId  = query.facilityId
-  if (query.date)        filter.date        = query.date
+  if (query.facilityId) filter.facilityId = query.facilityId
+  if (query.date) filter.date = query.date
 
   if (query.from || query.to) {
     filter.date = {}
     if (query.from) filter.date.$gte = query.from
-    if (query.to)   filter.date.$lte = query.to
+    if (query.to) filter.date.$lte = query.to
   }
 
   if (!query.includeRecurring) {
     filter.parentBookingId = null
   }
 
-  // ── Fetch bookings ──
+  if (query.hasRemainingBalance === 'true') {
+    filter.status = 'confirmed'
+    filter.remainingAmount = { $gt: 0 }
+  }
+
   const totalCount = await Booking.countDocuments(filter)
   const { skip, limit, meta } = paginate(query, totalCount)
 
   const bookings = await Booking.find(filter)
     .populate('facilityId', 'name type')
-    .populate('memberId',   'name email phone')
-    .populate('paymentId',  'method status amount')
+    .populate('memberId', 'name email phone')
+    .populate('paymentId', 'method status amount')
     .skip(skip)
     .limit(limit)
     .sort({ date: -1, startTime: -1 })
     .lean()
 
-  // ── Also fetch walk-ins (staff/owner only — members don't see walk-ins) ──
   let walkInsAsBookings = []
-  if (requestingUser.role !== 'member') {
+  
+  if (requestingUser.role !== 'member' && query.hasRemainingBalance !== 'true') {
     try {
       const { default: WalkIn } = await import('../walkin/walkin.model.js')
       const walkInFilter = { centerId }
       if (query.facilityId) walkInFilter.facilityId = query.facilityId
-      if (query.date)       walkInFilter.date       = query.date
+      if (query.date) walkInFilter.date = query.date
       if (query.from || query.to) {
         walkInFilter.date = {}
         if (query.from) walkInFilter.date.$gte = query.from
-        if (query.to)   walkInFilter.date.$lte = query.to
+        if (query.to) walkInFilter.date.$lte = query.to
       }
 
       const walkIns = await WalkIn.find(walkInFilter)
         .populate('facilityId', 'name type')
-        .populate('createdBy',  'name')
+        .populate('createdBy', 'name')
         .sort({ date: -1, startTime: -1 })
         .lean()
 
-      // Shape walk-ins to look like bookings for the frontend
       walkInsAsBookings = walkIns.map((w) => ({
-        _id          : w._id,
-        centerId     : w.centerId,
-        facilityId   : w.facilityId,
-        memberId     : {
-          _id  : null,
-          name : w.name + ' (Walk-in)',
+        _id: w._id,
+        centerId: w.centerId,
+        facilityId: w.facilityId,
+        memberId: {
+          _id: null,
+          name: w.name + ' (Walk-in)',
           phone: w.phone,
           email: null,
         },
-        bookingType  : 'walkin',
-        date         : w.date,
-        startTime    : w.startTime,
-        endTime      : w.endTime,
-        status       : 'confirmed',
+        bookingType: 'walkin',
+        date: w.date,
+        startTime: w.startTime,
+        endTime: w.endTime,
+        status: 'confirmed',
         paymentMethod: w.paymentMethod,
-        amountPaid   : w.amountPaid,
-        totalAmount  : w.amountPaid,
+        amountPaid: w.amountPaid,
+        totalAmount: w.amountPaid,
         remainingAmount: 0,
-        isWalkIn     : true,           // ← flag for frontend if needed
-        createdAt    : w.createdAt,
-        updatedAt    : w.updatedAt,
+        isWalkIn: true,
+        createdAt: w.createdAt,
+        updatedAt: w.updatedAt,
       }))
     } catch (err) {
       console.warn('Walk-in merge skipped:', err.message)
     }
   }
 
-  // Merge + sort by date desc then startTime desc
   const combined = [...bookings, ...walkInsAsBookings].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? 1 : -1
     return a.startTime < b.startTime ? 1 : -1
@@ -954,7 +967,7 @@ export const getBookings = async (requestingUser, centerId, query) => {
 
   return {
     bookings: combined,
-    meta    : {
+    meta: {
       ...meta,
       total: meta.total + walkInsAsBookings.length,
     },
