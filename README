@@ -1,0 +1,217 @@
+# 🏟️ RecCenterOS
+
+> Multi-tenant SaaS for managing recreation centers in Nepal — futsal, swimming, gym, cardio, and zumba.
+
+**Live:**  
+🌐 [reccenteros.xyz](https://reccenteros.xyz) — Marketing landing  
+🎯 [app.reccenteros.xyz](https://app.reccenteros.xyz) — Platform admin  
+🏢 `{slug}.reccenteros.xyz` — Tenant rec center sites
+
+---
+
+## 📖 What It Does
+
+One platform that lets recreation center owners run their entire business:
+
+- 📅 **Bookings** — Slot-based (futsal), ticket-based (swimming), membership-based (gym/cardio/zumba), and walk-ins
+- 💳 **Payments** — Cash, eSewa, Khalti, and bank transfer with screenshot verification
+- 👥 **Members** — Registration, approval workflow, QR check-in, attendance tracking
+- ⭐ **Loyalty** — Automatic free game rewards for repeat customers
+- 🎉 **Events** — Block facilities for tournaments and classes
+- 📊 **Reports** — Revenue, occupancy, and attendance analytics
+- 🏢 **Branding** — Each center gets `{slug}.reccenteros.xyz` with custom logo and colors
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer       | Technology                                          |
+|-------------|-----------------------------------------------------|
+| Frontend    | React 18, Vite, React Router v6, Axios, PWA (Workbox) |
+| Backend     | Node.js 20, Express 4, MongoDB, Mongoose, JWT      |
+| Email       | Resend + Nodemailer                                |
+| Images      | Cloudinary                                         |
+| Payments    | eSewa, Khalti, bank transfer, cash                 |
+| Hosting     | Vercel (frontend), Render (backend), MongoDB Atlas |
+| Jobs        | node-cron (auto-cancel unconfirmed bookings)       |
+
+---
+
+## 🏗️ Architecture
+
+### Multi-Tenant Subdomain Routing
+reccenteros.xyz → Marketing landing page
+app.reccenteros.xyz → Platform admin (RecCenterOS team)
+{slug}.reccenteros.xyz → Individual tenant rec center sites
+
+
+
+### Tenant Isolation
+
+Every multi-tenant document has a required `centerId` field. The `resolveTenant` middleware reads `X-Tenant-Slug` from the frontend (derived from `window.location.hostname`) and scopes all database queries. This guarantees zero data leakage between centers — even if a query accidentally omits a filter, it can't reach another tenant's data.
+
+### Roles & Permissions
+
+superadmin → Platform-wide: create tenants, suspend access
+owner → One center: full control of facilities, staff, plans, reports
+staff → One center: bookings, payments, walk-ins, check-ins
+member → One center: book, pay, view history
+
+---
+
+## ✨ Key Features
+
+### For Members
+- Browse facilities and book slots/memberships
+- Recurring weekly bookings with 10% discount
+- 4 payment methods including bank transfer with screenshot upload
+- QR code for venue check-in
+- Loyalty rewards (10th futsal game free)
+- Email notifications for every booking event
+- Reschedule and cancel within facility-defined window
+
+### For Staff
+- Today's bookings dashboard with live updates
+- Walk-in bookings for no-account customers
+- **Dual cash flow** — "Confirm Booking" (reserve slot, pay later) or "Collect Cash" (paid in full)
+- Payment Due tab for collecting balance on previously confirmed bookings
+- Bank transfer screenshot verification
+- QR scanner + manual member check-in by phone/email lookup
+- Member approval queue
+
+### For Owners
+- Facility management (pricing tiers, operating hours, capacity, advance booking days)
+- Membership plan configuration
+- Event scheduling (block facility for tournaments)
+- Revenue, occupancy, and attendance reports
+- Staff account management
+- Full tenant site customization (logo, colors, hero text, gallery, testimonials, FAQ)
+
+---
+
+## 🔄 Booking Flow
+
+### Cash Booking (the most common)
+Member books → status: pending_cash
+→ email: "Booking received — pay at venue"
+Member arrives → Staff opens Pending Payments
+→ Option A: "Collect Cash" → confirmed + fully paid
+→ Option B: "Confirm Booking" → confirmed + balance due
+→ (later) "Collect Cash" from Payment Due tab
+
+
+### Online (eSewa / Khalti)
+Member books → redirected to gateway
+Gateway callback → backend verifies signature → confirmed
+→ email: "Booking confirmed"
+
+### Bank Transfer
+
+Member uploads → status: pending_bank_verification
+screenshot → staff reviews proof
+Staff approves → confirmed + paid
+Staff rejects → cancelled + member notified with reason
+
+
+### Auto-Cancel Safety Net
+
+A cron job runs every 15 minutes (NPT). Any `pending_cash` or `pending_bank_verification` booking within 2 hours of its slot is automatically cancelled with an email notification — keeps slots from being permanently locked.
+
+---
+
+## 🚀 Production Status
+
+✅ All core features live and tested  
+✅ Mobile responsive with iOS safe-area support  
+✅ PWA installable on Android and iOS  
+✅ Auto-cancel cron for unconfirmed bookings  
+✅ Email notifications for every booking event  
+✅ Multi-tenant subdomain routing with wildcard SSL  
+✅ Cloud-hosted database with daily backups  
+
+---
+
+## 📦 Setup
+
+### Prerequisites
+- Node.js 20+
+- MongoDB (local or Atlas)
+- Cloudinary account (free tier)
+- Resend account for transactional email
+
+### Install & Run
+
+```bash
+# Backend
+cd server
+npm install
+cp .env.example .env   # fill in your values
+npm run dev            # http://localhost:5000
+
+# Frontend
+cd client
+npm install
+cp .env.example .env
+npm run dev            # http://localhost:3000
+
+Local Subdomain Testing
+Add to your hosts file:
+
+127.0.0.1   app.localhost
+127.0.0.1   Centername.localhost
+
+Visit http://localhost:3000/?tenant=(CenterName) to test tenant routing locally.
+
+
+NODE_ENV=development
+PORT=5000
+MONGODB_URI=mongodb+srv://...
+JWT_SECRET=your-256-bit-secret
+CLOUDINARY_CLOUD_NAME=...
+CLOUDINARY_API_KEY=...
+CLOUDINARY_API_SECRET=...
+RESEND_API_KEY=re_...
+EMAIL_FROM=noreply@reccenteros.xyz
+ESEWA_MERCHANT_ID=...
+ESEWA_SECRET_KEY=...
+KHALTI_PUBLIC_KEY=...
+KHALTI_SECRET_KEY=...
+CLIENT_URL=https://app.reccenteros.xyz
+
+Frontend (client/.env)
+
+VITE_API_URL=http://localhost:5000/api
+VITE_LANDING_URL=https://reccenteros.xyz
+VITE_APP_URL=https://app.reccenteros.xyz
+VITE_TENANT_BASE_DOMAIN=reccenteros.xyz
+
+🚢 Deployment
+Component	Service	Notes
+Frontend	Vercel	Auto-deploy on push to main
+Backend	Render	Web Service, root dir server/
+Database	MongoDB Atlas	M0 free tier (production M10+)
+DNS	Vercel	Wildcard CNAME *.reccenteros.xyz
+Email	Resend	Transactional only
+Storage	Cloudinary	Payment proofs + gallery images
+
+🗺️ Roadmap
+ NFC tap-to-enter attendance (Android counter device)
+ Native iOS/Android apps (React Native or Capacitor)
+ SMS notifications via local Nepali provider
+ Nepali language support
+ WhatsApp booking confirmations
+ In-app guided tours (Driver.js)
+ Advanced analytics (cohort retention, member LTV)
+
+ 
+⚠️ Known Limitations
+iOS push notifications not supported (Apple PWA limitation)
+Offline mode disabled — requires internet for all actions
+Only English UI — Nepali localization pending
+Walk-in attendance uses staffId as memberId (tech debt — affects detailed reports)
+
+👤 Built By
+[Anjef Dangol] — Solo developer
+13 development sessions · ~3 months
+
+📧 contact@reccenteros.xyz
