@@ -13,7 +13,12 @@ router.use(verifyRole('staff', 'owner', 'superadmin'))
 
 router.post('/',
   body('name').trim().notEmpty().withMessage('Name is required'),
-  body('phone').trim().notEmpty().isMobilePhone(),
+  
+  body('phone')
+  .trim()
+  .notEmpty().withMessage('Phone is required')
+  .isMobilePhone(['ne-NP', 'en-IN', 'any']).withMessage('Invalid phone number'),
+  
   body('facilityId').notEmpty().isMongoId(),
   body('date').notEmpty().isISO8601(),
   body('startTime').notEmpty().matches(/^([01]\d|2[0-3]):([0-5]\d)$/),
@@ -23,7 +28,6 @@ router.post('/',
   validate,
   walkinController.createWalkIn
 )
-
 router.get('/', walkinController.getWalkIns)
 
 export default router
