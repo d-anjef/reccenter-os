@@ -380,4 +380,173 @@ export const sendBookingConfirmedPaymentDueEmail = async (to, userName, booking)
   })
 }
 
+export const sendNoShowEmail = async (to, memberName, booking) => {
+  const facilityName = booking.facilityId?.name ?? 'your facility'
+  const slotDate = new Date(`${booking.date}T${booking.startTime}:00`)
+  const formattedDate = slotDate.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  })
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:0;background:#f5f5fa;font-family:-apple-system,Segoe UI,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
+          <tr><td align="center">
+            <table width="600" cellpadding="0" cellspacing="0"
+              style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
+              <tr><td style="background:#f97316;padding:24px 32px;">
+                <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">
+                  We missed you today
+                </h1>
+              </td></tr>
+              <tr><td style="padding:32px;color:#1a1a2e;line-height:1.6;font-size:14px;">
+                <p>Hi <strong>${memberName}</strong>,</p>
+                <p>
+                  We noticed you didn't check in for your booking at <strong>${facilityName}</strong>
+                  on <strong>${formattedDate} at ${booking.startTime}</strong>.
+                </p>
+
+                <div style="background:#fff7ed;border-left:4px solid #f97316;
+                            padding:16px;margin:20px 0;border-radius:6px;">
+                  <p style="margin:0;color:#9a3412;font-size:13px;">
+                    Your booking has been marked as a no-show. This may affect your booking privileges
+                    if it happens repeatedly.
+                  </p>
+                </div>
+
+                <p>
+                  If something prevented you from coming, please let the center know.
+                  We're here to help.
+                </p>
+                <p style="margin-top:32px;color:#999;font-size:12px;
+                           border-top:1px solid #f0f0f0;padding-top:16px;">
+                  — RecCenter Team
+                </p>
+              </td></tr>
+            </table>
+          </td></tr>
+        </table>
+      </body>
+    </html>
+  `
+
+  return sendEmail({
+    to,
+    subject: `You missed your booking at ${facilityName}`,
+    html,
+  })
+}
+
+const buildReminderEmail = ({ memberName, booking, headline, message, accentColor, ctaLabel, ctaUrl }) => {
+  const facilityName = booking.facilityId?.name ?? 'your facility'
+  const slotDate = new Date(`${booking.date}T${booking.startTime}:00`)
+  const formattedDate = slotDate.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long',
+  })
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:0;background:#f5f5fa;font-family:-apple-system,Segoe UI,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
+          <tr><td align="center">
+            <table width="600" cellpadding="0" cellspacing="0"
+              style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
+              <tr><td style="background:${accentColor};padding:24px 32px;">
+                <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">${headline}</h1>
+              </td></tr>
+              <tr><td style="padding:32px;color:#1a1a2e;line-height:1.6;font-size:14px;">
+                <p>Hi <strong>${memberName}</strong>,</p>
+                <p>${message}</p>
+
+                <div style="background:#fafafa;border:1px solid #e8e8e8;
+                            padding:16px;margin:20px 0;border-radius:8px;">
+                  <table style="width:100%;border-collapse:collapse;">
+                    <tr>
+                      <td style="padding:6px 0;color:#666;width:90px;">Facility</td>
+                      <td style="padding:6px 0;font-weight:600;">${facilityName}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;color:#666;">Date</td>
+                      <td style="padding:6px 0;font-weight:600;">${formattedDate}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;color:#666;">Time</td>
+                      <td style="padding:6px 0;font-weight:600;">${booking.startTime} – ${booking.endTime}</td>
+                    </tr>
+                  </table>
+                </div>
+
+                ${ctaUrl ? `
+                  <div style="text-align:center;margin:24px 0;">
+                    <a href="${ctaUrl}"
+                       style="display:inline-block;padding:12px 28px;background:${accentColor};
+                              color:#fff;text-decoration:none;border-radius:8px;
+                              font-weight:700;font-size:14px;">
+                      ${ctaLabel}
+                    </a>
+                  </div>
+                ` : ''}
+
+                <p style="margin-top:32px;color:#999;font-size:12px;
+                           border-top:1px solid #f0f0f0;padding-top:16px;">
+                  — RecCenter Team
+                </p>
+              </td></tr>
+            </table>
+          </td></tr>
+        </table>
+      </body>
+    </html>
+  `
+}
+
+const baseUrl = () => process.env.CLIENT_URL ?? 'http://localhost:3000'
+
+export const sendDayBeforeReminderEmail = (to, memberName, booking) =>
+  sendEmail({
+    to,
+    subject: `Reminder: Your booking tomorrow at ${booking.facilityId?.name ?? 'the center'}`,
+    html: buildReminderEmail({
+      memberName,
+      booking,
+      headline   : 'Booking Tomorrow',
+      message    : `This is a friendly reminder of your upcoming booking tomorrow. Get your team ready and show up on time!`,
+      accentColor: '#2563eb',
+      ctaLabel   : 'View Booking',
+      ctaUrl     : `${baseUrl()}/member/bookings`,
+    }),
+  })
+
+export const sendFourHourReminderEmail = (to, memberName, booking) =>
+  sendEmail({
+    to,
+    subject: `Your booking is in 4 hours — ${booking.facilityId?.name ?? 'RecCenter'}`,
+    html: buildReminderEmail({
+      memberName,
+      booking,
+      headline   : 'Booking in 4 Hours',
+      message    : `Your booking starts in about 4 hours. Make sure your team is ready, and reach out to the center if anything changes.`,
+      accentColor: '#f59e0b',
+      ctaLabel   : 'View Booking',
+      ctaUrl     : `${baseUrl()}/member/bookings`,
+    }),
+  })
+
+export const sendThirtyMinReminderEmail = (to, memberName, booking) =>
+  sendEmail({
+    to,
+    subject: `Starting soon: Your booking at ${booking.facilityId?.name ?? 'RecCenter'}`,
+    html: buildReminderEmail({
+      memberName,
+      booking,
+      headline   : 'Your Game Starts Soon!',
+      message    : `Your booking starts in about 30 minutes. Head to the center now and check in upon arrival.`,
+      accentColor: '#16a34a',
+      ctaLabel   : 'View Details',
+      ctaUrl     : `${baseUrl()}/member/bookings`,
+    }),
+  })
+
 export { sendEmail }

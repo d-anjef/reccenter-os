@@ -116,3 +116,18 @@ export const confirmBookingOnly = asyncHandler(async (req, res) => {
     .status(200)
     .json(new ApiResponse(200, 'Booking confirmed — payment still due', result))
 })
+
+export const confirmTentativeBooking = asyncHandler(async (req, res) => {
+  const result = await bookingService.confirmTentativeBooking(req.params.id, req.user._id)
+  res.status(200).json(new ApiResponse(200, 'Booking confirmed', result))
+})
+
+export const cancelBookingWithOptions = asyncHandler(async (req, res) => {
+  const { reason, isEmergency, emergencyReason } = req.body
+  const centerId = resolveCenterId(req)
+  const booking  = await bookingService.cancelBooking(
+    req.params.id, centerId, req.user, reason,
+    { isEmergency: !!isEmergency, emergencyReason }
+  )
+  res.status(200).json(new ApiResponse(200, 'Booking cancelled', booking))
+})

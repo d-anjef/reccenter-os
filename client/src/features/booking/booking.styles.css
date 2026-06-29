@@ -245,6 +245,7 @@
 .bk-st-completed   { background: var(--bk-bg-raised); color: var(--bk-text-3); border: 1px solid var(--bk-border);        }
 .bk-st-cancelled   { background: var(--bk-red-bg);    color: var(--bk-red);    border: 1px solid var(--bk-red-border);    }
 .bk-st-refunded    { background: var(--bk-purple-bg); color: var(--bk-purple); border: 1px solid var(--bk-purple-border); }
+.bk-st-noshow {     background: var(--bk-purple-bg);  color: var(--bk-yellow);  border: 1px solid var(--bk-yellow-border); }
 
 /* ─── SKELETON ───────────────────────────────────────────────── */
 @keyframes bk-shimmer {

@@ -16,6 +16,10 @@ import {
   removeBankAccount,
   toggleBankAccount,
 } from './centerpaymentSettings.js'
+import asyncHandler from '../../utils/asyncHandler.js'
+import ApiResponse  from '../../utils/ApiResponse.js'
+import Center       from './center.model.js'
+import { resolveCenterId } from '../../utils/resolveCenterId.js'
 
 const router = Router()
 
@@ -153,5 +157,23 @@ router.post  ('/bank-accounts',                 verifyRole('owner'), addBankAcco
 router.delete('/bank-accounts/:accountId',      verifyRole('owner'), removeBankAccount)
 router.patch ('/bank-accounts/:accountId/toggle', verifyRole('owner'), toggleBankAccount)
 
+//Change Grace Period without editing DB
+router.patch(
+  '/booking-policy',
+  verifyRole('owner', 'admin','staff'),
+  asyncHandler(async (req, res) => {
+    const { gracePeriodMinutes, cancellationCutoffMinutes, deposits, contactForCancellation } = req.body
+    const centerId = resolveCenterId(req)
 
+    const update = {}
+    if (gracePeriodMinutes !== undefined) update['bookingPolicy.gracePeriodMinutes'] = gracePeriodMinutes
+    if (cancellationCutoffMinutes !== undefined) update['bookingPolicy.cancellationCutoffMinutes'] = cancellationCutoffMinutes
+    if (contactForCancellation?.phone !== undefined) update['bookingPolicy.contactForCancellation.phone'] = contactForCancellation.phone
+    if (contactForCancellation?.whatsapp !== undefined) update['bookingPolicy.contactForCancellation.whatsapp'] = contactForCancellation.whatsapp
+    if (deposits) Object.entries(deposits).forEach(([k, v]) => { update[`bookingPolicy.deposits.${k}`] = v })
+
+    const center = await Center.findByIdAndUpdate(centerId, { $set: update }, { new: true })
+    res.status(200).json(new ApiResponse(200, 'Policy updated', center.bookingPolicy))
+  })
+)
 export default router

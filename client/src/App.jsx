@@ -7,6 +7,7 @@ import { NotificationProvider }  from './context/NotificationContext'
 import PWAUpdatePrompt           from './components/PWAUpdatePrompt'
 import PWAInstallPrompt          from './components/PWAInstallPrompt'
 import './styles/global.css'
+import PushNotificationPrompt from './components/shared/PushNotificationPrompt'
 
 const App = () => (
   <BrowserRouter>
@@ -49,7 +50,7 @@ const App = () => (
           {/* ── PWA ── */}
           <PWAUpdatePrompt />
           <PWAInstallPrompt />
-
+          <PushNotificationPrompt/>
         </NotificationProvider>
       </TenantProvider>
     </AuthProvider>

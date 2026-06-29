@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link }            from 'react-router-dom'
 import { QRCodeSVG }       from 'qrcode.react'
+import toast               from 'react-hot-toast'
 import { useAuth }         from '../../../context/AuthContext'
 import DashboardShell      from '../../../components/layout/DashboardShell'
 import axiosInstance       from '../../../services/axiosInstance'
 import EditProfileModal    from '../components/EditProfileModal'
+import PushNotificationCard from '../../../components/PushNotificationCard'
 import {
   EditIcon, ExpandIcon, DownloadIcon, CloseIcon,
   MailIcon, PhoneIcon, BadgeIcon, StatusIcon,
@@ -12,8 +14,6 @@ import {
   getFacilityIcon,
 } from '../components/ProfileIcons'
 import './MemberProfile.css'
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-GB', {
@@ -28,8 +28,6 @@ const fmtTime = (d) =>
 const getInitials = (name) =>
   name?.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase() ?? 'M'
 
-// ─── Info Row ─────────────────────────────────────────────────────────────────
-
 const InfoRow = ({ Icon, label, value }) => (
   <div className="prf-info-row">
     <div className="prf-info-icon">
@@ -41,8 +39,6 @@ const InfoRow = ({ Icon, label, value }) => (
     </div>
   </div>
 )
-
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
 
 const MembershipSkeletons = () => (
   <div className="prf-skeleton-grid">
@@ -68,7 +64,69 @@ const AttendanceSkeletons = () => (
   </div>
 )
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+const NotificationPreferences = ({ user, onUpdate }) => {
+  const [emailEnabled, setEmailEnabled] = useState(user?.notificationPrefs?.email ?? true)
+  const [saving, setSaving]             = useState(false)
+
+  const handleToggle = async () => {
+    setSaving(true)
+    try {
+      await axiosInstance.patch('/users/me', {
+        notificationPrefs: {
+          ...(user?.notificationPrefs ?? {}),
+          email: !emailEnabled,
+        },
+      })
+      setEmailEnabled(!emailEnabled)
+      toast.success(emailEnabled ? 'Email reminders disabled' : 'Email reminders enabled')
+      onUpdate?.()
+    } catch {
+      toast.error('Could not update preferences')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div style={{
+      padding     : 20,
+      background  : '#fff',
+      border      : '1px solid #e8e8e8',
+      borderRadius: 12,
+    }}>
+      <h3 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>
+        Email Reminders
+      </h3>
+      <p style={{ margin: '0 0 16px', fontSize: 13, color: '#737373' }}>
+        Day before, 4 hours, and 30 minutes before each booking
+      </p>
+
+      <label style={{
+        display       : 'flex',
+        alignItems    : 'center',
+        justifyContent: 'space-between',
+        padding       : 12,
+        background    : '#fafafa',
+        borderRadius  : 10,
+        cursor        : 'pointer',
+      }}>
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>Send email reminders</div>
+          <div style={{ fontSize: 12, color: '#737373', marginTop: 2 }}>
+            {emailEnabled ? 'You will receive booking reminders' : 'You will NOT receive reminders'}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={emailEnabled}
+          onChange={handleToggle}
+          disabled={saving}
+          style={{ width: 20, height: 20, accentColor: '#0a0a0a', cursor: 'pointer' }}
+        />
+      </label>
+    </div>
+  )
+}
 
 const MemberProfile = () => {
   const { user, refreshUser } = useAuth()
@@ -111,7 +169,6 @@ const MemberProfile = () => {
 
   useEffect(() => { fetchData() }, [fetchData])
 
-  // ESC to close QR fullscreen
   useEffect(() => {
     if (!qrFullscreen) return
     const onKey = (e) => { if (e.key === 'Escape') setQrFullscreen(false) }
@@ -119,7 +176,6 @@ const MemberProfile = () => {
     return () => window.removeEventListener('keydown', onKey)
   }, [qrFullscreen])
 
-  // QR download
   const handleDownloadQR = () => {
     const svg = qrRef.current?.querySelector('svg')
     if (!svg) return
@@ -145,7 +201,6 @@ const MemberProfile = () => {
     img.src = 'data:image/svg+xml;base64,' + btoa(svgData)
   }
 
-  // QR value
   const qrValue = user?._id && user?.centerId
     ? JSON.stringify({
         userId  : user._id,
@@ -154,7 +209,6 @@ const MemberProfile = () => {
       })
     : ''
 
-  // Derived
   const initials           = getInitials(user?.name)
   const memberSince        = fmtDate(user?.createdAt)
   const activeMemberships  = memberships.filter(
@@ -166,7 +220,6 @@ const MemberProfile = () => {
     <DashboardShell>
       <div className="profile-page">
 
-        {/* ── Header ── */}
         <div className="prf-header">
           <div>
             <h1 className="prf-title">My Profile</h1>
@@ -183,10 +236,8 @@ const MemberProfile = () => {
           </button>
         </div>
 
-        {/* ── Top Grid: Profile Info + QR ── */}
         <div className="prf-grid">
 
-          {/* Profile Info Card */}
           <div className="prf-card">
             <div className="prf-card-head">
               <span className="prf-accent" />
@@ -194,7 +245,6 @@ const MemberProfile = () => {
             </div>
             <div className="prf-card-body">
 
-              {/* Avatar + Name */}
               <div className="prf-avatar-row">
                 <div className="prf-avatar">{initials}</div>
                 <div>
@@ -203,7 +253,6 @@ const MemberProfile = () => {
                 </div>
               </div>
 
-              {/* Info rows */}
               <div className="prf-info-list">
                 <InfoRow
                   Icon={MailIcon}
@@ -237,7 +286,6 @@ const MemberProfile = () => {
             </div>
           </div>
 
-          {/* QR Code Card */}
           <div className="prf-qr-card">
             <div className="prf-qr-head">
               <div>
@@ -253,7 +301,6 @@ const MemberProfile = () => {
               </button>
             </div>
 
-            {/* QR Code */}
             <div className="prf-qr-box" ref={qrRef}>
               {qrValue ? (
                 <QRCodeSVG
@@ -268,13 +315,11 @@ const MemberProfile = () => {
               )}
             </div>
 
-            {/* Member ID below QR */}
             <div className="prf-qr-id">
               <span>ID:</span>
               <code>{user?._id?.slice(-12).toUpperCase() ?? '—'}</code>
             </div>
 
-            {/* Download button */}
             <button
               className="prf-qr-download"
               onClick={handleDownloadQR}
@@ -286,7 +331,28 @@ const MemberProfile = () => {
 
         </div>
 
-        {/* ── Memberships ── */}
+        {/* ── Notifications Section ── */}
+        <section className="prf-section">
+          <div className="prf-section-head">
+            <h2 className="prf-section-title">Notifications</h2>
+            <span className="prf-section-meta">
+              Manage how we keep you updated
+            </span>
+          </div>
+
+          <div style={{
+            display              : 'grid',
+            gridTemplateColumns  : 'repeat(auto-fit, minmax(320px, 1fr))',
+            gap                  : 16,
+          }}>
+            <PushNotificationCard />
+            <NotificationPreferences
+              user={user}
+              onUpdate={refreshUser}
+            />
+          </div>
+        </section>
+
         <section className="prf-section">
           <div className="prf-section-head">
             <h2 className="prf-section-title">Active Memberships</h2>
@@ -363,7 +429,6 @@ const MemberProfile = () => {
           )}
         </section>
 
-        {/* ── Attendance History ── */}
         <section className="prf-section">
           <div className="prf-section-head">
             <h2 className="prf-section-title">Recent Attendance</h2>
@@ -436,7 +501,6 @@ const MemberProfile = () => {
 
       </div>
 
-      {/* ── Edit Modal ── */}
       {showEdit && (
         <EditProfileModal
           user={user}
@@ -448,7 +512,6 @@ const MemberProfile = () => {
         />
       )}
 
-      {/* ── QR Fullscreen ── */}
       {qrFullscreen && (
         <div
           className="prf-qr-fullscreen"

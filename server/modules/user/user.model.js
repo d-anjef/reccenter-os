@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema(
   {
     name            : { type: String, required: true, trim: true },
 
-    // ✅ FIX: default: undefined (not null) so sparse index skips absent fields
+    //  FIX: default: undefined (not null) so sparse index skips absent fields
     username        : { type: String, default: undefined, lowercase: true, trim: true },
     email           : { type: String, default: undefined, lowercase: true, trim: true },
     phone           : { type: String, default: undefined },
@@ -60,12 +60,22 @@ const userSchema = new mongoose.Schema(
     companyName             : { type: String, default: null },
     tempTwoFactorToken      : { type: String, default: null },
     tempTwoFactorTokenExpiry: { type: Date,   default: null },
+
+    reliability: {
+      score          : { type: Number, default: 50, min: 0, max: 100 },
+      tier           : { type: String, enum: ['new','trusted','average','high_risk'], default: 'new' },
+      completedCount : { type: Number, default: 0 },
+      cancelledCount : { type: Number, default: 0 },
+      noShowCount    : { type: Number, default: 0 },
+      lastUpdatedAt  : { type: Date, default: null },
+      manuallyTier   : { type: Boolean, default: false },
+    },
   },
   { timestamps: true }
 )
 
 // ─── Indexes ──────────────────────────────────────────────────────────────────
-// ✅ Compound sparse indexes — only fires when field is present (undefined = absent)
+//  Compound sparse indexes — only fires when field is present (undefined = absent)
 userSchema.index({ email: 1, centerId: 1 },    { unique: true, sparse: true })
 userSchema.index({ username: 1, centerId: 1 }, { unique: true, sparse: true })
 userSchema.index({ phone: 1, centerId: 1 },    { sparse: true })
@@ -96,6 +106,8 @@ userSchema.methods.toJSON = function () {
   delete obj.twoFactor?.secret
   return obj
 }
+
+
 
 const User = mongoose.model('User', userSchema)
 export default User

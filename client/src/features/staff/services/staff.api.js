@@ -65,3 +65,6 @@ export const getPaymentDueApi = (params = {}) =>
   axiosInstance.get('/bookings', {
     params: { hasRemainingBalance: 'true', ...params },
   })
+
+  export const setMemberReliabilityTierApi = (memberId, tier) =>
+  axiosInstance.patch(`/users/${memberId}/reliability-tier`, { tier })

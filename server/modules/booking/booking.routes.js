@@ -63,7 +63,7 @@ router.patch(
   enforceFirstLoginChange,
   validateCancelBooking,
   validate,
-  bookingController.cancelBooking
+  bookingController.cancelBookingWithOptions
 )
 
 router.patch(
@@ -98,5 +98,14 @@ router.post(
   '/:id/confirm-booking',
   verifyRole('staff', 'owner', 'superadmin'),
   bookingController.confirmBookingOnly
+)
+
+router.post(
+  '/:id/confirm-tentative',
+  enforceFirstLoginChange,
+  verifyRole('member'),
+  validateBookingId,
+  validate,
+  bookingController.confirmTentativeBooking
 )
 export default router

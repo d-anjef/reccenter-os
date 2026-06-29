@@ -1,0 +1,139 @@
+import cron     from 'node-cron'
+import Booking  from '../modules/booking/booking.model.js'
+import Center   from '../modules/center/center.model.js'
+import { adjustScore } from '../modules/reliability/reliability.service.js'
+import { sendNoShowEmail } from '../shared/email/email.service.js'
+import { BOOKING_STATUS } from '../constants/paymentStatus.js'
+import { sendPushToUser } from '../modules/push/push.service.js'
+const CRON_SCHEDULE = '*/5 * * * *'
+const NEPAL_TZ      = 'Asia/Kathmandu'
+
+const DEFAULT_GRACE_MINUTES = 15
+const LOOKBACK_HOURS        = 12
+
+const SLOT_TYPES_REQUIRING_CHECKIN = [
+  'futsal_slot',
+  'cardio_slot',
+  'swimming_ticket',
+  'gym_daypass',
+  'cardio_daypass',
+]
+
+const NO_SHOW_ELIGIBLE_STATUSES = [
+  BOOKING_STATUS.CONFIRMED,
+  BOOKING_STATUS.PENDING_CASH,
+]
+
+const toDateTime = (dateStr, timeStr) =>
+  new Date(`${dateStr}T${timeStr}:00`)
+
+const hasCheckIn = async (bookingId) => {
+  try {
+    const { default: Attendance } = await import('../modules/attendance/attendance.model.js')
+    const record = await Attendance.findOne({ bookingId }).lean()
+    return !!record
+  } catch {
+    return false
+  }
+}
+
+const runAutoNoShowJob = async () => {
+  const now = new Date()
+  const lookbackStart = new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000)
+
+  try {
+    const todayStr     = now.toISOString().split('T')[0]
+    const yesterdayStr = new Date(now.getTime() - 86400000).toISOString().split('T')[0]
+
+    const candidates = await Booking.find({
+      status     : { $in: NO_SHOW_ELIGIBLE_STATUSES },
+      bookingType: { $in: SLOT_TYPES_REQUIRING_CHECKIN },
+      date       : { $in: [todayStr, yesterdayStr] },
+      noShowMarkedAt: null,
+    })
+    .populate('facilityId', 'name')
+    .populate('memberId',   'name email')
+    .lean()
+
+    if (!candidates.length) return
+
+    const centerCache = new Map()
+    const getGraceMinutes = async (centerId) => {
+      const key = String(centerId)
+      if (centerCache.has(key)) return centerCache.get(key)
+      const center = await Center.findById(centerId).select('bookingPolicy.gracePeriodMinutes').lean()
+      const mins = center?.bookingPolicy?.gracePeriodMinutes ?? DEFAULT_GRACE_MINUTES
+      centerCache.set(key, mins)
+      return mins
+    }
+
+    const toMark = []
+    for (const booking of candidates) {
+      const slotStart  = toDateTime(booking.date, booking.startTime)
+      if (slotStart < lookbackStart) continue
+      if (slotStart > now)           continue
+
+      const graceMins  = await getGraceMinutes(booking.centerId)
+      const cutoffTime = new Date(slotStart.getTime() + graceMins * 60 * 1000)
+
+      if (now < cutoffTime) continue
+
+      const checkedIn = await hasCheckIn(booking._id)
+      if (checkedIn) continue
+
+      toMark.push(booking)
+    }
+    if (booking.memberId?._id) {
+  sendPushToUser(booking.memberId._id, {
+    title: 'You missed your booking',
+    body : `Your ${booking.facilityId?.name ?? 'booking'} was marked as no-show`,
+    url  : '/member/bookings',
+    tag  : `noshow-${booking._id}`,
+  }).catch(() => {})
+}
+
+    if (!toMark.length) return
+
+
+    console.log(`[AutoNoShow] Marking ${toMark.length} booking(s) as no-show`)
+
+    const results = await Promise.allSettled(
+      toMark.map(async (booking) => {
+        await Booking.findByIdAndUpdate(booking._id, {
+          status            : BOOKING_STATUS.NO_SHOW,
+          noShowMarkedAt    : new Date(),
+          cancelledAt       : new Date(),
+          cancellationReason: 'Auto-marked as no-show (grace period expired)',
+        })
+
+        adjustScore(booking.memberId._id, 'NO_SHOW').catch((err) =>
+          console.warn(`[AutoNoShow] Score update failed for ${booking._id}:`, err.message)
+        )
+
+        if (booking.memberId?.email) {
+          try {
+            await sendNoShowEmail(booking.memberId.email, booking.memberId.name ?? 'Member', booking)
+          } catch (emailErr) {
+            console.warn(`[AutoNoShow] Email failed for ${booking._id}:`, emailErr.message)
+          }
+        }
+
+        return booking._id
+      })
+    )
+
+    const succeeded = results.filter((r) => r.status === 'fulfilled').length
+    const failed    = results.filter((r) => r.status === 'rejected').length
+
+    console.log(`[AutoNoShow] Done — ${succeeded} marked${failed ? `, ${failed} failed` : ''}`)
+  } catch (err) {
+    console.error('[AutoNoShow] Job error:', err.message)
+  }
+}
+
+const start = () => {
+  cron.schedule(CRON_SCHEDULE, runAutoNoShowJob, { timezone: NEPAL_TZ })
+  console.log('[AutoNoShow] Cron registered — every 5 minutes (NPT)')
+}
+
+export default { start, runOnce: runAutoNoShowJob }

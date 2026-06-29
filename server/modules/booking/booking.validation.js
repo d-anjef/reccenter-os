@@ -108,6 +108,8 @@ export const validateCreateBooking = [
 export const validateCancelBooking = [
   param('id').isMongoId().withMessage('Invalid booking ID'),
   body('reason').optional().trim().isLength({ max: 500 }),
+  body('isEmergency').optional().isBoolean(),
+body('emergencyReason').optional().trim().isLength({ max: 300 }),
 ]
 
 export const validateRescheduleBooking = [

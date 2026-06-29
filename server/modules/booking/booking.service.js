@@ -16,6 +16,14 @@ import {
   PAYMENT_STATUS,
   ACTIVE_BOOKING_STATUSES,
 } from '../../constants/paymentStatus.js'
+import { adjustScore }                from '../reliability/reliability.service.js'
+import {
+  calculateRequiredDeposit,
+  calculateTentativeHoldHours,
+  isWithinCancellationCutoff,
+  classifyCancellationTiming,
+  getCancellationCutoffMinutes,
+} from './booking.policy.js'
 import { FACILITY_TYPES } from '../../constants/facilityTypes.js'
 import { trackFutsalGame, useFreeGame } from '../loyalty/loyalty.service.js'
 import { sendBookingNotification, sendMembershipNotification } from './booking.notification.js'
@@ -132,39 +140,35 @@ const checkEventBlock = async (facilityId, date, startTime = null) => {
 export const createFutsalBooking = async (data, session) => {
   const {
     facilityId, centerId, memberId, date, startTime, paymentMethod,
-    players, advancePaid, useFreeGameReward,
+    players, useFreeGameReward,
   } = data
 
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
   if (!facility) throw new ApiError(404, 'Facility not found or inactive')
-
   if (facility.type !== FACILITY_TYPES.FUTSAL) {
     throw new ApiError(400, 'This facility is not a futsal court')
   }
 
-  // Past date check
   const today = new Date().toISOString().split('T')[0]
   if (date === today) {
-  const now = new Date()
-  const currentMinutesNow = now.getHours() * 60 + now.getMinutes()
-  const slotMinutes = timeToMinutes(startTime)
-  if (slotMinutes <= currentMinutesNow) {
-    throw new ApiError(400, 'Cannot book a time slot that has already passed')
+    const now = new Date()
+    const currentMinutesNow = now.getHours() * 60 + now.getMinutes()
+    if (timeToMinutes(startTime) <= currentMinutesNow) {
+      throw new ApiError(400, 'Cannot book a time slot that has already passed')
+    }
   }
-}
+
   const daysDiff = Math.ceil((new Date(date) - new Date(today)) / 86_400_000)
   if (daysDiff < 0) throw new ApiError(400, 'Cannot book for a past date')
   if (daysDiff > facility.advanceBookingDays) {
     throw new ApiError(400, `Bookings can only be made up to ${facility.advanceBookingDays} days in advance`)
   }
 
-  // Event block check
   const blockedByEvent = await checkEventBlock(facilityId, date, startTime)
   if (blockedByEvent) {
     throw new ApiError(409, `This facility is reserved for "${blockedByEvent.name}" on this date`)
   }
 
-  // Operating hours check
   const center = await Center.findById(centerId).lean()
   const operatingHours = resolveOperatingHours(center, facility, date)
   if (!operatingHours) throw new ApiError(400, 'Center is closed on this date')
@@ -172,7 +176,6 @@ export const createFutsalBooking = async (data, session) => {
   const endTime = calculateEndTime(startTime, facility.slotDurationMinutes)
   assertSlotWithinOperatingHours(startTime, endTime, operatingHours)
 
-  // Slot conflict check (covers all active statuses)
   const slotConflict = await Booking.findOne({
     facilityId, date, startTime,
     status: { $in: ACTIVE_BOOKING_STATUSES },
@@ -181,60 +184,84 @@ export const createFutsalBooking = async (data, session) => {
 
   const price = resolveSlotPrice(startTime, facility.pricingTiers)
 
-  // ─── Free game reward ──────────────────────────────────
   if (useFreeGameReward) {
     await useFreeGame(centerId, memberId, null)
 
     const booking = await Booking.create([{
       centerId, facilityId, memberId,
-      bookingType: 'futsal_slot',
+      bookingType    : 'futsal_slot',
       date, startTime, endTime,
-      players: players ?? null,
-      status: BOOKING_STATUS.CONFIRMED, // ⭐ auto-confirm free games
-      paymentMethod: PAYMENT_METHODS.CASH,
-      amountPaid: 0,
-      advancePaid: 0,
+      players        : players ?? null,
+      status         : BOOKING_STATUS.CONFIRMED,
+      paymentMethod  : PAYMENT_METHODS.CASH,
+      amountPaid     : 0,
+      advancePaid    : 0,
       remainingAmount: 0,
-      totalAmount: 0,
-      isFreeReward: true,
+      totalAmount    : 0,
+      isFreeReward   : true,
+      confirmedAt    : new Date(),
     }], { session })
 
-    // Track this game too
     await trackFutsalGame(centerId, memberId, booking[0]._id)
-
     return { booking: booking[0], amount: 0, advance: 0 }
   }
 
-  // ─── Cash payment ──────────────────────────────────────
-if (paymentMethod === PAYMENT_METHODS.CASH) {
+  const member        = await User.findById(memberId)
+  const requiredAdv   = calculateRequiredDeposit(member, price, center)
+  const holdHours     = calculateTentativeHoldHours(date, startTime, center)
+  const tentativeUntil = holdHours > 0 ? new Date(Date.now() + holdHours * 60 * 60 * 1000) : null
+
+  if (holdHours > 0 && requiredAdv === 0) {
+    const booking = await Booking.create([{
+      centerId, facilityId, memberId,
+      bookingType       : 'futsal_slot',
+      date, startTime, endTime,
+      players           : players ?? null,
+      status            : BOOKING_STATUS.TENTATIVE,
+      paymentMethod,
+      amountPaid        : 0,
+      advancePaid       : 0,
+      remainingAmount   : price,
+      totalAmount       : price,
+      tentativeExpiresAt: tentativeUntil,
+    }], { session })
+
+    return {
+      booking: booking[0],
+      amount : price,
+      advance: 0,
+      tentativeExpiresAt: tentativeUntil,
+    }
+  }
+
+  if (paymentMethod === PAYMENT_METHODS.CASH) {
+    const booking = await Booking.create([{
+      centerId, facilityId, memberId,
+      bookingType    : 'futsal_slot',
+      date, startTime, endTime,
+      players        : players ?? null,
+      status         : BOOKING_STATUS.PENDING_CASH,
+      paymentMethod  : PAYMENT_METHODS.CASH,
+      amountPaid     : 0,
+      advancePaid    : 0,
+      remainingAmount: price,
+      totalAmount    : price,
+    }], { session })
+
+    return { booking: booking[0], amount: price, advance: 0 }
+  }
+
   const booking = await Booking.create([{
     centerId, facilityId, memberId,
     bookingType    : 'futsal_slot',
     date, startTime, endTime,
     players        : players ?? null,
-    status         : BOOKING_STATUS.PENDING_CASH,
-    paymentMethod  : PAYMENT_METHODS.CASH,
+    status         : getInitialStatus(paymentMethod),
+    paymentMethod,
     amountPaid     : 0,
     advancePaid    : 0,
     remainingAmount: price,
     totalAmount    : price,
-  }], { session })
-
-  return { booking: booking[0], amount: price, advance: 0 }
-}
-
-  // ─── Online payment (khalti, esewa, bank_transfer) ─────
-  const booking = await Booking.create([{
-    centerId, facilityId, memberId,
-    bookingType: 'futsal_slot',
-    date, startTime, endTime,
-    players: players ?? null,
-    status: getInitialStatus(paymentMethod),
-    paymentMethod,
-    amountPaid: 0, // Will be set when payment completes
-    advancePaid: 0,
-    remainingAmount: price,
-    totalAmount: price,
   }], { session })
 
   return { booking: booking[0], amount: price, advance: 0 }
@@ -992,7 +1019,7 @@ export const getBookingById = async (bookingId, centerId, requestingUser) => {
 // CANCELLATION
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const cancelBooking = async (bookingId, centerId, requestingUser, reason) => {
+export const cancelBooking = async (bookingId, centerId, requestingUser, reason, options = {}) => {
   const filter = { _id: bookingId, centerId }
   if (requestingUser.role === 'member') filter.memberId = requestingUser._id
 
@@ -1000,6 +1027,7 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason)
   if (!booking) throw new ApiError(404, 'Booking not found')
 
   const cancellableStatuses = [
+    BOOKING_STATUS.TENTATIVE,
     BOOKING_STATUS.CONFIRMED,
     BOOKING_STATUS.PENDING,
     BOOKING_STATUS.PENDING_CASH,
@@ -1010,30 +1038,41 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason)
     throw new ApiError(400, `Cannot cancel a booking with status: ${booking.status}`)
   }
 
-  // Time-based cancellation rule (only for slot-based bookings, members only)
   const slotBased = ['futsal_slot','cardio_slot','swimming_ticket','swimming_training','gym_daypass','cardio_daypass']
-  if (requestingUser.role === 'member' && slotBased.includes(booking.bookingType)) {
-    const facility = await Facility.findById(booking.facilityId).select('cancellationHours').lean()
-    const slotStart = new Date(booking.date + 'T' + booking.startTime + ':00')
-    const hoursUntilSlot = (slotStart - Date.now()) / (1000 * 60 * 60)
+  const isMemberCancel = requestingUser.role === 'member'
 
-    if (hoursUntilSlot < (facility?.cancellationHours ?? 2)) {
-      throw new ApiError(400, `Cancellation not allowed within ${facility?.cancellationHours ?? 2} hours of the slot`)
+  if (isMemberCancel && slotBased.includes(booking.bookingType)) {
+    const center = await Center.findById(centerId).lean()
+    const withinCutoff = isWithinCancellationCutoff(booking, center)
+
+    if (withinCutoff && !options.isEmergency) {
+      throw new ApiError(400, JSON.stringify({
+        code              : 'WITHIN_CUTOFF',
+        cutoffMinutes     : getCancellationCutoffMinutes(center),
+        centerPhone       : center?.bookingPolicy?.contactForCancellation?.phone ?? center?.phone,
+        centerWhatsApp    : center?.bookingPolicy?.contactForCancellation?.whatsapp,
+      }))
     }
   }
 
-  booking.status = BOOKING_STATUS.CANCELLED
-  booking.cancelledAt = new Date()
-  booking.cancelledBy = requestingUser._id
+  booking.status             = BOOKING_STATUS.CANCELLED
+  booking.cancelledAt        = new Date()
+  booking.cancelledBy        = requestingUser._id
   booking.cancellationReason = reason ?? 'Cancelled by user'
+
+  if (options.isEmergency) {
+    booking.emergencyCancel = {
+      isEmergency: true,
+      reason     : options.emergencyReason ?? reason ?? 'Emergency cancellation',
+    }
+  }
+
   await booking.save()
 
-  // Cancel linked membership too
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, { status: 'cancelled' })
   }
 
-  // For recurring parent: cancel all future child slots
   if (booking.bookingType === 'futsal_recurring') {
     const today = new Date().toISOString().split('T')[0]
     await Booking.updateMany(
@@ -1043,17 +1082,24 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason)
         status: { $in: ACTIVE_BOOKING_STATUSES },
       },
       {
-        status: BOOKING_STATUS.CANCELLED,
-        cancelledAt: new Date(),
-        cancelledBy: requestingUser._id,
+        status            : BOOKING_STATUS.CANCELLED,
+        cancelledAt       : new Date(),
+        cancelledBy       : requestingUser._id,
         cancellationReason: 'Parent recurring booking cancelled',
       }
     )
   }
 
+  if (isMemberCancel && slotBased.includes(booking.bookingType) && booking.status !== BOOKING_STATUS.TENTATIVE) {
+    const scoreEvent = options.isEmergency
+      ? 'CANCELLED_EMERGENCY'
+      : classifyCancellationTiming(booking)
+      adjustScore(booking.memberId, 'COMPLETED_BOOKING').catch(() => {})
+    adjustScore(booking.memberId, scoreEvent).catch(() => {})
+  }
+
   return booking
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 // RESCHEDULE
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1330,8 +1376,9 @@ const bookedTimes = new Set([
     blockedByEvent,
   }
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
-// ⭐ CONFIRM BOOKING ONLY (slot reserved, payment collected later at venue)
+//  CONFIRM BOOKING ONLY (slot reserved, payment collected later at venue)
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const confirmBookingOnly = async (bookingId, staffId) => {
@@ -1371,4 +1418,29 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
     .catch((err) => console.error('Notification failed:', err.message))
 
   return { booking }
+}
+
+export const confirmTentativeBooking = async (bookingId, memberId) => {
+  const booking = await Booking.findOne({ _id: bookingId, memberId })
+  if (!booking) throw new ApiError(404, 'Booking not found')
+
+  if (booking.status !== BOOKING_STATUS.TENTATIVE) {
+    throw new ApiError(400, `Cannot confirm a booking with status: ${booking.status}`)
+  }
+
+  if (booking.tentativeExpiresAt && booking.tentativeExpiresAt < new Date()) {
+    throw new ApiError(410, 'This tentative booking has expired')
+  }
+
+  if (booking.paymentMethod === PAYMENT_METHODS.CASH) {
+    booking.status = BOOKING_STATUS.PENDING_CASH
+  } else {
+    booking.status = getInitialStatus(booking.paymentMethod)
+  }
+
+  booking.tentativeExpiresAt = null
+  booking.confirmedAt        = new Date()
+  await booking.save()
+
+  return booking
 }

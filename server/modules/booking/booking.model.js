@@ -45,6 +45,7 @@ const bookingSchema = new mongoose.Schema(
     centerId  : { type: mongoose.Schema.Types.ObjectId, ref: 'Center', required: true },
     facilityId: { type: mongoose.Schema.Types.ObjectId, ref: 'Facility',required: function() {
     return !['gym_membership', 'cardio_membership', 'zumba_membership'].includes(this.bookingType)
+    
   },
 },
     memberId  : { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -100,6 +101,11 @@ const bookingSchema = new mongoose.Schema(
       enum   : Object.values(BOOKING_STATUS),
       default: BOOKING_STATUS.PENDING,
     },
+    reminders: {
+  dayBeforeSent : { type: Boolean, default: false },
+  fourHourSent  : { type: Boolean, default: false },
+  thirtyMinSent : { type: Boolean, default: false },
+},
 
     paymentId       : { type: mongoose.Schema.Types.ObjectId, ref: 'Payment', default: null },
     paymentMethod   : { type: String, enum: [...Object.values(PAYMENT_METHODS), null], default: null },
@@ -123,7 +129,16 @@ const bookingSchema = new mongoose.Schema(
     cancellationReason : { type: String, default: null },
 
     notificationSent: { type: Boolean, default: false },
+
+    tentativeExpiresAt: { type: Date, default: null },
+confirmedAt       : { type: Date, default: null },
+emergencyCancel: {
+  isEmergency: { type: Boolean, default: false },
+  reason     : { type: String, default: null },
+},
+noShowMarkedAt: { type: Date, default: null },
   },
+  
   { timestamps: true }
 )
 
@@ -132,11 +147,11 @@ bookingSchema.index({ memberId : 1 })
 bookingSchema.index({ facilityId: 1 })
 bookingSchema.index({ centerId : 1, date: 1 })
 bookingSchema.index({ facilityId: 1, date: 1, startTime: 1 })
-bookingSchema.index({ status : 1 })
+bookingSchema.index({ status : 1 , tentativeExpiresAt: 1 })
 bookingSchema.index({ centerId : 1, status: 1 })
 bookingSchema.index({ parentBookingId: 1 })
 
-// ⭐ Unique active slot includes pending_bank_verification
+//  Unique active slot includes pending_bank_verification
 bookingSchema.index(
   { facilityId: 1, date: 1, startTime: 1 },
   {

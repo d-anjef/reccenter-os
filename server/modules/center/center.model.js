@@ -209,6 +209,26 @@ const centerSchema = new mongoose.Schema(
       youtube  : { type: String, default: null },
       tiktok   : { type: String, default: null },
     },
+    bookingPolicy: {
+  tentativeHoldHours: {
+    farFuture: { type: Number, default: 6 },
+    nearFuture: { type: Number, default: 3 },
+    sameDay   : { type: Number, default: 1 },
+    immediate : { type: Number, default: 0 },
+  },
+  cancellationCutoffMinutes: { type: Number, default: 60 },
+  gracePeriodMinutes       : { type: Number, default: 15},
+  deposits: {
+    new      : { type: Number, default: 0 },
+    trusted  : { type: Number, default: 0 },
+    average  : { type: Number, default: 30 },
+    highRisk : { type: Number, default: 100 },
+  },
+  contactForCancellation: {
+    phone   : { type: String, default: null },
+    whatsapp: { type: String, default: null },
+  },
+},
 
     subscriptionPlan  : { type: String, enum: ['basic','pro','enterprise'], default: 'basic'  },
     subscriptionStatus: { type: String, enum: ['active','grace','suspended','cancelled'], default: 'active' },

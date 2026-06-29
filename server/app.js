@@ -35,7 +35,7 @@ import superadminRoutes     from './modules/superadmin/superadmin.routes.js'
 import domainRoutes         from './modules/domain/domain.routes.js'
 import upgradeRequestRoutes from './modules/upgraderequest/upgradeRequest.routes.js'
 import contactRoutes        from './modules/contact/contact.routes.js'
-
+import pushRoutes           from './modules/push/push.routes.js'
 const app = express()
 
 // ─── Security ─────────────────────────────────────────────────
@@ -150,6 +150,7 @@ app.use('/api/superadmin',       superadminRoutes)
 app.use('/api/domain',           domainRoutes)
 app.use('/api/upgrade-requests', upgradeRequestRoutes)
 app.use('/api/contact',          contactRoutes)
+app.use('/api/push',             pushRoutes)
 
 // ─── Health Check ─────────────────────────────────────────────
 app.get('/health', (req, res) => {

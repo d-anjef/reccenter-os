@@ -9,8 +9,9 @@ export const getBookingsApi = (params) =>
 export const getBookingApi = (id) =>
   axiosInstance.get('/bookings/' + id)
 
-export const cancelBookingApi = (id, reason) =>
-  axiosInstance.patch('/bookings/' + id + '/cancel', { reason })
+
+export const cancelBookingApi = (id, payload = {}) =>
+  axiosInstance.patch('/bookings/' + id + '/cancel', payload)
 
 export const rescheduleBookingApi = (id, data) =>
   axiosInstance.patch('/bookings/' + id + '/reschedule', data)
@@ -26,3 +27,14 @@ export const getLoyaltyStatusApi = () =>
 
 export const confirmCashPaymentApi = (bookingId) =>
   axiosInstance.post(`/bookings/${bookingId}/confirm-payment`)
+
+export const confirmTentativeBookingApi = (bookingId) =>
+  axiosInstance.post(`/bookings/${bookingId}/confirm-tentative`)
+
+
+export const emergencyCancelBookingApi = (bookingId, emergencyReason) =>
+  axiosInstance.patch(`/bookings/${bookingId}/cancel`, {
+    isEmergency: true,
+    emergencyReason,
+    reason: 'Emergency cancellation',
+  })

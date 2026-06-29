@@ -1,22 +1,28 @@
 ﻿import { useState, useEffect, useCallback } from 'react'
 import { Link }             from 'react-router-dom'
+import toast                from 'react-hot-toast'
 import DashboardShell       from '../../../components/layout/DashboardShell'
-import { getBookingsApi }   from '../services/booking.api'
+import {
+  getBookingsApi,
+  cancelBookingApi,
+} from '../services/booking.api'
 import {
   getFacilityIcon, CalendarIcon,
   PlusIcon, ArrowRightIcon, RepeatIcon,
 } from '../components/BookingIcons'
+import TentativeBookingBanner   from '../components/TentativeBookingBanner'
+import CancellationCutoffModal  from '../components/CancellationCutoffModal'
 import '../booking.styles.css'
 
-// ─── Config ───────────────────────────────────────────────────────────────────
-
 const STATUS_META = {
+  tentative                : { label: 'Tentative',       cls: 'bk-st-tentative' },
   confirmed                : { label: 'Confirmed',       cls: 'bk-st-confirmed' },
   pending                  : { label: 'Pending',         cls: 'bk-st-pending'   },
   pending_cash             : { label: 'Pay at Counter',  cls: 'bk-st-cash'      },
   pending_bank_verification: { label: 'Bank Pending',    cls: 'bk-st-bank'      },
   completed                : { label: 'Completed',       cls: 'bk-st-completed' },
   cancelled                : { label: 'Cancelled',       cls: 'bk-st-cancelled' },
+  no_show                  : { label: 'No Show',         cls: 'bk-st-noshow' },
   refunded                 : { label: 'Refunded',        cls: 'bk-st-refunded'  },
 }
 
@@ -35,14 +41,19 @@ const TYPE_LABELS = {
 }
 
 const FILTERS = [
-  { value: 'all',                       label: 'All'          },
-  { value: 'confirmed',                 label: 'Confirmed'    },
-  { value: 'pending',                   label: 'Pending'      },
+  { value: 'all',                       label: 'All'           },
+  { value: 'tentative',                 label: 'Tentative'     },
+  { value: 'confirmed',                 label: 'Confirmed'     },
+  { value: 'pending',                   label: 'Pending'       },
   { value: 'pending_cash',              label: 'Pay at Counter'},
-  { value: 'pending_bank_verification', label: 'Bank Pending' },
-  { value: 'completed',                 label: 'Completed'    },
-  { value: 'cancelled',                 label: 'Cancelled'    },
-  { value: 'recurring',                 label: 'Recurring'    },
+  { value: 'pending_bank_verification', label: 'Bank Pending'  },
+  { value: 'completed',                 label: 'Completed'     },
+  { value: 'cancelled',                 label: 'Cancelled'     },
+  { value: 'recurring',                 label: 'Recurring'     },
+]
+
+const CANCELLABLE_STATUSES = [
+  'tentative', 'confirmed', 'pending', 'pending_cash', 'pending_bank_verification',
 ]
 
 const fmtDate = (d) =>
@@ -61,8 +72,6 @@ const fmtTime = (b) => {
 const isRecurring = (b) =>
   b.bookingType === 'futsal_recurring' || !!b.recurringConfig
 
-// ─── Skeleton ─────────────────────────────────────────────────────────────────
-
 const TableSkeleton = () => (
   <div className="bk-skeleton-rows">
     {[0,1,2,3,4].map((i) => (
@@ -75,12 +84,14 @@ const TableSkeleton = () => (
   </div>
 )
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
 const MyBookings = () => {
   const [bookings, setBookings] = useState([])
   const [loading, setLoading]   = useState(true)
   const [filter, setFilter]     = useState('all')
+
+  const [cancellingId, setCancellingId] = useState(null)
+  const [cutoffInfo, setCutoffInfo]     = useState(null)
+  const [cancelTarget, setCancelTarget] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -102,16 +113,51 @@ const MyBookings = () => {
 
   useEffect(() => { load() }, [load])
 
+  const handleCancelClick = async (booking) => {
+    if (!window.confirm(`Cancel this ${TYPE_LABELS[booking.bookingType] ?? 'booking'}?`)) return
+
+    setCancellingId(booking._id)
+    try {
+      await cancelBookingApi(booking._id, { reason: 'Cancelled by member' })
+      toast.success('Booking cancelled')
+      load()
+    } catch (err) {
+      const msg = err.response?.data?.message
+
+      try {
+        const parsed = JSON.parse(msg)
+        if (parsed.code === 'WITHIN_CUTOFF') {
+          setCancelTarget(booking)
+          setCutoffInfo(parsed)
+          return
+        }
+      } catch { /* not structured */ }
+
+      toast.error(msg ?? 'Could not cancel booking')
+    } finally {
+      setCancellingId(null)
+    }
+  }
+
+  const closeCutoffModal = () => {
+    setCutoffInfo(null)
+    setCancelTarget(null)
+  }
+
   const pendingCount = bookings.filter((b) =>
-    ['pending','pending_cash','pending_bank_verification'].includes(b.status)
+    ['tentative', 'pending', 'pending_cash', 'pending_bank_verification'].includes(b.status)
   ).length
+
+  const tentativeBookings = bookings.filter((b) =>
+  b.status === 'tentative' &&
+  (!b.tentativeExpiresAt || new Date(b.tentativeExpiresAt) > new Date())
+)
 
   return (
     <DashboardShell>
       <div className="bk-root">
         <div className="bk-page">
 
-          {/* ── Header ── */}
           <div className="bk-header">
             <div className="bk-header-left">
               <span className="bk-eyebrow">My Account</span>
@@ -119,7 +165,7 @@ const MyBookings = () => {
               {!loading && (
                 <p className="bk-subtitle">
                   {bookings.length} booking{bookings.length !== 1 ? 's' : ''}
-                  {pendingCount > 0 && ` · ${pendingCount} pending`}
+                  {pendingCount > 0 && ` · ${pendingCount} need attention`}
                 </p>
               )}
             </div>
@@ -129,7 +175,18 @@ const MyBookings = () => {
             </Link>
           </div>
 
-          {/* ── Filters ── */}
+          {tentativeBookings.length > 0 && filter === 'all' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+              {tentativeBookings.map((b) => (
+                <TentativeBookingBanner
+                  key={b._id}
+                  booking={b}
+                  onConfirmed={load}
+                />
+              ))}
+            </div>
+          )}
+
           <div className="bk-filter-bar">
             {FILTERS.map((f) => (
               <button
@@ -143,7 +200,6 @@ const MyBookings = () => {
             ))}
           </div>
 
-          {/* ── Table / Skeleton / Empty ── */}
           {loading ? (
             <TableSkeleton />
           ) : bookings.length > 0 ? (
@@ -163,16 +219,16 @@ const MyBookings = () => {
                   </thead>
                   <tbody>
                     {bookings.map((b, i) => {
-                      const Icon   = getFacilityIcon(b.facilityId?.type)
-                      const meta   = STATUS_META[b.status] ?? { label: b.status, cls: '' }
-                      const recur  = isRecurring(b)
+                      const Icon  = getFacilityIcon(b.facilityId?.type)
+                      const meta  = STATUS_META[b.status] ?? { label: b.status, cls: '' }
+                      const recur = isRecurring(b)
+                      const canCancel = CANCELLABLE_STATUSES.includes(b.status)
 
                       return (
                         <tr
                           key={b._id}
                           style={{ animationDelay: `${Math.min(i * 25, 250)}ms` }}
                         >
-                          {/* Facility */}
                           <td>
                             <div className="bk-facility-cell">
                               <div className="bk-facility-icon">
@@ -184,7 +240,6 @@ const MyBookings = () => {
                             </div>
                           </td>
 
-                          {/* Type */}
                           <td>
                             <span className={`bk-type-pill${recur ? ' recurring' : ''}`}>
                               {recur && <RepeatIcon />}
@@ -192,39 +247,57 @@ const MyBookings = () => {
                             </span>
                           </td>
 
-                          {/* Date */}
                           <td style={{ fontSize: 12, color: 'var(--bk-text-3)', fontVariantNumeric: 'tabular-nums' }}>
                             {fmtDate(b.date)}
                           </td>
 
-                          {/* Time */}
                           <td style={{ fontSize: 12, color: 'var(--bk-text-3)' }}>
                             {fmtTime(b)}
                           </td>
 
-                          {/* Amount */}
                           <td>
                             <span className="bk-amount">
                               Rs {(b.totalAmount ?? b.amountPaid ?? 0).toLocaleString()}
                             </span>
                           </td>
 
-                          {/* Status */}
                           <td>
                             <span className={`bk-status ${meta.cls}`}>
                               {meta.label}
                             </span>
                           </td>
 
-                          {/* View */}
                           <td>
-                            <Link
-                              to={`/member/bookings/${b._id}`}
-                              className="bk-view-link"
-                            >
-                              View
-                              <ArrowRightIcon />
-                            </Link>
+                            <div style={{ display: 'flex', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+                              {canCancel && (
+                                <button
+                                  onClick={() => handleCancelClick(b)}
+                                  disabled={cancellingId === b._id}
+                                  style={{
+                                    padding     : '6px 10px',
+                                    background  : 'transparent',
+                                    color       : '#dc2626',
+                                    border      : '1px solid #fca5a5',
+                                    borderRadius: 6,
+                                    fontSize    : 12,
+                                    fontWeight  : 600,
+                                    cursor      : cancellingId === b._id ? 'not-allowed' : 'pointer',
+                                    opacity     : cancellingId === b._id ? 0.5 : 1,
+                                    whiteSpace  : 'nowrap',
+                                  }}
+                                >
+                                  {cancellingId === b._id ? '…' : 'Cancel'}
+                                </button>
+                              )}
+
+                              <Link
+                                to={`/member/bookings/${b._id}`}
+                                className="bk-view-link"
+                              >
+                                View
+                                <ArrowRightIcon />
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -255,6 +328,15 @@ const MyBookings = () => {
 
         </div>
       </div>
+
+      {cutoffInfo && cancelTarget && (
+        <CancellationCutoffModal
+          booking={cancelTarget}
+          cutoffInfo={cutoffInfo}
+          onClose={closeCutoffModal}
+          onEmergencyCancelled={load}
+        />
+      )}
     </DashboardShell>
   )
 }
