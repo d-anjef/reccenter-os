@@ -1159,6 +1159,18 @@ export const rescheduleBooking = async (bookingId, centerId, requestingUser, { n
   booking.rescheduleCount += 1
   await booking.save()
 
+  const slotTypes = ['futsal_slot', 'cardio_slot']
+if (slotTypes.includes(booking.bookingType) && booking.status === BOOKING_STATUS.CANCELLED) {
+  const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
+  handleSlotFreed({
+    centerId  : booking.centerId,
+    facilityId: booking.facilityId,
+    date      : booking.date,
+    startTime : booking.startTime,
+    endTime   : booking.endTime,
+  }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
+}
+
   return booking
 }
 

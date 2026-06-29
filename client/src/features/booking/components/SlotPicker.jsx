@@ -1,6 +1,7 @@
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import { joinWaitlistApi } from '../services/booking.api'
 import '../booking.forms.css'
-
-// ─── Status Config ────────────────────────────────────────────────────────────
 
 const SLOT_STATUS = {
   selected : { cls: 'bk-slot-selected', label: 'Selected'  },
@@ -23,9 +24,41 @@ const getSlotStatus = (slot, selectedSlot) => {
   return 'open'
 }
 
-// ─── Main Component ───────────────────────────────────────────────────────────
+const ClockIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="10"/>
+    <polyline points="12 6 12 12 16 14"/>
+  </svg>
+)
 
-const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
+const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => {
+  const [joiningId, setJoiningId]       = useState(null)
+  const [joinedTimes, setJoinedTimes]   = useState(new Set())
+
+  const handleJoinWaitlist = async (slot, e) => {
+    e.stopPropagation()
+
+    if (!facilityId || !date) {
+      toast.error('Select a facility and date first')
+      return
+    }
+
+    setJoiningId(slot.startTime)
+    try {
+      await joinWaitlistApi({
+        facilityId,
+        date,
+        startTime: slot.startTime,
+        endTime  : slot.endTime,
+      })
+      setJoinedTimes((prev) => new Set(prev).add(slot.startTime))
+      toast.success("You're on the waitlist! We'll notify you if it opens up.")
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Could not join waitlist')
+    } finally {
+      setJoiningId(null)
+    }
+  }
 
   if (!slots || slots.length === 0) {
     return (
@@ -47,7 +80,6 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
     )
   }
 
-  // Group slots into AM / PM / Evening
   const groups = {
     Morning  : slots.filter((s) => {
       const h = parseInt(s.startTime)
@@ -65,6 +97,68 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
 
   const hasGroups = Object.values(groups).some((g) => g.length > 0)
 
+  const renderSlot = (slot, idx) => {
+    const status         = getSlotStatus(slot, selectedSlot)
+    const { cls, label } = SLOT_STATUS[status]
+    const isClickable    = slot.available
+    const isBooked       = status === 'booked'
+    const isJoined       = joinedTimes.has(slot.startTime)
+    const isJoining      = joiningId === slot.startTime
+
+    return (
+      <div key={idx} className="bk-slot-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <button
+          type="button"
+          className={`bk-slot ${cls}`}
+          onClick={() => isClickable && onSelectSlot(slot)}
+          disabled={!isClickable}
+          title={!isClickable ? label : `Book ${slot.startTime}`}
+        >
+          <span className="bk-slot-time">{slot.startTime}</span>
+          {slot.price && status === 'open' && (
+            <span className="bk-slot-price">
+              Rs {slot.price}
+            </span>
+          )}
+          <span className="bk-slot-label">{label}</span>
+        </button>
+
+        {isBooked && (
+          <button
+            type="button"
+            onClick={(e) => handleJoinWaitlist(slot, e)}
+            disabled={isJoining || isJoined}
+            style={{
+              display       : 'flex',
+              alignItems    : 'center',
+              justifyContent: 'center',
+              gap           : 4,
+              padding       : '6px 8px',
+              background    : isJoined ? '#dcfce7' : '#fff',
+              color         : isJoined ? '#15803d' : '#0a0a0a',
+              border        : `1px solid ${isJoined ? '#86efac' : '#d4d4d4'}`,
+              borderRadius  : 6,
+              fontSize      : 11,
+              fontWeight    : 600,
+              cursor        : (isJoining || isJoined) ? 'not-allowed' : 'pointer',
+              transition    : 'all 150ms',
+              opacity       : isJoining ? 0.6 : 1,
+              fontFamily    : 'inherit',
+            }}
+          >
+            {isJoining ? (
+              'Adding…'
+            ) : isJoined ? (
+              <>✓ On waitlist</>
+            ) : (
+              <><ClockIcon /> Join Waitlist</>
+            )}
+          </button>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="bk-slot-picker">
       {hasGroups ? (
@@ -74,56 +168,14 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot }) => {
             <div key={period} className="bk-slot-group">
               <div className="bk-slot-group-label">{period}</div>
               <div className="bk-slot-grid">
-                {periodSlots.map((slot, idx) => {
-                  const status    = getSlotStatus(slot, selectedSlot)
-                  const { cls, label } = SLOT_STATUS[status]
-                  const isClickable   = slot.available
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      className={`bk-slot ${cls}`}
-                      onClick={() => isClickable && onSelectSlot(slot)}
-                      disabled={!isClickable}
-                      title={!isClickable ? label : `Book ${slot.startTime}`}
-                    >
-                      <span className="bk-slot-time">{slot.startTime}</span>
-                      {slot.price && status === 'open' && (
-                        <span className="bk-slot-price">
-                          Rs {slot.price}
-                        </span>
-                      )}
-                      <span className="bk-slot-label">{label}</span>
-                    </button>
-                  )
-                })}
+                {periodSlots.map((slot, idx) => renderSlot(slot, idx))}
               </div>
             </div>
           )
         })
       ) : (
-        // Flat grid if grouping doesn't work
         <div className="bk-slot-grid">
-          {slots.map((slot, idx) => {
-            const status        = getSlotStatus(slot, selectedSlot)
-            const { cls, label } = SLOT_STATUS[status]
-            const isClickable   = slot.available
-
-            return (
-              <button
-                key={idx}
-                type="button"
-                className={`bk-slot ${cls}`}
-                onClick={() => isClickable && onSelectSlot(slot)}
-                disabled={!isClickable}
-                title={label}
-              >
-                <span className="bk-slot-time">{slot.startTime}</span>
-                <span className="bk-slot-label">{label}</span>
-              </button>
-            )
-          })}
+          {slots.map((slot, idx) => renderSlot(slot, idx))}
         </div>
       )}
     </div>

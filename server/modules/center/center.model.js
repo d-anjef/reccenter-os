@@ -215,6 +215,7 @@ const centerSchema = new mongoose.Schema(
     nearFuture: { type: Number, default: 3 },
     sameDay   : { type: Number, default: 1 },
     immediate : { type: Number, default: 0 },
+    broadcastEnabled: { type: Boolean, default: true },
   },
   cancellationCutoffMinutes: { type: Number, default: 60 },
   gracePeriodMinutes       : { type: Number, default: 15},

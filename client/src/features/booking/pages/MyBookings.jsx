@@ -5,6 +5,9 @@ import DashboardShell       from '../../../components/layout/DashboardShell'
 import {
   getBookingsApi,
   cancelBookingApi,
+  getMyWaitlistApi,
+  confirmWaitlistOfferApi,
+  declineWaitlistOfferApi,
 } from '../services/booking.api'
 import {
   getFacilityIcon, CalendarIcon,
@@ -22,7 +25,7 @@ const STATUS_META = {
   pending_bank_verification: { label: 'Bank Pending',    cls: 'bk-st-bank'      },
   completed                : { label: 'Completed',       cls: 'bk-st-completed' },
   cancelled                : { label: 'Cancelled',       cls: 'bk-st-cancelled' },
-  no_show                  : { label: 'No Show',         cls: 'bk-st-noshow' },
+  no_show                  : { label: 'No Show',         cls: 'bk-st-noshow'    },
   refunded                 : { label: 'Refunded',        cls: 'bk-st-refunded'  },
 }
 
@@ -85,13 +88,13 @@ const TableSkeleton = () => (
 )
 
 const MyBookings = () => {
-  const [bookings, setBookings] = useState([])
-  const [loading, setLoading]   = useState(true)
-  const [filter, setFilter]     = useState('all')
-
-  const [cancellingId, setCancellingId] = useState(null)
-  const [cutoffInfo, setCutoffInfo]     = useState(null)
-  const [cancelTarget, setCancelTarget] = useState(null)
+  const [bookings, setBookings]               = useState([])
+  const [loading, setLoading]                 = useState(true)
+  const [filter, setFilter]                   = useState('all')
+  const [cancellingId, setCancellingId]       = useState(null)
+  const [cutoffInfo, setCutoffInfo]           = useState(null)
+  const [cancelTarget, setCancelTarget]       = useState(null)
+  const [waitlistEntries, setWaitlistEntries] = useState([])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -111,7 +114,17 @@ const MyBookings = () => {
     }
   }, [filter])
 
+  const loadWaitlist = useCallback(async () => {
+    try {
+      const res = await getMyWaitlistApi()
+      setWaitlistEntries(res.data?.data ?? [])
+    } catch {
+      setWaitlistEntries([])
+    }
+  }, [])
+
   useEffect(() => { load() }, [load])
+  useEffect(() => { loadWaitlist() }, [loadWaitlist])
 
   const handleCancelClick = async (booking) => {
     if (!window.confirm(`Cancel this ${TYPE_LABELS[booking.bookingType] ?? 'booking'}?`)) return
@@ -139,6 +152,27 @@ const MyBookings = () => {
     }
   }
 
+  const handleConfirmOffer = async (entryId) => {
+    try {
+      await confirmWaitlistOfferApi(entryId, 'cash')
+      toast.success('Slot confirmed! Pay at venue.')
+      load()
+      loadWaitlist()
+    } catch (err) {
+      toast.error(err.response?.data?.message ?? 'Could not confirm')
+    }
+  }
+
+  const handleDeclineOffer = async (entryId) => {
+    try {
+      await declineWaitlistOfferApi(entryId)
+      toast('Offer declined — passed to next person')
+      loadWaitlist()
+    } catch {
+      toast.error('Could not decline')
+    }
+  }
+
   const closeCutoffModal = () => {
     setCutoffInfo(null)
     setCancelTarget(null)
@@ -149,9 +183,12 @@ const MyBookings = () => {
   ).length
 
   const tentativeBookings = bookings.filter((b) =>
-  b.status === 'tentative' &&
-  (!b.tentativeExpiresAt || new Date(b.tentativeExpiresAt) > new Date())
-)
+    b.status === 'tentative' &&
+    (!b.tentativeExpiresAt || new Date(b.tentativeExpiresAt) > new Date())
+  )
+
+  const activeOffers   = waitlistEntries.filter((w) => w.status === 'offered')
+  const waitingEntries = waitlistEntries.filter((w) => w.status === 'waiting')
 
   return (
     <DashboardShell>
@@ -174,6 +211,87 @@ const MyBookings = () => {
               New Booking
             </Link>
           </div>
+
+          {activeOffers.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+              {activeOffers.map((offer) => (
+                <div
+                  key={offer._id}
+                  style={{
+                    background  : '#dcfce7',
+                    border      : '2px solid #16a34a',
+                    borderRadius: 12,
+                    padding     : 16,
+                    display     : 'flex',
+                    alignItems  : 'center',
+                    gap         : 12,
+                    flexWrap    : 'wrap',
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: '#15803d' }}>
+                      🎉 Your Waitlisted Slot Is Available!
+                    </div>
+                    <div style={{ fontSize: 13, color: '#166534', marginTop: 4 }}>
+                      {offer.facilityId?.name} · {fmtDate(offer.date)} · {offer.startTime}
+                    </div>
+                    {offer.offerExpiresAt && (
+                      <div style={{ fontSize: 12, color: '#15803d', marginTop: 4, fontWeight: 600 }}>
+                        Confirm before: {new Date(offer.offerExpiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      onClick={() => handleDeclineOffer(offer._id)}
+                      style={{
+                        padding: '10px 16px', background: '#fff', color: '#525252',
+                        border: '1.5px solid #d4d4d4', borderRadius: 8,
+                        fontSize: 13, fontWeight: 600, cursor: 'pointer',
+                      }}
+                    >
+                      Pass
+                    </button>
+                    <button
+                      onClick={() => handleConfirmOffer(offer._id)}
+                      style={{
+                        padding: '10px 20px', background: '#16a34a', color: '#fff',
+                        border: 'none', borderRadius: 8,
+                        fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                      }}
+                    >
+                      Confirm Slot
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {waitingEntries.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
+              {waitingEntries.map((w) => (
+                <div
+                  key={w._id}
+                  style={{
+                    background  : '#fafafa',
+                    border      : '1px solid #e5e5e5',
+                    borderRadius: 10,
+                    padding     : 12,
+                    display     : 'flex',
+                    alignItems  : 'center',
+                    gap         : 10,
+                    fontSize    : 13,
+                  }}
+                >
+                  <span style={{ fontSize: 16 }}>⏳</span>
+                  <span style={{ flex: 1, color: '#404040' }}>
+                    Waiting for <strong>{w.facilityId?.name}</strong> · {fmtDate(w.date)} {w.startTime}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {tentativeBookings.length > 0 && filter === 'all' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
@@ -219,9 +337,9 @@ const MyBookings = () => {
                   </thead>
                   <tbody>
                     {bookings.map((b, i) => {
-                      const Icon  = getFacilityIcon(b.facilityId?.type)
-                      const meta  = STATUS_META[b.status] ?? { label: b.status, cls: '' }
-                      const recur = isRecurring(b)
+                      const Icon      = getFacilityIcon(b.facilityId?.type)
+                      const meta      = STATUS_META[b.status] ?? { label: b.status, cls: '' }
+                      const recur     = isRecurring(b)
                       const canCancel = CANCELLABLE_STATUSES.includes(b.status)
 
                       return (

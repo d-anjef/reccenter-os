@@ -1,30 +1,26 @@
-import { useState, useEffect }   from 'react'
-import { useNavigate }            from 'react-router-dom'
-import toast                      from 'react-hot-toast'
-import { useAuth }                from '../../../context/AuthContext'
+import { useState, useEffect } from 'react'
+import { useNavigate }         from 'react-router-dom'
+import toast                   from 'react-hot-toast'
+import { useAuth }             from '../../../context/AuthContext'
 import {
   createBookingApi,
   getAvailableSlotsApi,
   getLoyaltyStatusApi,
 } from '../services/booking.api'
-import { showApiError }           from '../../../utils/showApiError'
-import SlotPicker                 from './SlotPicker'
-import PaymentMethodSelector      from '../../payment/components/PaymentMethodSelector'
-import RecurringFutsalForm        from './RecurringFutsalForm'
+import { showApiError }        from '../../../utils/showApiError'
+import SlotPicker              from './SlotPicker'
+import PaymentMethodSelector   from '../../payment/components/PaymentMethodSelector'
+import RecurringFutsalForm     from './RecurringFutsalForm'
 import {
   CalendarIcon, RepeatIcon,
   UserIcon, PhoneIcon, PricingIcon, EventIcon,
 } from './BookingIcons'
 import '../booking.forms.css'
 
-
-
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
   }) : '—'
-
-// ─── Summary Row ─────────────────────────────────────────────────────────────
 
 const SummaryRow = ({ label, value }) => (
   <div className="bk-summary-row">
@@ -33,11 +29,9 @@ const SummaryRow = ({ label, value }) => (
   </div>
 )
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
 const FutsalBookingForm = ({ facility }) => {
-  const navigate    = useNavigate()
-  const { user }    = useAuth()
+  const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [mode, setMode]                   = useState('single')
   const [fullName, setFullName]           = useState(user?.name || '')
@@ -49,12 +43,10 @@ const FutsalBookingForm = ({ facility }) => {
   const [eventBlock, setEventBlock]       = useState(null)
   const [loyaltyStatus, setLoyaltyStatus] = useState(null)
   const [useFreeGame, setUseFreeGame]     = useState(false)
- 
   const [paymentMethod, setPaymentMethod] = useState('cash')
   const [loading, setLoading]             = useState(false)
   const [slotsLoading, setSlotsLoading]   = useState(false)
 
-  // Fetch loyalty status for members
   useEffect(() => {
     if (user?.role !== 'member') return
     getLoyaltyStatusApi()
@@ -62,7 +54,6 @@ const FutsalBookingForm = ({ facility }) => {
       .catch(() => {})
   }, [user?.role])
 
-  // Fetch available slots when date changes
   useEffect(() => {
     if (!date) return
     setSlotsLoading(true)
@@ -81,84 +72,81 @@ const FutsalBookingForm = ({ facility }) => {
   const pricePerHour = facility.pricingTiers?.[0]?.price
     ?? selectedSlot?.price
     ?? 800
-  const total    = useFreeGame ? 0 : pricePerHour * duration
-  const minDate  = new Date().toISOString().split('T')[0]
-  const maxDate  = new Date(
+  const total   = useFreeGame ? 0 : pricePerHour * duration
+  const minDate = new Date().toISOString().split('T')[0]
+  const maxDate = new Date(
     Date.now() + (facility.advanceBookingDays || 30) * 86400000
   ).toISOString().split('T')[0]
 
+  const handleSelectSlot = (slot) => setSelectedSlot(slot)
+
   const handleSubmit = async (e) => {
-  e.preventDefault()
-  if (!selectedSlot) return toast.error('Please select a time slot')
+    e.preventDefault()
+    if (!selectedSlot) return toast.error('Please select a time slot')
 
-  setLoading(true)
-  try {
-    const res = await createBookingApi({
-      facilityId       : facility._id,
-      bookingType      : 'futsal_slot',
-      date,
-      startTime        : selectedSlot.startTime,
-      players          : 10,
-      paymentMethod,
-      advancePaid      : 0,
-      useFreeGameReward: useFreeGame,
-    })
-
-    const booking     = res.data?.data?.booking
-    const finalAmount = res.data?.data?.amount ?? total
-
-    // ── Free game ──
-    if (useFreeGame) {
-      toast.success('Free game booking confirmed!')
-      return navigate('/member/bookings')
-    }
-
-    // ── Cash: reserved, no advance, must call center ──
-    if (paymentMethod === 'cash') {
-      toast.success(`Booking reserved! Call the center to confirm. Pay Rs ${total} at venue.`)
-      return navigate('/member/bookings')
-    }
-
-    // ── Bank transfer flow ──
-    if (paymentMethod === 'bank_transfer') {
-      return navigate('/member/payment/bank-transfer', {
-        state: {
-          bookingId    : booking._id,
-          referenceType: 'booking',
-          amount       : finalAmount,
-        },
+    setLoading(true)
+    try {
+      const res = await createBookingApi({
+        facilityId       : facility._id,
+        bookingType      : 'futsal_slot',
+        date,
+        startTime        : selectedSlot.startTime,
+        players          : 10,
+        paymentMethod,
+        advancePaid      : 0,
+        useFreeGameReward: useFreeGame,
       })
-    }
 
-    // ── eSewa: navigate to manual QR + proof page ──
-    if (paymentMethod === 'esewa') {
-      return navigate('/member/payment/esewa', {
-        state: {
-          bookingId    : booking._id,
-          referenceType: 'booking',
-          amount       : finalAmount,
-        },
-      })
-    }
+      const booking     = res.data?.data?.booking
+      const finalAmount = res.data?.data?.amount ?? total
 
-    // ── Khalti: navigate to manual QR + proof page ──
-    if (paymentMethod === 'khalti') {
-      return navigate('/member/payment/khalti', {
-        state: {
-          bookingId    : booking._id,
-          referenceType: 'booking',
-          amount       : finalAmount,
-        },
-      })
-    }
+      if (useFreeGame) {
+        toast.success('Free game booking confirmed!')
+        return navigate('/member/bookings')
+      }
 
-  } catch (err) {
-    showApiError(err, 'Booking failed')
-  } finally {
-    setLoading(false)
+      if (paymentMethod === 'cash') {
+        toast.success(`Booking reserved! Call the center to confirm. Pay Rs ${total} at venue.`)
+        return navigate('/member/bookings')
+      }
+
+      if (paymentMethod === 'bank_transfer') {
+        return navigate('/member/payment/bank-transfer', {
+          state: {
+            bookingId    : booking._id,
+            referenceType: 'booking',
+            amount       : finalAmount,
+          },
+        })
+      }
+
+      if (paymentMethod === 'esewa') {
+        return navigate('/member/payment/esewa', {
+          state: {
+            bookingId    : booking._id,
+            referenceType: 'booking',
+            amount       : finalAmount,
+          },
+        })
+      }
+
+      if (paymentMethod === 'khalti') {
+        return navigate('/member/payment/khalti', {
+          state: {
+            bookingId    : booking._id,
+            referenceType: 'booking',
+            amount       : finalAmount,
+          },
+        })
+      }
+
+    } catch (err) {
+      showApiError(err, 'Booking failed')
+    } finally {
+      setLoading(false)
+    }
   }
-}
-  // ── Recurring mode ──
+
   if (mode === 'recurring') {
     return (
       <>
@@ -174,7 +162,6 @@ const FutsalBookingForm = ({ facility }) => {
 
       <form onSubmit={handleSubmit} className="bk-card">
 
-        {/* ── Header ── */}
         <div className="bk-card-head">
           <div>
             <div className="bk-card-title-row">
@@ -191,7 +178,6 @@ const FutsalBookingForm = ({ facility }) => {
 
         <div className="bk-divider" />
 
-        {/* ── Event Banner ── */}
         {eventBlock && (
           <div className="bk-event-banner">
             <div className="bk-event-banner-icon"><EventIcon /></div>
@@ -207,7 +193,6 @@ const FutsalBookingForm = ({ facility }) => {
           </div>
         )}
 
-        {/* ── Loyalty Banner ── */}
         {loyaltyStatus?.freeGamesAvailable > 0 && (
           <div className="bk-loyalty-banner">
             <div>
@@ -223,14 +208,13 @@ const FutsalBookingForm = ({ facility }) => {
                 onChange={(e) => {
                   setUseFreeGame(e.target.checked)
                   if (e.target.checked) setPaymentMethod('cash')
-                  }}
+                }}
               />
               <span>Use free game</span>
             </label>
           </div>
         )}
 
-        {/* ── Name & Phone ── */}
         <div className="bk-grid-2" style={{ padding: '20px 24px 0', marginBottom: 0 }}>
           <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
             <label className="bk-label">Full name</label>
@@ -262,7 +246,6 @@ const FutsalBookingForm = ({ facility }) => {
           </div>
         </div>
 
-        {/* ── Date & Duration ── */}
         <div className="bk-grid-2" style={{ padding: '12px 24px 0', marginBottom: 0 }}>
           <div className="bk-field" style={{ padding: 0, marginBottom: 0 }}>
             <label className="bk-label">Date</label>
@@ -297,7 +280,6 @@ const FutsalBookingForm = ({ facility }) => {
           </div>
         </div>
 
-        {/* ── Slot Picker ── */}
         <div className="bk-field" style={{ padding: '16px 24px 0' }}>
           <label className="bk-label bk-label-lg">Pick a time slot</label>
 
@@ -324,7 +306,9 @@ const FutsalBookingForm = ({ facility }) => {
               <SlotPicker
                 slots={slots}
                 selectedSlot={selectedSlot}
-                onSelectSlot={setSelectedSlot}
+                onSelectSlot={handleSelectSlot}
+                facilityId={facility._id}
+                date={date}
               />
 
               <div className="bk-legend">
@@ -352,7 +336,6 @@ const FutsalBookingForm = ({ facility }) => {
           )}
         </div>
 
-        {/* ── Payment ── */}
         {selectedSlot && !useFreeGame && (
           <>
             <div className="bk-divider" style={{ margin: '16px 24px' }} />
@@ -364,32 +347,31 @@ const FutsalBookingForm = ({ facility }) => {
                 onChange={setPaymentMethod}
               />
             </div>
-            {paymentMethod === 'cash' && (
-  <div className="bk-field" style={{ padding: '0 24px' }}>
-    <div className="bk-info-card">
-      <strong>📞 Call the center to confirm your booking</strong>
-      <p>
-        Your slot is reserved. Please contact us within 2 hours of the
-        slot time or the booking will auto-cancel.
-      </p>
-      <p style={{ marginTop: 6 }}>
-        Pay <strong>Rs {total.toLocaleString()}</strong> in cash when you arrive.
-      </p>
-    </div>
-  </div>
-)}
 
+            {paymentMethod === 'cash' && (
+              <div className="bk-field" style={{ padding: '0 24px' }}>
+                <div className="bk-info-card">
+                  <strong>📞 Call the center to confirm your booking</strong>
+                  <p>
+                    Your slot is reserved. Please contact us within 2 hours of the
+                    slot time or the booking will auto-cancel.
+                  </p>
+                  <p style={{ marginTop: 6 }}>
+                    Pay <strong>Rs {total.toLocaleString()}</strong> in cash when you arrive.
+                  </p>
+                </div>
+              </div>
+            )}
           </>
         )}
 
-        {/* ── Summary ── */}
         <div style={{ padding: '16px 24px 0' }}>
           <div className="bk-summary" style={{ margin: 0 }}>
-            <SummaryRow label="Activity"  value="Futsal"                              />
-            <SummaryRow label="Date"      value={fmtDate(date)}                        />
-            <SummaryRow label="Time slot" value={selectedSlot?.startTime ?? '—'}      />
-            <SummaryRow label="Duration"  value={`${duration} hr`}                    />
-            {useFreeGame && <SummaryRow label="Free game" value="✓ Applied"           />}
+            <SummaryRow label="Activity"  value="Futsal" />
+            <SummaryRow label="Date"      value={fmtDate(date)} />
+            <SummaryRow label="Time slot" value={selectedSlot?.startTime ?? '—'} />
+            <SummaryRow label="Duration"  value={`${duration} hr`} />
+            {useFreeGame && <SummaryRow label="Free game" value="✓ Applied" />}
             <div className="bk-summary-total">
               <span>Total</span>
               <span className="bk-summary-total-value">
@@ -399,7 +381,6 @@ const FutsalBookingForm = ({ facility }) => {
           </div>
         </div>
 
-        {/* ── Confirm ── */}
         <button
           type="submit"
           className="bk-confirm-btn"
@@ -419,8 +400,6 @@ const FutsalBookingForm = ({ facility }) => {
     </>
   )
 }
-
-// ─── Mode Toggle ──────────────────────────────────────────────────────────────
 
 const ModeToggle = ({ mode, setMode }) => (
   <div className="bk-mode-toggle">
@@ -448,8 +427,6 @@ const ModeToggle = ({ mode, setMode }) => (
     </button>
   </div>
 )
-
-// ─── Summary Row ─────────────────────────────────────────────────────────────
 
 const EventTakeoverCard = ({ event }) => (
   <div className="bk-event-takeover">

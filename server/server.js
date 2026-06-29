@@ -8,6 +8,7 @@ import { closeBrowser } from './shared/pdf/pdf.service.js'
 import expireTentativesJob from './jobs/expireTentativeBookings.job.js'
 import autoNoShowJob from './jobs/autoNoShow.job.js'
 import bookingRemindersJob from './jobs/bookingReminders.job.js'
+import waitlistOfferExpiryJob from './jobs/waitlistOfferExpiry.job.js'
 
 const PORT = process.env.PORT || 5000
 
@@ -98,9 +99,14 @@ const gracefulShutdown = async (signal) => {
     process.exit(1)
   }
 }
+
+///jobs
 expireTentativesJob.start
 autoNoShowJob.start()
 bookingRemindersJob.start()
+waitlistOfferExpiryJob.start()
+
+
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'))
 process.on('SIGINT', () => gracefulShutdown('SIGINT'))

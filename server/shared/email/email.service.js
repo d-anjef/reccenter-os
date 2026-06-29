@@ -549,4 +549,113 @@ export const sendThirtyMinReminderEmail = (to, memberName, booking) =>
     }),
   })
 
+  const baseUrlForEmail = () => process.env.CLIENT_URL ?? 'http://localhost:3000'
+
+const buildWaitlistEmail = ({ memberName, facility, date, startTime, endTime, headline, message, accentColor, ctaLabel, ctaUrl }) => {
+  const slotDate = new Date(`${date}T${startTime}:00`)
+  const formattedDate = slotDate.toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long',
+  })
+
+  return `
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:0;background:#f5f5fa;font-family:-apple-system,Segoe UI,sans-serif;">
+        <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
+          <tr><td align="center">
+            <table width="600" cellpadding="0" cellspacing="0"
+              style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
+              <tr><td style="background:${accentColor};padding:24px 32px;">
+                <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">${headline}</h1>
+              </td></tr>
+              <tr><td style="padding:32px;color:#1a1a2e;line-height:1.6;font-size:14px;">
+                <p>Hi <strong>${memberName}</strong>,</p>
+                <p>${message}</p>
+
+                <div style="background:#fafafa;border:1px solid #e8e8e8;
+                            padding:16px;margin:20px 0;border-radius:8px;">
+                  <table style="width:100%;border-collapse:collapse;">
+                    <tr>
+                      <td style="padding:6px 0;color:#666;width:90px;">Facility</td>
+                      <td style="padding:6px 0;font-weight:600;">${facility?.name ?? 'the facility'}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;color:#666;">Date</td>
+                      <td style="padding:6px 0;font-weight:600;">${formattedDate}</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:6px 0;color:#666;">Time</td>
+                      <td style="padding:6px 0;font-weight:600;">${startTime} – ${endTime}</td>
+                    </tr>
+                  </table>
+                </div>
+
+                ${ctaUrl ? `
+                  <div style="text-align:center;margin:24px 0;">
+                    <a href="${ctaUrl}"
+                       style="display:inline-block;padding:14px 32px;background:${accentColor};
+                              color:#fff;text-decoration:none;border-radius:8px;
+                              font-weight:700;font-size:14px;">
+                      ${ctaLabel}
+                    </a>
+                  </div>
+                ` : ''}
+
+                <p style="margin-top:32px;color:#999;font-size:12px;
+                           border-top:1px solid #f0f0f0;padding-top:16px;">
+                  — RecCenter Team
+                </p>
+              </td></tr>
+            </table>
+          </td></tr>
+        </table>
+      </body>
+    </html>
+  `
+}
+
+export const sendWaitlistJoinedEmail = (to, memberName, { date, startTime, endTime, facility }) =>
+  sendEmail({
+    to,
+    subject: `You're on the waitlist for ${facility?.name ?? 'a slot'}`,
+    html: buildWaitlistEmail({
+      memberName, facility, date, startTime, endTime,
+      headline   : 'On the Waitlist',
+      message    : `Got it! You're on the waitlist for this slot. We'll notify you immediately by email and app notification if it opens up.`,
+      accentColor: '#737373',
+      ctaLabel   : 'View My Waitlist',
+      ctaUrl     : `${baseUrlForEmail()}/member/bookings`,
+    }),
+  })
+
+export const sendWaitlistOfferEmail = (to, memberName, { date, startTime, endTime, facility, offerExpiresAt, offerWindowMins }) =>
+  sendEmail({
+    to,
+    subject: `🎉 Slot available! Confirm within ${offerWindowMins} minutes`,
+    html: buildWaitlistEmail({
+      memberName, facility, date, startTime, endTime,
+      headline   : '🎉 Your Slot Just Opened!',
+      message    : `Great news! The slot you were waiting for just became available. You have <strong>${offerWindowMins} minutes</strong> to confirm before we offer it to the next person.`,
+      accentColor: '#16a34a',
+      ctaLabel   : 'Confirm Booking Now',
+      ctaUrl     : `${baseUrlForEmail()}/member/bookings`,
+    }),
+  })
+
+export const sendWaitlistBroadcastEmail = (to, memberName, { date, startTime, endTime, facility, center }) => {
+  const phone = center?.bookingPolicy?.contactForCancellation?.phone ?? center?.phone ?? ''
+  return sendEmail({
+    to,
+    subject: `🔥 Last-minute slot open at ${facility?.name ?? 'the center'}`,
+    html: buildWaitlistEmail({
+      memberName, facility, date, startTime, endTime,
+      headline   : '🔥 Last-Minute Slot Available',
+      message    : `A slot just opened up at the last minute. ${phone ? `Call <strong>${phone}</strong> immediately to grab it!` : 'Visit the center now to grab it!'}`,
+      accentColor: '#dc2626',
+      ctaLabel   : phone ? 'Call Center Now' : 'View Details',
+      ctaUrl     : phone ? `tel:${phone}` : `${baseUrlForEmail()}/member/bookings`,
+    }),
+  })
+}
+
 export { sendEmail }

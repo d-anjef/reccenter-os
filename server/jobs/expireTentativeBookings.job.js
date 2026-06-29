@@ -6,11 +6,15 @@ const NEPAL_TZ = 'Asia/Kathmandu'
 
 const expireTentatives = async () => {
   try {
-    const result = await Booking.updateMany(
-      {
-        status            : BOOKING_STATUS.TENTATIVE,
-        tentativeExpiresAt: { $lt: new Date() },
-      },
+    const expired = await Booking.find({
+      status            : BOOKING_STATUS.TENTATIVE,
+      tentativeExpiresAt: { $lt: new Date() },
+    }).select('centerId facilityId date startTime endTime bookingType').lean()
+
+    if (!expired.length) return
+
+    await Booking.updateMany(
+      { _id: { $in: expired.map((b) => b._id) } },
       {
         status            : BOOKING_STATUS.CANCELLED,
         cancelledAt       : new Date(),
@@ -19,8 +23,19 @@ const expireTentatives = async () => {
       }
     )
 
-    if (result.modifiedCount > 0) {
-      console.log(`[expireTentatives] Released ${result.modifiedCount} expired tentative bookings`)
+    console.log(`[expireTentatives] Released ${expired.length} expired tentative bookings`)
+
+    const { handleSlotFreed } = await import('../modules/waitlist/waitlist.service.js')
+    for (const b of expired) {
+      if (['futsal_slot', 'cardio_slot'].includes(b.bookingType)) {
+        handleSlotFreed({
+          centerId  : b.centerId,
+          facilityId: b.facilityId,
+          date      : b.date,
+          startTime : b.startTime,
+          endTime   : b.endTime,
+        }).catch(() => {})
+      }
     }
   } catch (err) {
     console.error('[expireTentatives] Failed:', err.message)

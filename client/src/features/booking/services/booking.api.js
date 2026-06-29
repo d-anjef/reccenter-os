@@ -38,3 +38,30 @@ export const emergencyCancelBookingApi = (bookingId, emergencyReason) =>
     emergencyReason,
     reason: 'Emergency cancellation',
   })
+
+  export const joinWaitlistApi = (payload) =>
+  axiosInstance.post('/waitlist', payload)
+
+export const leaveWaitlistApi = (id) =>
+  axiosInstance.delete(`/waitlist/${id}`)
+
+export const getMyWaitlistApi = () =>
+  axiosInstance.get('/waitlist/my')
+
+export const confirmWaitlistOfferApi = (id, paymentMethod = 'cash') =>
+  axiosInstance.post(`/waitlist/${id}/confirm`, { paymentMethod })
+
+export const declineWaitlistOfferApi = (id) =>
+  axiosInstance.post(`/waitlist/${id}/decline`)
+
+export const createTeamConfirmationApi = (bookingId, targetCount) =>
+  axiosInstance.post(`/team-confirmation/booking/${bookingId}`, { targetCount })
+
+export const getTeamConfirmationApi = (bookingId) =>
+  axiosInstance.get(`/team-confirmation/booking/${bookingId}`)
+
+export const removeTeamResponseApi = (confirmationId, responseId) =>
+  axiosInstance.delete(`/team-confirmation/${confirmationId}/responses/${responseId}`)
+
+export const deactivateTeamConfirmationApi = (confirmationId) =>
+  axiosInstance.delete(`/team-confirmation/${confirmationId}`)

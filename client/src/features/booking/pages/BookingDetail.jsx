@@ -4,21 +4,22 @@ import toast                                 from 'react-hot-toast'
 import DashboardShell                        from '../../../components/layout/DashboardShell'
 import { getBookingApi, cancelBookingApi }   from '../services/booking.api'
 import { showApiError }                      from '../../../utils/showApiError'
+import TeamConfirmationCard                  from '../components/TeamConfirmationCard'
 import {
   getFacilityIcon, ArrowLeftIcon,
-  CloseIcon, RepeatIcon,
+  CloseIcon, RepeatIcon, CalendarIcon,
 } from '../components/BookingIcons'
 import '../booking.styles.css'
 
-// ─── Config ───────────────────────────────────────────────────────────────────
-
 const STATUS_META = {
+  tentative                : { label: 'Tentative',       cls: 'bk-st-tentative' },
   confirmed                : { label: 'Confirmed',       cls: 'bk-st-confirmed' },
   pending                  : { label: 'Pending',         cls: 'bk-st-pending'   },
   pending_cash             : { label: 'Pay at Counter',  cls: 'bk-st-cash'      },
   pending_bank_verification: { label: 'Bank Pending',    cls: 'bk-st-bank'      },
   completed                : { label: 'Completed',       cls: 'bk-st-completed' },
   cancelled                : { label: 'Cancelled',       cls: 'bk-st-cancelled' },
+  no_show                  : { label: 'No Show',         cls: 'bk-st-noshow'    },
   refunded                 : { label: 'Refunded',        cls: 'bk-st-refunded'  },
 }
 
@@ -30,16 +31,12 @@ const fmtDate = (d) =>
 const fmtDateTime = (d) =>
   d ? new Date(d).toLocaleString('en-GB') : '—'
 
-// ─── Detail Row ───────────────────────────────────────────────────────────────
-
 const Row = ({ label, value }) => (
   <div className="bd-row">
     <span className="bd-row-label">{label}</span>
     <span className="bd-row-value">{value}</span>
   </div>
 )
-
-// ─── Card Component ───────────────────────────────────────────────────────────
 
 const InfoCard = ({ title, accent = '', children }) => (
   <div className="bd-card bd-card-full">
@@ -51,17 +48,15 @@ const InfoCard = ({ title, accent = '', children }) => (
   </div>
 )
 
-// ─── Main Component ───────────────────────────────────────────────────────────
-
 const BookingDetails = () => {
   const { id }   = useParams()
   const navigate = useNavigate()
 
-  const [booking, setBooking]     = useState(null)
-  const [loading, setLoading]     = useState(true)
+  const [booking, setBooking]       = useState(null)
+  const [loading, setLoading]       = useState(true)
   const [cancelling, setCancelling] = useState(false)
-  const [showModal, setShowModal] = useState(false)
-  const [reason, setReason]       = useState('')
+  const [showModal, setShowModal]   = useState(false)
+  const [reason, setReason]         = useState('')
 
   const fetchBooking = useCallback(async () => {
     setLoading(true)
@@ -78,7 +73,6 @@ const BookingDetails = () => {
 
   useEffect(() => { fetchBooking() }, [fetchBooking])
 
-  // ESC closes modal
   useEffect(() => {
     if (!showModal) return
     const onKey = (e) => { if (e.key === 'Escape') setShowModal(false) }
@@ -93,7 +87,7 @@ const BookingDetails = () => {
     }
     setCancelling(true)
     try {
-      await cancelBookingApi(id, reason)
+      await cancelBookingApi(id, { reason })
       toast.success('Booking cancelled')
       setShowModal(false)
       fetchBooking()
@@ -104,7 +98,6 @@ const BookingDetails = () => {
     }
   }
 
-  // ── Loading ──
   if (loading) {
     return (
       <DashboardShell>
@@ -116,7 +109,6 @@ const BookingDetails = () => {
     )
   }
 
-  // ── Not found ──
   if (!booking) {
     return (
       <DashboardShell>
@@ -135,25 +127,27 @@ const BookingDetails = () => {
     )
   }
 
-  const meta        = STATUS_META[booking.status] ?? { label: booking.status, cls: '' }
-  const Icon        = getFacilityIcon(booking.facilityId?.type)
-  const canCancel   = ['confirmed','pending','pending_cash','pending_bank_verification']
+  const meta         = STATUS_META[booking.status] ?? { label: booking.status, cls: '' }
+  const Icon         = getFacilityIcon(booking.facilityId?.type)
+  const canCancel    = ['tentative','confirmed','pending','pending_cash','pending_bank_verification']
     .includes(booking.status)
   const isMembership = booking.bookingType?.endsWith('_membership')
   const isRecurring  = booking.bookingType === 'futsal_recurring' || !!booking.recurringConfig
+
+  const showTeamConfirmation =
+    booking.bookingType === 'futsal_slot' &&
+    ['tentative', 'confirmed', 'pending_cash', 'pending_bank_verification', 'pending'].includes(booking.status)
 
   return (
     <DashboardShell>
       <div className="bk-root">
         <div className="bd-page">
 
-          {/* ── Back ── */}
           <Link to="/member/bookings" className="bd-back">
             <ArrowLeftIcon />
             Back to Bookings
           </Link>
 
-          {/* ── Hero ── */}
           <div className="bd-hero">
             <div className="bd-hero-left">
               <div className="bd-hero-icon">
@@ -190,10 +184,8 @@ const BookingDetails = () => {
             )}
           </div>
 
-          {/* ── Two-column Info Grid ── */}
           <div className="bd-grid" style={{ marginBottom: 16 }}>
 
-            {/* Booking Info */}
             <div className="bd-card">
               <header className="bd-card-head">
                 <span className="bd-accent" />
@@ -239,7 +231,6 @@ const BookingDetails = () => {
               </div>
             </div>
 
-            {/* Payment Info */}
             <div className="bd-card">
               <header className="bd-card-head">
                 <span className="bd-accent bd-accent-blue" />
@@ -293,7 +284,13 @@ const BookingDetails = () => {
             </div>
           </div>
 
-          {/* ── Swimming Details ── */}
+          {showTeamConfirmation && (
+            <TeamConfirmationCard
+              booking={booking}
+              onUpdated={fetchBooking}
+            />
+          )}
+
           {booking.ticketCategory && (
             <InfoCard title="Swimming Details" accent="bd-accent-blue">
               <Row label="Category" value={
@@ -319,7 +316,6 @@ const BookingDetails = () => {
             </InfoCard>
           )}
 
-          {/* ── Training Package ── */}
           {booking.trainingPackage && (
             <InfoCard title="Training Package" accent="bd-accent-green">
               <Row label="Duration"       value={`${booking.trainingPackage.duration} days`} />
@@ -328,7 +324,6 @@ const BookingDetails = () => {
             </InfoCard>
           )}
 
-          {/* ── Recurring Schedule ── */}
           {booking.recurringConfig && (
             <InfoCard title="Recurring Schedule" accent="bd-accent-purple">
               <Row
@@ -349,7 +344,6 @@ const BookingDetails = () => {
             </InfoCard>
           )}
 
-          {/* ── Cancellation ── */}
           {booking.status === 'cancelled' && (
             <InfoCard title="Cancellation Details" accent="bd-accent-red">
               <Row label="Cancelled At" value={fmtDateTime(booking.cancelledAt)} />
@@ -360,7 +354,6 @@ const BookingDetails = () => {
         </div>
       </div>
 
-      {/* ── Cancel Modal ── */}
       {showModal && (
         <div
           className="bk-modal-overlay"

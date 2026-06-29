@@ -36,6 +36,11 @@ import domainRoutes         from './modules/domain/domain.routes.js'
 import upgradeRequestRoutes from './modules/upgraderequest/upgradeRequest.routes.js'
 import contactRoutes        from './modules/contact/contact.routes.js'
 import pushRoutes           from './modules/push/push.routes.js'
+import waitlistRoutes from './modules/waitlist/waitlist.routes.js'
+import teamConfirmationRoutes from './modules/teamConfirmation/teamConfirmation.routes.js'
+
+
+
 const app = express()
 
 // ─── Security ─────────────────────────────────────────────────
@@ -151,7 +156,8 @@ app.use('/api/domain',           domainRoutes)
 app.use('/api/upgrade-requests', upgradeRequestRoutes)
 app.use('/api/contact',          contactRoutes)
 app.use('/api/push',             pushRoutes)
-
+app.use('/api/waitlist', waitlistRoutes)
+app.use('/api/team-confirmation', teamConfirmationRoutes)
 // ─── Health Check ─────────────────────────────────────────────
 app.get('/health', (req, res) => {
   res.json({
