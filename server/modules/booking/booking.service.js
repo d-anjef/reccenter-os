@@ -16,7 +16,7 @@ import {
   PAYMENT_STATUS,
   ACTIVE_BOOKING_STATUSES,
 } from '../../constants/paymentStatus.js'
-import { adjustScore }                from '../reliability/reliability.service.js'
+import { adjustScore } from '../reliability/reliability.service.js'
 import {
   calculateRequiredDeposit,
   calculateTentativeHoldHours,
@@ -26,9 +26,7 @@ import {
 } from './booking.policy.js'
 import { FACILITY_TYPES } from '../../constants/facilityTypes.js'
 import { trackFutsalGame, useFreeGame } from '../loyalty/loyalty.service.js'
-import {
-  sendMembershipNotification,
-} from './booking.notification.js'
+import { sendMembershipNotification } from './booking.notification.js'
 import User from '../user/user.model.js'
 
 const MINUTES_PER_HOUR = 60
@@ -66,10 +64,6 @@ const assertSlotWithinOperatingHours = (startTime, endTime, operatingHours) => {
   }
 }
 
-/**
- * Determine initial booking status based on payment method.
- * Cash → pending_cash, Bank → pending_bank_verification, others → pending
- */
 const getInitialStatus = (paymentMethod) => {
   switch (paymentMethod) {
     case PAYMENT_METHODS.CASH:          return BOOKING_STATUS.PENDING_CASH
@@ -101,12 +95,7 @@ const calculateGroupDiscount = (numberOfPeople, basePrice) => {
   return { discountPercent, discountAmount, finalAmount }
 }
 
-/**
- * Check if a facility is blocked by an event on a given date.
- * Returns the event if blocked, null otherwise.
- */
 const checkEventBlock = async (facilityId, date, startTime = null) => {
-  // Lazy import to avoid circular dep
   const { default: Event } = await import('../event/event.model.js').catch(() => ({ default: null }))
   if (!Event) return null
 
@@ -120,10 +109,8 @@ const checkEventBlock = async (facilityId, date, startTime = null) => {
   const events = await Event.find(filter).lean()
 
   for (const event of events) {
-    // Full-day block
     if (event.blockType === 'full_day') return event
 
-    // Time-range block — check if requested time overlaps
     if (event.blockType === 'time_range' && startTime) {
       const slotMins = timeToMinutes(startTime)
       const eventStart = timeToMinutes(event.startTime)
@@ -133,6 +120,127 @@ const checkEventBlock = async (facilityId, date, startTime = null) => {
   }
 
   return null
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EMAIL NOTIFICATION HELPER (shared by all confirmation paths)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const notifyBookingConfirmed = async (bookingId) => {
+  try {
+    const populatedBooking = await Booking.findById(bookingId)
+      .populate('facilityId', 'name type')
+      .populate('memberId',   'name email phone')
+      .lean()
+
+    if (!populatedBooking) return
+
+    const tenant = await Center.findById(populatedBooking.centerId).lean().catch(() => null)
+
+    const {
+      sendBookingConfirmationEmail,
+      sendOwnerNewBookingEmail,
+    } = await import('../../shared/email/email.service.js')
+
+    if (populatedBooking.memberId?.email) {
+      sendBookingConfirmationEmail({
+        to        : populatedBooking.memberId.email,
+        memberName: populatedBooking.memberId.name,
+        booking   : populatedBooking,
+        tenant,
+      }).catch((err) => console.warn('[Email] Member booking confirmation failed:', err.message))
+    }
+
+    if (tenant?.email) {
+      sendOwnerNewBookingEmail({
+        to           : tenant.email,
+        recipientName: 'Owner',
+        memberName   : populatedBooking.memberId?.name,
+        memberPhone  : populatedBooking.memberId?.phone,
+        memberEmail  : populatedBooking.memberId?.email,
+        booking      : populatedBooking,
+        paymentMethod: populatedBooking.paymentMethod,
+        status       : populatedBooking.status,
+        tenant,
+      }).catch((err) => console.warn('[Email] Owner new-booking email failed:', err.message))
+    }
+  } catch (err) {
+    console.warn('[Email] notifyBookingConfirmed failed:', err.message)
+  }
+}
+
+const notifyOwnerOfNewBooking = async (bookingId) => {
+  try {
+    const populatedBooking = await Booking.findById(bookingId)
+      .populate('facilityId', 'name type')
+      .populate('memberId',   'name email phone')
+      .lean()
+
+    if (!populatedBooking) return
+
+    const tenant = await Center.findById(populatedBooking.centerId).lean().catch(() => null)
+    if (!tenant?.email) return
+
+    const { sendOwnerNewBookingEmail } = await import('../../shared/email/email.service.js')
+
+    sendOwnerNewBookingEmail({
+      to           : tenant.email,
+      recipientName: 'Owner',
+      memberName   : populatedBooking.memberId?.name,
+      memberPhone  : populatedBooking.memberId?.phone,
+      memberEmail  : populatedBooking.memberId?.email,
+      booking      : populatedBooking,
+      paymentMethod: populatedBooking.paymentMethod,
+      status       : populatedBooking.status,
+      tenant,
+    }).catch((err) => console.warn('[Email] Owner new-booking email failed:', err.message))
+  } catch (err) {
+    console.warn('[Email] notifyOwnerOfNewBooking failed:', err.message)
+  }
+}
+
+const notifyBookingCancelled = async (booking) => {
+  try {
+    const populatedBooking = await Booking.findById(booking._id)
+      .populate('facilityId', 'name type')
+      .populate('memberId',   'name email phone')
+      .lean()
+
+    if (!populatedBooking) return
+
+    const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+
+    const {
+      sendBookingCancelledEmail,
+      sendOwnerBookingCancelledEmail,
+    } = await import('../../shared/email/email.service.js')
+
+    if (populatedBooking.memberId?.email) {
+      sendBookingCancelledEmail({
+        to         : populatedBooking.memberId.email,
+        memberName : populatedBooking.memberId.name,
+        booking    : populatedBooking,
+        reason     : booking.cancellationReason,
+        isEmergency: !!booking.emergencyCancel?.isEmergency,
+        tenant,
+      }).catch((err) => console.warn('[Email] Member cancellation email failed:', err.message))
+    }
+
+    if (tenant?.email) {
+      sendOwnerBookingCancelledEmail({
+        to           : tenant.email,
+        recipientName: 'Owner',
+        memberName   : populatedBooking.memberId?.name,
+        memberPhone  : populatedBooking.memberId?.phone,
+        booking      : populatedBooking,
+        reason       : booking.cancellationReason,
+        isEmergency  : !!booking.emergencyCancel?.isEmergency,
+        tenant,
+      }).catch((err) => console.warn('[Email] Owner cancellation email failed:', err.message))
+    }
+  } catch (err) {
+    console.warn('[Email] notifyBookingCancelled failed:', err.message)
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -208,9 +316,9 @@ export const createFutsalBooking = async (data, session) => {
     return { booking: booking[0], amount: 0, advance: 0 }
   }
 
-  const member        = await User.findById(memberId)
-  const requiredAdv   = calculateRequiredDeposit(member, price, center)
-  const holdHours     = calculateTentativeHoldHours(date, startTime, center)
+  const member         = await User.findById(memberId)
+  const requiredAdv    = calculateRequiredDeposit(member, price, center)
+  const holdHours      = calculateTentativeHoldHours(date, startTime, center)
   const tentativeUntil = holdHours > 0 ? new Date(Date.now() + holdHours * 60 * 60 * 1000) : null
 
   if (holdHours > 0 && requiredAdv === 0) {
@@ -270,7 +378,7 @@ export const createFutsalBooking = async (data, session) => {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// RECURRING FUTSAL (multi-day-of-week)
+// RECURRING FUTSAL
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const createRecurringFutsalBooking = async (data, session) => {
@@ -280,7 +388,6 @@ export const createRecurringFutsalBooking = async (data, session) => {
     advancePaid,
   } = data
 
-  // Frontend sends `date` (matches validator); service uses it as start of recurrence
   const startDate = data.startDate || data.date
   if (!startDate) throw new ApiError(400, 'Start date is required')
   if (!endDate)   throw new ApiError(400, 'End date is required')
@@ -299,7 +406,6 @@ export const createRecurringFutsalBooking = async (data, session) => {
   const center = await Center.findById(centerId).lean()
   const endTime = calculateEndTime(startTime, facility.slotDurationMinutes)
 
-  // Compute all valid slot dates
   const slots = []
   let currentDate = new Date(startDate)
   const finalDate = new Date(endDate)
@@ -315,7 +421,6 @@ export const createRecurringFutsalBooking = async (data, session) => {
       if (operatingHours && !blockedByEvent) {
         try {
           assertSlotWithinOperatingHours(startTime, endTime, operatingHours)
-          // Check slot conflict
           const conflict = await Booking.findOne({
             facilityId, date: dateStr, startTime,
             status: { $in: ACTIVE_BOOKING_STATUSES },
@@ -337,14 +442,12 @@ export const createRecurringFutsalBooking = async (data, session) => {
   const discountAmount = totalAmount * (discountPercent / 100)
   const finalAmount = totalAmount - discountAmount
 
-  // For online payments, advancePaid not used; for cash, require minimum
   if (paymentMethod === PAYMENT_METHODS.CASH && (advancePaid || 0) < MIN_ADVANCE) {
     throw new ApiError(400, `Minimum advance payment is Rs ${MIN_ADVANCE}`)
   }
 
   const advance = paymentMethod === PAYMENT_METHODS.CASH ? (advancePaid || 0) : 0
 
-  // Create parent booking
   const parentBooking = await Booking.create([{
     centerId, facilityId, memberId,
     bookingType: 'futsal_recurring',
@@ -379,10 +482,6 @@ export const createRecurringFutsalBooking = async (data, session) => {
   }
 }
 
-/**
- * Generate child slot bookings from a confirmed recurring parent.
- * Called after payment completes OR manually by staff.
- */
 export const generateRecurringSlots = async (parentBookingId) => {
   const parentBooking = await Booking.findById(parentBookingId)
   if (!parentBooking || !parentBooking.isRecurring) {
@@ -431,11 +530,11 @@ export const generateRecurringSlots = async (parentBookingId) => {
               parentBookingId,
               status: BOOKING_STATUS.CONFIRMED,
               paymentMethod: parentBooking.paymentMethod,
-              amountPaid: 0, // Parent already paid
+              amountPaid: 0,
               totalAmount: 0,
             })
             generated.push(dateStr)
-          } catch { /* slot taken in meantime — skip */ }
+          } catch { /* slot taken — skip */ }
         }
       }
     }
@@ -451,13 +550,13 @@ export const generateRecurringSlots = async (parentBookingId) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // SWIMMING TICKET
 // ─────────────────────────────────────────────────────────────────────────────
+
 export const createSwimmingTicket = async (data, session) => {
   const {
     facilityId, centerId, memberId, date, paymentMethod,
     ticketCategory, studentIdNumber, numberOfPeople,
     groupLeaderName, groupLeaderPhone,
   } = data
-  // ↑ removed startTime from destructure
 
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
   if (!facility) throw new ApiError(404, 'Facility not found or inactive')
@@ -466,21 +565,18 @@ export const createSwimmingTicket = async (data, session) => {
     throw new ApiError(400, 'Invalid facility type for swimming booking')
   }
 
-  // Derive startTime from operating hours
   const center = await Center.findById(centerId).lean()
   const operatingHours = resolveOperatingHours(center, facility, date)
   if (!operatingHours) throw new ApiError(400, 'Center is closed on this date')
 
-  const startTime = operatingHours.open   // ← use open time as ticket start
-  const endTime   = operatingHours.close  // ← full day ticket
+  const startTime = operatingHours.open
+  const endTime   = operatingHours.close
 
-  // Event block check
   const blockedByEvent = await checkEventBlock(facilityId, date, startTime)
   if (blockedByEvent) {
     throw new ApiError(409, `Pool is reserved for "${blockedByEvent.name}" on this date`)
   }
 
-  // Capacity check
   const sessionCount = await Booking.countDocuments({
     facilityId, date,
     status: { $in: ACTIVE_BOOKING_STATUSES },
@@ -519,8 +615,8 @@ export const createSwimmingTicket = async (data, session) => {
     centerId, facilityId, memberId,
     bookingType : 'swimming_ticket',
     date,
-    startTime,  // ← from operatingHours.open
-    endTime,    // ← from operatingHours.close
+    startTime,
+    endTime,
     ticketCategory,
     studentIdNumber  : ticketCategory === 'student' ? studentIdNumber : null,
     studentIdVerified: false,
@@ -534,15 +630,16 @@ export const createSwimmingTicket = async (data, session) => {
 
   return { booking: booking[0], amount: finalAmount }
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SWIMMING TRAINING
 // ─────────────────────────────────────────────────────────────────────────────
+
 export const createSwimmingTraining = async (data, session) => {
   const {
     facilityId, centerId, memberId,
     date, paymentMethod, sessionsPerWeek,
   } = data
-  // ↑ removed startTime
 
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
   if (!facility) throw new ApiError(404, 'Facility not found')
@@ -551,7 +648,6 @@ export const createSwimmingTraining = async (data, session) => {
     throw new ApiError(400, 'Training packages only available for swimming')
   }
 
-  // Derive times from operating hours
   const center = await Center.findById(centerId).lean()
   const operatingHours = resolveOperatingHours(center, facility, date)
   if (!operatingHours) throw new ApiError(400, 'Center is closed on this date')
@@ -585,7 +681,7 @@ export const createSwimmingTraining = async (data, session) => {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MEMBERSHIP (gym / cardio / zumba) — NOW CREATES BOOKING TOO
+// MEMBERSHIP
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const createMembership = async (data, session) => {
@@ -609,7 +705,6 @@ export const createMembership = async (data, session) => {
     baseAmount += PRICING[type]
   }
 
-  // Duration discount
   const days = duration || 30
   const months = days / 30
   let discount = 0
@@ -623,25 +718,20 @@ export const createMembership = async (data, session) => {
   const expiryDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000)
     .toISOString().split('T')[0]
 
-  // Status: ALWAYS pending until payment confirms
-  const membershipStatus = paymentMethod === PAYMENT_METHODS.CASH ? 'pending' :
-                           paymentMethod === PAYMENT_METHODS.BANK_TRANSFER ? 'pending' :
-                           'pending'
+  const membershipStatus = 'pending'
 
-  // Create Membership
   const membership = await Membership.create([{
     centerId, memberId,
-    planId: new mongoose.Types.ObjectId(), // ⚠️ TODO: link to actual MembershipPlan
+    planId: new mongoose.Types.ObjectId(),
     planName: `${selectedTypes.map((t) => t.charAt(0).toUpperCase() + t.slice(1)).join(' + ')} Membership`,
     planType: days === 30 ? 'monthly' : days <= 90 ? 'quarterly' : 'yearly',
     facilityTypes: selectedTypes,
     startDate,
     expiryDate,
     status: membershipStatus,
-    amountPaid: paymentMethod === PAYMENT_METHODS.CASH ? 0 : 0,
+    amountPaid: 0,
   }], { session })
 
-  // ⭐ Also create a Booking record so it appears in My Bookings
   const booking = await Booking.create([{
     centerId, facilityId, memberId,
     bookingType,
@@ -665,7 +755,7 @@ export const createMembership = async (data, session) => {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DAY PASS (gym / cardio)
+// DAY PASS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const createDayPass = async (data, session) => {
@@ -683,19 +773,16 @@ export const createDayPass = async (data, session) => {
     throw new ApiError(400, 'Day pass is not configured for this facility')
   }
 
-  // Event block check
   const blockedByEvent = await checkEventBlock(facilityId, date)
   if (blockedByEvent) {
     throw new ApiError(409, `Facility is reserved for "${blockedByEvent.name}" on this date`)
   }
 
-  // Already has active membership?
   const activeMembership = await getActiveMembership(memberId, centerId, facility.type)
   if (activeMembership) {
     throw new ApiError(400, 'You already have an active membership covering this facility')
   }
 
-  // Already booked a day pass for this date?
   const existingDayPass = await Booking.findOne({
     memberId, facilityId, date,
     bookingType: { $in: ['gym_daypass', 'cardio_daypass'] },
@@ -739,61 +826,37 @@ export const createBooking = async (bookingData) => {
       case 'futsal_slot':
         result = await createFutsalBooking(bookingData, mongoSession)
         break
-
       case 'futsal_recurring':
         result = await createRecurringFutsalBooking(bookingData, mongoSession)
         break
-
       case 'swimming_ticket':
         result = await createSwimmingTicket(bookingData, mongoSession)
         break
-
       case 'swimming_training':
         result = await createSwimmingTraining(bookingData, mongoSession)
         break
-
       case 'gym_membership':
       case 'cardio_membership':
       case 'zumba_membership':
         result = await createMembership(bookingData, mongoSession)
         break
-
       case 'gym_daypass':
       case 'cardio_daypass':
         result = await createDayPass(bookingData, mongoSession)
         break
-
       default:
         throw new ApiError(400, 'Unsupported booking type: ' + bookingData.bookingType)
     }
 
     await mongoSession.commitTransaction()
 
-    // Send notification ONLY if booking is confirmed (cash advance / free game)
-    // Send notification ONLY if booking is already confirmed
-if (result.booking && result.booking.status === BOOKING_STATUS.CONFIRMED) {
-  const tenant = await Center.findById(result.booking.centerId)
-    .lean()
-    .catch(() => null)
-
-  const populatedBooking = await Booking.findById(result.booking._id)
-    .populate('facilityId', 'name')
-    .populate('memberId', 'name email')
-    .lean()
-
-  const { sendBookingConfirmationEmail } = await import(
-    '../../shared/email/email.service.js'
-  )
-
-  sendBookingConfirmationEmail({
-    to: populatedBooking.memberId?.email,
-    memberName: populatedBooking.memberId?.name,
-    booking: populatedBooking,
-    tenant,
-  }).catch((err) =>
-    console.warn('[Email] Booking confirmation failed:', err.message)
-  )
-}
+    if (result.booking) {
+      if (result.booking.status === BOOKING_STATUS.CONFIRMED) {
+        notifyBookingConfirmed(result.booking._id).catch(() => {})
+      } else {
+        notifyOwnerOfNewBooking(result.booking._id).catch(() => {})
+      }
+    }
 
     return result
   } catch (error) {
@@ -811,11 +874,11 @@ if (result.booking && result.booking.status === BOOKING_STATUS.CONFIRMED) {
 // ─────────────────────────────────────────────────────────────────────────────
 // CASH PAYMENT CONFIRMATION
 // ─────────────────────────────────────────────────────────────────────────────
+
 export const confirmPayment = async (bookingId, staffId) => {
   const booking = await Booking.findById(bookingId)
   if (!booking) throw new ApiError(404, 'Booking not found')
 
-  // ✅ Allow pending_cash OR confirmed-with-remaining-balance
   const isPendingCash = booking.status === BOOKING_STATUS.PENDING_CASH
   const isConfirmedWithBalance =
     booking.status === BOOKING_STATUS.CONFIRMED &&
@@ -830,13 +893,11 @@ export const confirmPayment = async (bookingId, staffId) => {
 
   const totalToCollect = booking.remainingAmount
 
-  // Move to confirmed + fully paid
   booking.status          = BOOKING_STATUS.CONFIRMED
   booking.amountPaid      = booking.totalAmount
   booking.remainingAmount = 0
   await booking.save()
 
-  // Create Payment record
   const payment = await Payment.create({
     centerId      : booking.centerId,
     memberId      : booking.memberId,
@@ -853,7 +914,6 @@ export const confirmPayment = async (bookingId, staffId) => {
   booking.paymentId = payment._id
   await booking.save()
 
-  // Activate membership if applicable
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, {
       status    : 'active',
@@ -862,7 +922,6 @@ export const confirmPayment = async (bookingId, staffId) => {
     })
   }
 
-  // Loyalty for futsal (only fire once — when transitioning from pending_cash)
   if (
     isPendingCash &&
     booking.bookingType === 'futsal_slot' &&
@@ -871,38 +930,17 @@ export const confirmPayment = async (bookingId, staffId) => {
     await trackFutsalGame(booking.centerId, booking.memberId, booking._id)
   }
 
-  // Generate recurring slots (only when transitioning from pending_cash)
   if (isPendingCash && booking.bookingType === 'futsal_recurring') {
     await generateRecurringSlots(booking._id)
   }
 
-  // Notify member
-const tenant = await Center.findById(booking.centerId)
-  .lean()
-  .catch(() => null)
-
-const populatedBooking = await Booking.findById(booking._id)
-  .populate('facilityId', 'name')
-  .populate('memberId', 'name email')
-  .lean()
-
-const { sendBookingConfirmationEmail } = await import(
-  '../../shared/email/email.service.js'
-)
-
-sendBookingConfirmationEmail({
-  to: populatedBooking.memberId?.email,
-  memberName: populatedBooking.memberId?.name,
-  booking: populatedBooking,
-  tenant,
-}).catch((err) =>
-  console.warn('[Email] Booking confirmation failed:', err.message)
-)
+  notifyBookingConfirmed(booking._id).catch(() => {})
 
   return { booking, payment }
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
-// CALLED BY PAYMENT SERVICE AFTER ONLINE PAYMENT SUCCESS
+// ONLINE PAYMENT SUCCESS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
@@ -915,7 +953,6 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
   booking.paymentId = paymentId
   await booking.save()
 
-  // Activate membership if applicable
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, {
       status: 'active',
@@ -924,46 +961,15 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
     })
   }
 
-  // Loyalty for futsal
   if (booking.bookingType === 'futsal_slot' && !booking.isRecurring) {
     await trackFutsalGame(booking.centerId, booking.memberId, booking._id)
   }
 
-  // Generate recurring slots
   if (booking.bookingType === 'futsal_recurring') {
     await generateRecurringSlots(booking._id)
   }
 
-  // Send notification
-  const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
-
-const populatedBooking = await Booking.findById(booking._id)
-  .populate('facilityId', 'name')
-  .populate('memberId', 'name email')
-  .lean()
-
-const { sendBookingConfirmationEmail } = await import(
-  '../../shared/email/email.service.js'
-)
-
-sendBookingConfirmationEmail({
-  to: populatedBooking.memberId?.email,
-  memberName: populatedBooking.memberId?.name,
-  booking: populatedBooking,
-  tenant,
-}).catch((err) =>
-  console.warn('[Email] Booking confirmation failed:', err.message)
-
-)
-
-sendBookingConfirmedPaymentDueEmail({
-  to: populatedBooking.memberId?.email,
-  memberName: populatedBooking.memberId?.name,
-  booking: populatedBooking,
-  tenant,
-}).catch((err) =>
-  console.warn('[Email] Booking payment-due email failed:', err.message)
-)
+  notifyBookingConfirmed(booking._id).catch(() => {})
 
   return booking
 }
@@ -971,6 +977,7 @@ sendBookingConfirmedPaymentDueEmail({
 // ─────────────────────────────────────────────────────────────────────────────
 // QUERIES
 // ─────────────────────────────────────────────────────────────────────────────
+
 export const getBookings = async (requestingUser, centerId, query) => {
   const filter = { centerId }
 
@@ -1009,7 +1016,7 @@ export const getBookings = async (requestingUser, centerId, query) => {
     .lean()
 
   let walkInsAsBookings = []
-  
+
   if (requestingUser.role !== 'member' && query.hasRemainingBalance !== 'true') {
     try {
       const { default: WalkIn } = await import('../walkin/walkin.model.js')
@@ -1109,6 +1116,7 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason,
 
   const slotBased = ['futsal_slot','cardio_slot','swimming_ticket','swimming_training','gym_daypass','cardio_daypass']
   const isMemberCancel = requestingUser.role === 'member'
+  const wasTentative   = booking.status === BOOKING_STATUS.TENTATIVE
 
   if (isMemberCancel && slotBased.includes(booking.bookingType)) {
     const center = await Center.findById(centerId).lean()
@@ -1159,15 +1167,30 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason,
     )
   }
 
- if (isMemberCancel && slotBased.includes(booking.bookingType) && booking.status !== BOOKING_STATUS.TENTATIVE) {
-  const scoreEvent = options.isEmergency
-    ? 'CANCELLED_EMERGENCY'
-    : classifyCancellationTiming(booking)
-  adjustScore(booking.memberId, scoreEvent).catch(() => {})
-}
+  if (isMemberCancel && slotBased.includes(booking.bookingType) && !wasTentative) {
+    const scoreEvent = options.isEmergency
+      ? 'CANCELLED_EMERGENCY'
+      : classifyCancellationTiming(booking)
+    adjustScore(booking.memberId, scoreEvent).catch(() => {})
+  }
+
+  const waitlistTypes = ['futsal_slot', 'cardio_slot']
+  if (waitlistTypes.includes(booking.bookingType)) {
+    const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
+    handleSlotFreed({
+      centerId  : booking.centerId,
+      facilityId: booking.facilityId,
+      date      : booking.date,
+      startTime : booking.startTime,
+      endTime   : booking.endTime,
+    }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
+  }
+
+  notifyBookingCancelled(booking).catch(() => {})
 
   return booking
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
 // RESCHEDULE
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1214,10 +1237,14 @@ export const rescheduleBooking = async (bookingId, centerId, requestingUser, { n
   })
   if (slotConflict) throw new ApiError(409, 'The new slot is already booked')
 
+  const oldDate      = booking.date
+  const oldStartTime = booking.startTime
+  const oldEndTime   = booking.endTime
+
   booking.rescheduledFrom.push({
-    fromDate: booking.date,
-    fromStartTime: booking.startTime,
-    fromEndTime: booking.endTime,
+    fromDate: oldDate,
+    fromStartTime: oldStartTime,
+    fromEndTime: oldEndTime,
     rescheduledBy: requestingUser._id,
   })
 
@@ -1227,24 +1254,23 @@ export const rescheduleBooking = async (bookingId, centerId, requestingUser, { n
   booking.rescheduleCount += 1
   await booking.save()
 
-  const slotTypes = ['futsal_slot', 'cardio_slot']
-if (slotTypes.includes(booking.bookingType) && booking.status === BOOKING_STATUS.CANCELLED) {
-  const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
-  handleSlotFreed({
-    centerId  : booking.centerId,
-    facilityId: booking.facilityId,
-    date      : booking.date,
-    startTime : booking.startTime,
-    endTime   : booking.endTime,
-  }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
-}
-
+  const waitlistTypes = ['futsal_slot', 'cardio_slot']
+  if (waitlistTypes.includes(booking.bookingType)) {
+    const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
+    handleSlotFreed({
+      centerId  : booking.centerId,
+      facilityId: booking.facilityId,
+      date      : oldDate,
+      startTime : oldStartTime,
+      endTime   : oldEndTime,
+    }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
+  }
 
   return booking
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BLOCK SLOT (staff/owner)
+// BLOCK SLOT
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const blockSlot = async ({ facilityId, centerId, date, startTime, endTime, notes }, staffId) => {
@@ -1275,7 +1301,7 @@ export const blockSlot = async ({ facilityId, centerId, date, startTime, endTime
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PENDING CASH (staff)
+// PENDING CASH
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const getPendingCashBookings = async (centerId, query) => {
@@ -1294,8 +1320,9 @@ export const getPendingCashBookings = async (centerId, query) => {
 
   return { bookings, meta }
 }
+
 // ─────────────────────────────────────────────────────────────────────────────
-// AVAILABLE SLOTS (with event + past-time + booking awareness)
+// AVAILABLE SLOTS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const getAvailableSlots = async (facilityId, date) => {
@@ -1314,7 +1341,6 @@ export const getAvailableSlots = async (facilityId, date) => {
     }
   }
 
-  // ─── Check for events ────────────────────────────────
   let fullDayEvent = null
   const timeRangeEvents = []
 
@@ -1342,7 +1368,6 @@ export const getAvailableSlots = async (facilityId, date) => {
     console.warn('[getAvailableSlots] Event check skipped:', err.message)
   }
 
-  // ─── FULL DAY EVENT — return early ──────────────────
   if (fullDayEvent) {
     return {
       slots: [],
@@ -1362,37 +1387,33 @@ export const getAvailableSlots = async (facilityId, date) => {
     }
   }
 
-// ─── Fetch existing bookings AND walk-ins ───────────
-const [allBookings, allWalkIns] = await Promise.all([
-  Booking.find({
-    facilityId,
-    date,
-    status: { $in: ACTIVE_BOOKING_STATUSES },
-  }).select('startTime').lean(),
+  const [allBookings, allWalkIns] = await Promise.all([
+    Booking.find({
+      facilityId,
+      date,
+      status: { $in: ACTIVE_BOOKING_STATUSES },
+    }).select('startTime').lean(),
 
-  // Lazy import to avoid circular dep
-  (async () => {
-    try {
-      const { default: WalkIn } = await import('../walkin/walkin.model.js')
-      return WalkIn.find({ facilityId, date }).select('startTime').lean()
-    } catch {
-      return []
-    }
-  })(),
-])
+    (async () => {
+      try {
+        const { default: WalkIn } = await import('../walkin/walkin.model.js')
+        return WalkIn.find({ facilityId, date }).select('startTime').lean()
+      } catch {
+        return []
+      }
+    })(),
+  ])
 
-const bookedTimes = new Set([
-  ...allBookings.map((b) => b.startTime),
-  ...allWalkIns.map((w) => w.startTime),
-])
+  const bookedTimes = new Set([
+    ...allBookings.map((b) => b.startTime),
+    ...allWalkIns.map((w) => w.startTime),
+  ])
 
-  // ─── Past-time check (only if date === today) ───────
   const todayStr = new Date().toISOString().split('T')[0]
   const isToday = date === todayStr
   const now = new Date()
   const currentMinutesNow = now.getHours() * 60 + now.getMinutes()
 
-  // ─── Build slot list ────────────────────────────────
   const slots = []
   let currentTime = timeToMinutes(operatingHours.open)
   const closeTime = timeToMinutes(operatingHours.close)
@@ -1404,19 +1425,16 @@ const bookedTimes = new Set([
     let available = true
     let reason = null
 
-    // Past time?
     if (isToday && currentTime <= currentMinutesNow) {
       available = false
       reason = 'past'
     }
 
-    // Already booked?
     if (available && bookedTimes.has(startTime)) {
       available = false
       reason = 'booked'
     }
 
-    // Blocked by time-range event?
     if (available && timeRangeEvents.length > 0) {
       for (const ev of timeRangeEvents) {
         const eventStart = timeToMinutes(ev.startTime)
@@ -1435,7 +1453,6 @@ const bookedTimes = new Set([
     currentTime += facility.slotDurationMinutes
   }
 
-  // ─── Time-range event banner info ───────────────────
   const blockedByEvent = timeRangeEvents.length > 0
     ? {
         name: timeRangeEvents[0].name,
@@ -1459,7 +1476,7 @@ const bookedTimes = new Set([
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  CONFIRM BOOKING ONLY (slot reserved, payment collected later at venue)
+// CONFIRM BOOKING ONLY
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const confirmBookingOnly = async (bookingId, staffId) => {
@@ -1476,54 +1493,49 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
     )
   }
 
-  // Move pending_cash → confirmed but DO NOT mark as paid
   booking.status          = BOOKING_STATUS.CONFIRMED
   booking.amountPaid      = booking.advancePaid || 0
   booking.remainingAmount = booking.totalAmount - (booking.advancePaid || 0)
   await booking.save()
 
-  // Activate linked membership (if any)
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, {
       status: 'active',
     })
   }
 
-  // Generate recurring child slots if this is a parent recurring booking
   if (booking.bookingType === 'futsal_recurring') {
     await generateRecurringSlots(booking._id)
   }
 
-  // Send notification
-  const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+  try {
+    const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
 
-const populatedBooking = await Booking.findById(booking._id)
-  .populate('facilityId', 'name')
-  .populate('memberId', 'name email')
-  .lean()
+    const populatedBooking = await Booking.findById(booking._id)
+      .populate('facilityId', 'name')
+      .populate('memberId', 'name email')
+      .lean()
 
-const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
+    const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
 
-sendBookingConfirmedPaymentDueEmail({
-  to        : populatedBooking.memberId?.email,
-  memberName: populatedBooking.memberId?.name,
-  booking   : populatedBooking,
-  tenant,
-}).catch((err) =>
-  console.warn('[Email] Payment-due email failed:', err.message)
-)
-
-sendBookingConfirmationEmail({
-  to: populatedBooking.memberId?.email,
-  memberName: populatedBooking.memberId?.name,
-  booking: populatedBooking,
-  tenant,
-}).catch((err) =>
-  console.warn('[Email] Booking confirm failed:', err.message)
-)
+    if (populatedBooking.memberId?.email) {
+      sendBookingConfirmedPaymentDueEmail({
+        to        : populatedBooking.memberId.email,
+        memberName: populatedBooking.memberId.name,
+        booking   : populatedBooking,
+        tenant,
+      }).catch((err) => console.warn('[Email] Payment-due email failed:', err.message))
+    }
+  } catch (err) {
+    console.warn('[Email] confirmBookingOnly notification failed:', err.message)
+  }
 
   return { booking }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONFIRM TENTATIVE
+// ─────────────────────────────────────────────────────────────────────────────
 
 export const confirmTentativeBooking = async (bookingId, memberId) => {
   const booking = await Booking.findOne({ _id: bookingId, memberId })
@@ -1546,6 +1558,8 @@ export const confirmTentativeBooking = async (bookingId, memberId) => {
   booking.tentativeExpiresAt = null
   booking.confirmedAt        = new Date()
   await booking.save()
+
+  notifyOwnerOfNewBooking(booking._id).catch(() => {})
 
   return booking
 }

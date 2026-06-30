@@ -18,6 +18,14 @@ import bookingPaymentDueTemplate   from './templates/bookingPaymentDue.js'
 import bookingAutoCancelledTemplate from './templates/bookingAutoCancelled.js'
 import paymentReceiptTemplate      from './templates/paymentReceipt.js'
 import staffCredentialsTemplate from './templates/staffCredentials.js'
+import upgradeRequestReceivedTemplate from './templates/upgradeRequestReceived.js'
+import upgradeRequestSuperadminTemplate from './templates/upgradeRequestSuperadmin.js'
+import upgradeApprovedTemplate from './templates/upgradeApproved.js'
+import upgradeRejectedTemplate from './templates/upgradeRejected.js'
+import subscriptionInvoiceTemplate from './templates/subscriptionInvoice.js'
+import bookingCancelledTemplate      from './templates/bookingCancelled.js'
+import ownerBookingCancelledTemplate from './templates/ownerBookingCancelled.js'
+import ownerNewBookingTemplate       from './templates/ownerNewBooking.js'
 
 const PLATFORM_FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? 'noreply@reccenteros.xyz'
 const PLATFORM_REPLY_TO   = process.env.RESEND_REPLY_TO   ?? 'support@reccenteros.xyz'
@@ -160,25 +168,58 @@ export const sendMemberTempPasswordEmail = (to, data) => {
   console.log('[Email] sendMemberTempPasswordEmail called — not yet migrated')
   return Promise.resolve()
 }
-
-export const sendSubscriptionInvoiceEmail = (to, data) => {
-  console.log('[Email] sendSubscriptionInvoiceEmail called — not yet migrated')
-  return Promise.resolve()
+export const sendUpgradeRequestEmail = ({ ownerEmail, ownerName, centerName, currentPlan, requestedPlan, amount, transactionId, tenant }) => {
+  const { subject, body } = upgradeRequestReceivedTemplate({
+    ownerName, centerName, currentPlan, requestedPlan, amount, transactionId, tenant,
+  })
+  return sendTenantEmail({ to: ownerEmail, subject, body, tenant })
 }
 
-export const sendUpgradeRequestEmail = (data) => {
-  console.log('[Email] sendUpgradeRequestEmail called — not yet migrated')
-  return Promise.resolve()
+export const sendUpgradeRequestSuperadminEmail = ({ to, centerName, ownerName, ownerEmail, currentPlan, requestedPlan, amount, paymentMethod, transactionId, proofUrl }) => {
+  const { subject, body } = upgradeRequestSuperadminTemplate({
+    centerName, ownerName, ownerEmail, currentPlan, requestedPlan, amount, paymentMethod, transactionId, proofUrl,
+  })
+  const html = renderEmail({ subject, body, tenant: null })
+  return sendEmail({ to, subject, html })
 }
 
-export const sendUpgradeApprovedEmail = (data) => {
-  console.log('[Email] sendUpgradeApprovedEmail called — not yet migrated')
-  return Promise.resolve()
+export const sendUpgradeApprovedEmail = ({ ownerEmail, ownerName, centerName, newPlan, amount, invoiceUrl, tenant }) => {
+  const { subject, body } = upgradeApprovedTemplate({
+    ownerName, centerName, newPlan, amount, invoiceUrl, tenant,
+  })
+  return sendTenantEmail({ to: ownerEmail, subject, body, tenant })
 }
 
-export const sendUpgradeRejectedEmail = (data) => {
-  console.log('[Email] sendUpgradeRejectedEmail called — not yet migrated')
-  return Promise.resolve()
+export const sendUpgradeRejectedEmail = ({ ownerEmail, ownerName, centerName, requestedPlan, reason, tenant }) => {
+  const { subject, body } = upgradeRejectedTemplate({
+    ownerName, centerName, requestedPlan, reason, tenant,
+  })
+  return sendTenantEmail({ to: ownerEmail, subject, body, tenant })
 }
 
+export const sendSubscriptionInvoiceEmail = ({ to, ownerName, centerName, invoiceNumber, plan, amount, periodStart, periodEnd, invoiceUrl, tenant }) => {
+  const { subject, body } = subscriptionInvoiceTemplate({
+    ownerName, centerName, invoiceNumber, plan, amount, periodStart, periodEnd, invoiceUrl, tenant,
+  })
+  return sendTenantEmail({ to, subject, body, tenant })
+}
+
+export const sendBookingCancelledEmail = ({ to, memberName, booking, reason, isEmergency, tenant }) => {
+  const { subject, body } = bookingCancelledTemplate({ memberName, booking, reason, isEmergency, tenant })
+  return sendTenantEmail({ to, subject, body, tenant })
+}
+
+export const sendOwnerBookingCancelledEmail = ({ to, recipientName, memberName, memberPhone, booking, reason, isEmergency, tenant }) => {
+  const { subject, body } = ownerBookingCancelledTemplate({
+    recipientName, memberName, memberPhone, booking, reason, isEmergency, tenant,
+  })
+  return sendTenantEmail({ to, subject, body, tenant })
+}
+
+export const sendOwnerNewBookingEmail = ({ to, recipientName, memberName, memberPhone, memberEmail, booking, paymentMethod, status, tenant }) => {
+  const { subject, body } = ownerNewBookingTemplate({
+    recipientName, memberName, memberPhone, memberEmail, booking, paymentMethod, status, tenant,
+  })
+  return sendTenantEmail({ to, subject, body, tenant })
+}
 export { sendEmail, sendTenantEmail }

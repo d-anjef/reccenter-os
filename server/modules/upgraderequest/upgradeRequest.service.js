@@ -72,20 +72,46 @@ export const submitUpgradeRequest = async ({
     },
   })
 
-  // 7. Email notification (non-critical)
+   // 7. Email notifications (non-critical, run in parallel)
   try {
-    const center = await Center.findById(centerId).select('name')
-    const owner = await User.findById(requestedBy).select('name email')
-    await sendUpgradeRequestEmail({
-      ownerEmail: owner.email,
-      ownerName: owner.name,
-      centerName: center.name,
-      currentPlan: sub.plan,
+    const [center, owner, superadmins] = await Promise.all([
+      Center.findById(centerId).select('name email phone address city branding'),
+      User.findById(requestedBy).select('name email'),
+      User.find({ role: 'superadmin', isActive: true }).select('email name').lean(),
+    ])
+
+    const { sendUpgradeRequestEmail, sendUpgradeRequestSuperadminEmail } = await import(
+      '../../shared/email/email.service.js'
+    )
+
+    sendUpgradeRequestEmail({
+      ownerEmail   : owner?.email,
+      ownerName    : owner?.name,
+      centerName   : center?.name,
+      currentPlan  : sub.plan,
       requestedPlan,
-      amount: planConfig.price,
-    })
+      amount       : planConfig.price,
+      transactionId,
+      tenant       : center,
+    }).catch((err) => console.warn('[Email] Owner upgrade-request email failed:', err.message))
+
+    for (const admin of superadmins) {
+      if (!admin.email) continue
+      sendUpgradeRequestSuperadminEmail({
+        to           : admin.email,
+        centerName   : center?.name,
+        ownerName    : owner?.name,
+        ownerEmail   : owner?.email,
+        currentPlan  : sub.plan,
+        requestedPlan,
+        amount       : planConfig.price,
+        paymentMethod,
+        transactionId,
+        proofUrl,
+      }).catch((err) => console.warn('[Email] Superadmin upgrade-request email failed:', err.message))
+    }
   } catch (err) {
-    console.error('Failed to send upgrade request email:', err.message)
+    console.error('Failed to send upgrade request emails:', err.message)
   }
 
   return request
@@ -174,18 +200,45 @@ export const approveUpgradeRequest = async (requestId, superAdminId) => {
   )
 
   // 3. Email notification
+  // 3. Email notification (with invoice)
   try {
+    const center = await Center.findById(request.centerId._id)
+      .select('name email phone address city branding socialLinks')
+      .lean()
+
+    // Find latest invoice URL from updated subscription
+    const latestInvoice = updatedSub?.invoices?.[updatedSub.invoices.length - 1]
+    const invoiceUrl    = latestInvoice?.downloadUrl ?? null
+
     await sendUpgradeApprovedEmail({
       ownerEmail: request.requestedBy.email,
-      ownerName: request.requestedBy.name,
+      ownerName : request.requestedBy.name,
       centerName: request.centerId.name,
-      newPlan: request.requestedPlan,
-      amount: request.amount,
+      newPlan   : request.requestedPlan,
+      amount    : request.amount,
+      invoiceUrl,
+      tenant    : center,
     })
+
+    // Send invoice as separate email too
+    if (latestInvoice && invoiceUrl) {
+      const { sendSubscriptionInvoiceEmail } = await import('../../shared/email/email.service.js')
+      sendSubscriptionInvoiceEmail({
+        to            : request.requestedBy.email,
+        ownerName     : request.requestedBy.name,
+        centerName    : request.centerId.name,
+        invoiceNumber : latestInvoice.invoiceNumber,
+        plan          : request.requestedPlan,
+        amount        : request.amount,
+        periodStart   : latestInvoice.billingPeriod?.start,
+        periodEnd     : latestInvoice.billingPeriod?.end,
+        invoiceUrl,
+        tenant        : center,
+      }).catch((err) => console.warn('[Email] Invoice email failed:', err.message))
+    }
   } catch (err) {
     console.error('Failed to send approval email:', err.message)
   }
-
   return { request, subscription: updatedSub }
 }
 
@@ -225,19 +278,23 @@ export const rejectUpgradeRequest = async (requestId, superAdminId, rejectionRea
     },
   })
 
-  // Email notification
+   // Email notification
   try {
+    const center = await Center.findById(request.centerId._id)
+      .select('name email phone address city branding socialLinks')
+      .lean()
+
     await sendUpgradeRejectedEmail({
-      ownerEmail: request.requestedBy.email,
-      ownerName: request.requestedBy.name,
-      centerName: request.centerId.name,
+      ownerEmail   : request.requestedBy.email,
+      ownerName    : request.requestedBy.name,
+      centerName   : request.centerId.name,
       requestedPlan: request.requestedPlan,
-      reason: rejectionReason,
+      reason       : rejectionReason,
+      tenant       : center,
     })
   } catch (err) {
     console.error('Failed to send rejection email:', err.message)
   }
-
   return request
 }
 
