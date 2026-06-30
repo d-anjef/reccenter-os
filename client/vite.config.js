@@ -11,14 +11,8 @@ export default defineConfig(({ mode }) => {
 
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'favicon.svg',
-          'icons.svg',
-          'icons/*.png',
-          'offline.html',
-        ],
+        injectRegister: 'auto',
 
-        // ── Web App Manifest ──────────────────────────────────
         manifest: {
           name            : 'RecCenterOS',
           short_name      : 'RecCenter',
@@ -30,54 +24,14 @@ export default defineConfig(({ mode }) => {
           scope           : '/',
           start_url       : '/',
           icons: [
-            {
-              src    : '/icons/icon-72.png',
-              sizes  : '72x72',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-96.png',
-              sizes  : '96x96',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-128.png',
-              sizes  : '128x128',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-144.png',
-              sizes  : '144x144',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-152.png',
-              sizes  : '152x152',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-192.png',
-              sizes  : '192x192',
-              type   : 'image/png',
-              purpose: 'any maskable',
-            },
-            {
-              src    : '/icons/icon-384.png',
-              sizes  : '384x384',
-              type   : 'image/png',
-              purpose: 'any',
-            },
-            {
-              src    : '/icons/icon-512.png',
-              sizes  : '512x512',
-              type   : 'image/png',
-              purpose: 'any maskable',
-            },
+            { src: '/icons/icon-72.png',  sizes: '72x72',   type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-96.png',  sizes: '96x96',   type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-128.png', sizes: '128x128', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-144.png', sizes: '144x144', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-152.png', sizes: '152x152', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: '/icons/icon-384.png', sizes: '384x384', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
           ],
           shortcuts: [
             {
@@ -99,120 +53,108 @@ export default defineConfig(({ mode }) => {
               icons     : [{ src: '/icons/icon-96.png', sizes: '96x96' }],
             },
           ],
-          
         },
 
-        // ── Workbox (Service Worker) ──────────────────────────
-workbox: {
-  globPatterns: [
-    '**/*.{js,css,html,ico,png,svg,woff,woff2}',
-  ],
+        workbox: {
+          globPatterns: [
+            '**/*.{js,css,html,ico,png,svg,woff,woff2}',
+          ],
+          globIgnores: [
+            '**/node_modules/**/*',
+            'sw.js',
+            'workbox-*.js',
+          ],
 
-  globIgnores: [
-    '**/node_modules/**/*',
-    'sw.js',
-    'workbox-*.js',
-  ],
+          skipWaiting          : true,
+          clientsClaim         : true,
+          cleanupOutdatedCaches: true,
 
-  runtimeCaching: [
-    // API — Network ONLY (never cache, never show offline for API)
-    {
-      urlPattern: /^https?:\/\/.*\/api\/.*/i,
-      handler   : 'NetworkOnly',
-    },
+          navigateFallbackDenylist: [
+            /^\/api/,
+            /^\/socket\.io/,
+            /^\/auth/,
+            /^\/tenant-auth/,
+            /^\/c\//,
+          ],
 
-    // Socket.IO — Never cache
-    {
-      urlPattern: /\/socket\.io\//i,
-      handler   : 'NetworkOnly',
-    },
-
-    // Cloudinary images
-    {
-      urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
-      handler   : 'CacheFirst',
-      options   : {
-        cacheName : 'cloudinary-images',
-        expiration: {
-          maxEntries   : 200,
-          maxAgeSeconds: 60 * 60 * 24 * 30,
+          runtimeCaching: [
+            {
+              urlPattern: /^https?:\/\/.*\/api\/.*/i,
+              handler   : 'NetworkOnly',
+            },
+            {
+              urlPattern: /\/socket\.io\//i,
+              handler   : 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
+              handler   : 'CacheFirst',
+              options   : {
+                cacheName : 'cloudinary-images',
+                expiration: {
+                  maxEntries   : 200,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              handler   : 'CacheFirst',
+              options   : {
+                cacheName: 'google-fonts-stylesheets',
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+              handler   : 'CacheFirst',
+              options   : {
+                cacheName : 'google-fonts-webfonts',
+                expiration: {
+                  maxEntries   : 30,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+              },
+            },
+            {
+              urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
+              handler   : 'StaleWhileRevalidate',
+              options   : {
+                cacheName : 'static-images',
+                expiration: {
+                  maxEntries   : 100,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+              },
+            },
+          ],
         },
-      },
-    },
 
-    // Google Fonts
-    {
-      urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-      handler   : 'CacheFirst',
-      options   : {
-        cacheName: 'google-fonts-stylesheets',
-      },
-    },
-    {
-      urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-      handler   : 'CacheFirst',
-      options   : {
-        cacheName : 'google-fonts-webfonts',
-        expiration: {
-          maxEntries   : 30,
-          maxAgeSeconds: 60 * 60 * 24 * 365,
-        },
-      },
-    },
-
-    // Static images
-    {
-      urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp|ico)$/i,
-      handler   : 'StaleWhileRevalidate',
-      options   : {
-        cacheName : 'static-images',
-        expiration: {
-          maxEntries   : 100,
-          maxAgeSeconds: 60 * 60 * 24 * 7,
-        },
-      },
-    },
-  ],
-
-  // REMOVE navigateFallback entirely — let routes load normally
-  // navigateFallback: '/offline.html',  ← DELETE THIS
-
-  navigateFallbackDenylist: [
-    /^\/api/,
-    /^\/socket\.io/,
-    /^\/auth/,
-    /^\/tenant-auth/,
-  ],
-
-  skipWaiting        : true,
-  clientsClaim       : true,
-  cleanupOutdatedCaches: true,
-},
-        // Dev options
         devOptions: {
           enabled: true,
           type   : 'module',
         },
       }),
     ],
-build: {
-  outDir              : 'dist',
-  sourcemap           : false,
-  chunkSizeWarningLimit: 1000, // ← add this
-  rollupOptions: {
-    output: {
-      manualChunks: (id) => {
-        if (id.includes('node_modules')) {
-          if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
-            return 'vendor'
-          }
-          if (id.includes('recharts')) return 'charts'
-          if (id.includes('react-hot-toast')) return 'ui'
-        }
+
+    build: {
+      outDir               : 'dist',
+      sourcemap            : false,
+      chunkSizeWarningLimit: 1000,
+      rollupOptions: {
+        output: {
+          manualChunks: (id) => {
+            if (id.includes('node_modules')) {
+              if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) {
+                return 'vendor'
+              }
+              if (id.includes('recharts')) return 'charts'
+              if (id.includes('react-hot-toast')) return 'ui'
+            }
+          },
+        },
       },
     },
-  },
-},
+
     server: {
       port : 3000,
       proxy: {

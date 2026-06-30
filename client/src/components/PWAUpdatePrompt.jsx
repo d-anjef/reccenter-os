@@ -1,127 +1,111 @@
 import { useEffect, useState } from 'react'
-import { useRegisterSW }       from 'virtual:pwa-register/react'
+import { useRegisterSW } from 'virtual:pwa-register/react'
+import toast from 'react-hot-toast'
 
 const PWAUpdatePrompt = () => {
+  const [showPrompt, setShowPrompt] = useState(false)
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegistered(r) {
-      console.log('[PWA] Service worker registered:', r)
+      if (r) {
+        setInterval(() => {
+          r.update()
+        }, 60 * 60 * 1000)
+      }
     },
     onRegisterError(error) {
-      console.error('[PWA] Service worker registration failed:', error)
+      console.warn('SW registration error', error)
     },
   })
 
-  const [show, setShow] = useState(false)
-
   useEffect(() => {
-    if (needRefresh) setShow(true)
+    if (needRefresh) setShowPrompt(true)
   }, [needRefresh])
 
   const handleUpdate = () => {
     updateServiceWorker(true)
-    setShow(false)
+    setShowPrompt(false)
   }
 
   const handleDismiss = () => {
     setNeedRefresh(false)
-    setShow(false)
+    setShowPrompt(false)
   }
 
-  if (!show) return null
+  if (!showPrompt) return null
 
   return (
-    <div style={{
-      position      : 'fixed',
-      bottom        : 24,
-      left          : '50%',
-      transform     : 'translateX(-50%)',
-      zIndex        : 9999,
-      background    : '#0a0a0a',
-      color         : '#ffffff',
-      borderRadius  : 14,
-      padding       : '14px 20px',
-      display       : 'flex',
-      alignItems    : 'center',
-      gap           : 16,
-      boxShadow     : '0 8px 32px rgba(0,0,0,0.3)',
-      maxWidth      : 'calc(100vw - 48px)',
-      width         : 'max-content',
-      animation     : 'pwa-slide-up 300ms cubic-bezier(0.16,1,0.3,1) both',
-    }}>
+    <div
+      style={{
+        position    : 'fixed',
+        bottom      : 'calc(20px + env(safe-area-inset-bottom))',
+        left        : '50%',
+        transform   : 'translateX(-50%)',
+        zIndex      : 10000,
+        background  : '#0a0a0a',
+        color       : '#fff',
+        padding     : '14px 20px',
+        borderRadius: 14,
+        boxShadow   : '0 10px 40px rgba(0,0,0,0.4)',
+        display     : 'flex',
+        alignItems  : 'center',
+        gap         : 14,
+        maxWidth    : '90vw',
+        fontFamily  : '-apple-system, BlinkMacSystemFont, sans-serif',
+        animation   : 'slideUp 300ms ease-out',
+      }}
+    >
       <style>{`
-        @keyframes pwa-slide-up {
-          from { opacity: 0; transform: translateX(-50%) translateY(16px); }
-          to   { opacity: 1; transform: translateX(-50%) translateY(0);    }
+        @keyframes slideUp {
+          from { transform: translate(-50%, 100%); opacity: 0; }
+          to   { transform: translate(-50%, 0);    opacity: 1; }
         }
       `}</style>
 
-      {/* Icon */}
-      <div style={{
-        width          : 36,
-        height         : 36,
-        borderRadius   : 8,
-        background     : 'rgba(255,255,255,0.1)',
-        display        : 'flex',
-        alignItems     : 'center',
-        justifyContent : 'center',
-        flexShrink     : 0,
-      }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-          stroke="currentColor" strokeWidth="2"
-          strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="23 4 23 10 17 10" />
-          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-        </svg>
-      </div>
+      <div style={{ fontSize: 20 }}>🔄</div>
 
-      {/* Text */}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 2 }}>
-          Update available
+          New version available
         </div>
-        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-          Reload to get the latest version
+        <div style={{ fontSize: 11, color: '#a3a3a3' }}>
+          Tap to update for latest features
         </div>
       </div>
 
-      {/* Actions */}
-      <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-        <button
-          onClick={handleDismiss}
-          style={{
-            background  : 'transparent',
-            border      : '1px solid rgba(255,255,255,0.2)',
-            color       : 'rgba(255,255,255,0.7)',
-            borderRadius: 8,
-            padding     : '6px 12px',
-            fontSize    : 12,
-            fontWeight  : 600,
-            cursor      : 'pointer',
-            fontFamily  : 'inherit',
-          }}
-        >
-          Later
-        </button>
-        <button
-          onClick={handleUpdate}
-          style={{
-            background  : '#ffffff',
-            border      : 'none',
-            color       : '#0a0a0a',
-            borderRadius: 8,
-            padding     : '6px 14px',
-            fontSize    : 12,
-            fontWeight  : 700,
-            cursor      : 'pointer',
-            fontFamily  : 'inherit',
-          }}
-        >
-          Reload
-        </button>
-      </div>
+      <button
+        onClick={handleDismiss}
+        style={{
+          background: 'transparent',
+          color     : '#737373',
+          border    : 'none',
+          fontSize  : 13,
+          fontWeight: 600,
+          padding   : '8px 10px',
+          cursor    : 'pointer',
+        }}
+      >
+        Later
+      </button>
+
+      <button
+        onClick={handleUpdate}
+        style={{
+          background  : '#fff',
+          color       : '#0a0a0a',
+          border      : 'none',
+          padding     : '8px 16px',
+          borderRadius: 8,
+          fontSize    : 13,
+          fontWeight  : 700,
+          cursor      : 'pointer',
+        }}
+      >
+        Update
+      </button>
     </div>
   )
 }
