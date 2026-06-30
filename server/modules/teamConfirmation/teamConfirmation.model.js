@@ -35,8 +35,6 @@ const teamConfirmationSchema = new mongoose.Schema(
   { timestamps: true }
 )
 
-teamConfirmationSchema.index({ shareToken: 1 })
-teamConfirmationSchema.index({ bookingId : 1 })
 teamConfirmationSchema.index({ captainId : 1 })
 
 const TeamConfirmation = mongoose.model('TeamConfirmation', teamConfirmationSchema)

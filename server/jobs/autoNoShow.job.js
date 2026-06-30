@@ -1,10 +1,11 @@
 import cron     from 'node-cron'
 import Booking  from '../modules/booking/booking.model.js'
 import Center   from '../modules/center/center.model.js'
-import { adjustScore } from '../modules/reliability/reliability.service.js'
+import { adjustScore }     from '../modules/reliability/reliability.service.js'
 import { sendNoShowEmail } from '../shared/email/email.service.js'
-import { BOOKING_STATUS } from '../constants/paymentStatus.js'
-import { sendPushToUser } from '../modules/push/push.service.js'
+import { sendPushToUser }  from '../modules/push/push.service.js'
+import { BOOKING_STATUS }  from '../constants/paymentStatus.js'
+
 const CRON_SCHEDULE = '*/5 * * * *'
 const NEPAL_TZ      = 'Asia/Kathmandu'
 
@@ -38,7 +39,7 @@ const hasCheckIn = async (bookingId) => {
 }
 
 const runAutoNoShowJob = async () => {
-  const now = new Date()
+  const now           = new Date()
   const lookbackStart = new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000)
 
   try {
@@ -46,13 +47,13 @@ const runAutoNoShowJob = async () => {
     const yesterdayStr = new Date(now.getTime() - 86400000).toISOString().split('T')[0]
 
     const candidates = await Booking.find({
-      status     : { $in: NO_SHOW_ELIGIBLE_STATUSES },
-      bookingType: { $in: SLOT_TYPES_REQUIRING_CHECKIN },
-      date       : { $in: [todayStr, yesterdayStr] },
+      status        : { $in: NO_SHOW_ELIGIBLE_STATUSES },
+      bookingType   : { $in: SLOT_TYPES_REQUIRING_CHECKIN },
+      date          : { $in: [todayStr, yesterdayStr] },
       noShowMarkedAt: null,
     })
     .populate('facilityId', 'name')
-    .populate('memberId',   'name email')
+    .populate('memberId',   'name email notificationPrefs')
     .lean()
 
     if (!candidates.length) return
@@ -68,57 +69,59 @@ const runAutoNoShowJob = async () => {
     }
 
     const toMark = []
-    for (const booking of candidates) {
-      const slotStart  = toDateTime(booking.date, booking.startTime)
+    for (const candidate of candidates) {
+      const slotStart = toDateTime(candidate.date, candidate.startTime)
       if (slotStart < lookbackStart) continue
       if (slotStart > now)           continue
 
-      const graceMins  = await getGraceMinutes(booking.centerId)
+      const graceMins  = await getGraceMinutes(candidate.centerId)
       const cutoffTime = new Date(slotStart.getTime() + graceMins * 60 * 1000)
 
       if (now < cutoffTime) continue
 
-      const checkedIn = await hasCheckIn(booking._id)
+      const checkedIn = await hasCheckIn(candidate._id)
       if (checkedIn) continue
 
-      toMark.push(booking)
+      toMark.push(candidate)
     }
-    if (booking.memberId?._id) {
-  sendPushToUser(booking.memberId._id, {
-    title: 'You missed your booking',
-    body : `Your ${booking.facilityId?.name ?? 'booking'} was marked as no-show`,
-    url  : '/member/bookings',
-    tag  : `noshow-${booking._id}`,
-  }).catch(() => {})
-}
 
     if (!toMark.length) return
-
 
     console.log(`[AutoNoShow] Marking ${toMark.length} booking(s) as no-show`)
 
     const results = await Promise.allSettled(
-      toMark.map(async (booking) => {
-        await Booking.findByIdAndUpdate(booking._id, {
+      toMark.map(async (item) => {
+        await Booking.findByIdAndUpdate(item._id, {
           status            : BOOKING_STATUS.NO_SHOW,
           noShowMarkedAt    : new Date(),
           cancelledAt       : new Date(),
           cancellationReason: 'Auto-marked as no-show (grace period expired)',
         })
 
-        adjustScore(booking.memberId._id, 'NO_SHOW').catch((err) =>
-          console.warn(`[AutoNoShow] Score update failed for ${booking._id}:`, err.message)
-        )
+        if (item.memberId?._id) {
+          adjustScore(item.memberId._id, 'NO_SHOW').catch((err) =>
+            console.warn(`[AutoNoShow] Score update failed for ${item._id}:`, err.message)
+          )
+        }
 
-        if (booking.memberId?.email) {
+        if (item.memberId?.email) {
           try {
-            await sendNoShowEmail(booking.memberId.email, booking.memberId.name ?? 'Member', booking)
+            await sendNoShowEmail(item.memberId.email, item.memberId.name ?? 'Member', item)
           } catch (emailErr) {
-            console.warn(`[AutoNoShow] Email failed for ${booking._id}:`, emailErr.message)
+            console.warn(`[AutoNoShow] Email failed for ${item._id}:`, emailErr.message)
           }
         }
 
-        return booking._id
+        if (item.memberId?._id && item.memberId?.notificationPrefs?.inApp !== false) {
+          sendPushToUser(item.memberId._id, {
+            title: 'You missed your booking',
+            body : `Your ${item.facilityId?.name ?? 'booking'} was marked as no-show`,
+            url  : '/member/bookings',
+            tag  : `noshow-${item._id}`,
+          }).catch(() => {})
+        }
+
+        return item._id
       })
     )
 
