@@ -1268,6 +1268,19 @@
 .bk-slot-event .bk-slot-time { color: #92400e; }
 .bk-slot-event .bk-slot-label { color: #d97706; }
 
+.bk-slot.bk-slot-selected {
+  background    : #0a0a0a;
+  color         : #fff;
+  border-color  : #0a0a0a;
+  box-shadow    : 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.bk-slot.bk-slot-selected .bk-slot-time,
+.bk-slot.bk-slot-selected .bk-slot-price,
+.bk-slot.bk-slot-selected .bk-slot-label {
+  color: #fff;
+}
+
 /* ─── Legend ─────────────────────────────────────────────────────────────── */
 .bk-slot-legend {
   display: flex;

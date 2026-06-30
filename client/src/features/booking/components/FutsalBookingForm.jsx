@@ -69,10 +69,10 @@ const FutsalBookingForm = ({ facility }) => {
       .finally(() => setSlotsLoading(false))
   }, [date, facility._id])
 
-  const pricePerHour = facility.pricingTiers?.[0]?.price
-    ?? selectedSlot?.price
-    ?? 800
-  const total   = useFreeGame ? 0 : pricePerHour * duration
+  const pricePerHour = selectedSlot?.price
+  ?? facility.pricingTiers?.[0]?.price
+  ?? 800
+const total = useFreeGame ? 0 : pricePerHour * duration
   const minDate = new Date().toISOString().split('T')[0]
   const maxDate = new Date(
     Date.now() + (facility.advanceBookingDays || 30) * 86400000
@@ -273,8 +273,7 @@ const FutsalBookingForm = ({ facility }) => {
                 onChange={(e) => setDuration(Number(e.target.value))}
               >
                 <option value={1}>1 hour</option>
-                <option value={2}>2 hours</option>
-                <option value={3}>3 hours</option>
+                <option value={2} disabled> Multiple Hrs (Contact Center) </option>
               </select>
             </div>
           </div>

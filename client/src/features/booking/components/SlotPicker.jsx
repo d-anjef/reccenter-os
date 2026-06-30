@@ -24,6 +24,36 @@ const getSlotStatus = (slot, selectedSlot) => {
   return 'open'
 }
 
+const formatTime = (time24) => {
+  if (!time24) return ''
+  const [hourStr, minStr] = time24.split(':')
+  const hour    = parseInt(hourStr, 10)
+  const min     = minStr || '00'
+  const period  = hour >= 12 ? 'PM' : 'AM'
+  const hour12  = hour % 12 || 12
+  return min === '00' ? `${hour12} ${period}` : `${hour12}:${min} ${period}`
+}
+
+const formatTimeRange = (startTime, endTime) => {
+  if (!startTime) return '—'
+  if (!endTime)   return formatTime(startTime)
+
+  const start = formatTime(startTime)
+  const end   = formatTime(endTime)
+
+  const [startH] = startTime.split(':').map(Number)
+  const [endH]   = endTime.split(':').map(Number)
+  const startPeriod = startH >= 12 ? 'PM' : 'AM'
+  const endPeriod   = endH >= 12 ? 'PM' : 'AM'
+
+  if (startPeriod === endPeriod) {
+    const startNoPeriod = start.replace(/\s(AM|PM)$/, '')
+    return `${startNoPeriod} – ${end}`
+  }
+
+  return `${start} – ${end}`
+}
+
 const ClockIcon = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
     <circle cx="12" cy="12" r="10"/>
@@ -32,8 +62,8 @@ const ClockIcon = () => (
 )
 
 const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => {
-  const [joiningId, setJoiningId]       = useState(null)
-  const [joinedTimes, setJoinedTimes]   = useState(new Set())
+  const [joiningId, setJoiningId]     = useState(null)
+  const [joinedTimes, setJoinedTimes] = useState(new Set())
 
   const handleJoinWaitlist = async (slot, e) => {
     e.stopPropagation()
@@ -105,16 +135,25 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
     const isJoined       = joinedTimes.has(slot.startTime)
     const isJoining      = joiningId === slot.startTime
 
+    const timeRange = formatTimeRange(slot.startTime, slot.endTime)
+
     return (
       <div key={idx} className="bk-slot-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <button
-          type="button"
-          className={`bk-slot ${cls}`}
-          onClick={() => isClickable && onSelectSlot(slot)}
+  type="button"
+  className={`bk-slot ${cls}`}
+  onClick={() => {
+    if (!isClickable) return
+    if (status === 'selected') {
+      onSelectSlot(null)
+    } else {
+      onSelectSlot(slot)
+    }
+  }}
           disabled={!isClickable}
-          title={!isClickable ? label : `Book ${slot.startTime}`}
+          title={!isClickable ? label : `Book ${timeRange}`}
         >
-          <span className="bk-slot-time">{slot.startTime}</span>
+          <span className="bk-slot-time">{timeRange}</span>
           {slot.price && status === 'open' && (
             <span className="bk-slot-price">
               Rs {slot.price}
