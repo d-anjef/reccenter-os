@@ -1,6 +1,7 @@
 import cron     from 'node-cron'
 
 import Booking  from '../modules/booking/booking.model.js'
+import Center   from '../modules/center/center.model.js'
 import {
   sendDayBeforeReminderEmail,
   sendFourHourReminderEmail,
@@ -30,15 +31,26 @@ const toDateTime = (dateStr, timeStr) =>
 
 const memberWantsEmail = (user) => user?.notificationPrefs?.email !== false
 
+// ─── Tenant cache ──────────────────────────────────────────────
+const centerCache = new Map()
+const getTenant = async (centerId) => {
+  const key = String(centerId)
+  if (centerCache.has(key)) return centerCache.get(key)
+  const c = await Center.findById(centerId).lean().catch(() => null)
+  centerCache.set(key, c)
+  return c
+}
+
 // ─── Day-Before Reminder ───────────────────────────────────────
 const runDayBeforeReminder = async () => {
+  centerCache.clear()
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
 
   try {
     const bookings = await Booking.find({
-      date                   : tomorrow,
-      status                 : { $in: REMINDER_ELIGIBLE_STATUSES },
-      bookingType            : { $in: REMINDER_ELIGIBLE_TYPES },
+      date                     : tomorrow,
+      status                   : { $in: REMINDER_ELIGIBLE_STATUSES },
+      bookingType              : { $in: REMINDER_ELIGIBLE_TYPES },
       'reminders.dayBeforeSent': { $ne: true },
     })
     .populate('facilityId', 'name')
@@ -49,34 +61,40 @@ const runDayBeforeReminder = async () => {
 
     console.log(`[Reminders/24h] Found ${bookings.length} booking(s)`)
 
-   await Promise.allSettled(
-  bookings.map(async (booking) => {
-    const member = booking.memberId
-    if (!member?.email || !memberWantsEmail(member)) {
-      await Booking.findByIdAndUpdate(booking._id, { 'reminders.dayBeforeSent': true })
-      return
-    }
+    await Promise.allSettled(
+      bookings.map(async (booking) => {
+        const member = booking.memberId
+        if (!member?.email || !memberWantsEmail(member)) {
+          await Booking.findByIdAndUpdate(booking._id, { 'reminders.dayBeforeSent': true })
+          return
+        }
 
-    const facilityName = booking.facilityId?.name ?? 'the center'
+        const facilityName = booking.facilityId?.name ?? 'the center'
+        const tenant       = await getTenant(booking.centerId)
 
-    try {
-      await sendDayBeforeReminderEmail(member.email, member.name ?? 'Member', booking)
-    } catch (err) {
-      console.warn(`[Reminders/24h] Email failed for ${booking._id}:`, err.message)
-    }
+        try {
+          await sendDayBeforeReminderEmail({
+            to        : member.email,
+            memberName: member.name ?? 'Member',
+            booking,
+            tenant,
+          })
+        } catch (err) {
+          console.warn(`[Reminders/24h] Email failed for ${booking._id}:`, err.message)
+        }
 
-    if (member.notificationPrefs?.inApp !== false) {
-      sendPushToUser(member._id, {
-        title: 'Booking Tomorrow',
-        body : `Your ${facilityName} booking at ${booking.startTime} tomorrow`,
-        url  : '/member/bookings',
-        tag  : `booking-${booking._id}-24h`,
-      }).catch(() => {})
-    }
+        if (member.notificationPrefs?.inApp !== false) {
+          sendPushToUser(member._id, {
+            title: 'Booking Tomorrow',
+            body : `Your ${facilityName} booking at ${booking.startTime} tomorrow`,
+            url  : '/member/bookings',
+            tag  : `booking-${booking._id}-24h`,
+          }).catch(() => {})
+        }
 
-    await Booking.findByIdAndUpdate(booking._id, { 'reminders.dayBeforeSent': true })
-  })
-)
+        await Booking.findByIdAndUpdate(booking._id, { 'reminders.dayBeforeSent': true })
+      })
+    )
   } catch (err) {
     console.error('[Reminders/24h] Job error:', err.message)
   }
@@ -84,7 +102,8 @@ const runDayBeforeReminder = async () => {
 
 // ─── 4-Hour Reminder ───────────────────────────────────────────
 const runFourHourReminder = async () => {
-  const now = new Date()
+  centerCache.clear()
+  const now         = new Date()
   const windowStart = new Date(now.getTime() + 3.5 * 60 * 60 * 1000)
   const windowEnd   = new Date(now.getTime() + 4.5 * 60 * 60 * 1000)
 
@@ -93,9 +112,9 @@ const runFourHourReminder = async () => {
 
   try {
     const candidates = await Booking.find({
-      date                  : { $in: [todayStr, tomorrowStr] },
-      status                : { $in: REMINDER_ELIGIBLE_STATUSES },
-      bookingType           : { $in: REMINDER_ELIGIBLE_TYPES },
+      date                    : { $in: [todayStr, tomorrowStr] },
+      status                  : { $in: REMINDER_ELIGIBLE_STATUSES },
+      bookingType             : { $in: REMINDER_ELIGIBLE_TYPES },
       'reminders.fourHourSent': { $ne: true },
     })
     .populate('facilityId', 'name')
@@ -121,8 +140,15 @@ const runFourHourReminder = async () => {
           return
         }
 
+        const tenant = await getTenant(booking.centerId)
+
         try {
-          await sendFourHourReminderEmail(member.email, member.name ?? 'Member', booking)
+          await sendFourHourReminderEmail({
+            to        : member.email,
+            memberName: member.name ?? 'Member',
+            booking,
+            tenant,
+          })
           await Booking.findByIdAndUpdate(booking._id, { 'reminders.fourHourSent': true })
         } catch (err) {
           console.warn(`[Reminders/4h] Failed for ${booking._id}:`, err.message)
@@ -136,7 +162,8 @@ const runFourHourReminder = async () => {
 
 // ─── 30-Minute Reminder ────────────────────────────────────────
 const runThirtyMinReminder = async () => {
-  const now = new Date()
+  centerCache.clear()
+  const now         = new Date()
   const windowStart = new Date(now.getTime() + 25 * 60 * 1000)
   const windowEnd   = new Date(now.getTime() + 35 * 60 * 1000)
 
@@ -144,9 +171,9 @@ const runThirtyMinReminder = async () => {
 
   try {
     const candidates = await Booking.find({
-      date                    : todayStr,
-      status                  : { $in: REMINDER_ELIGIBLE_STATUSES },
-      bookingType             : { $in: REMINDER_ELIGIBLE_TYPES },
+      date                     : todayStr,
+      status                   : { $in: REMINDER_ELIGIBLE_STATUSES },
+      bookingType              : { $in: REMINDER_ELIGIBLE_TYPES },
       'reminders.thirtyMinSent': { $ne: true },
     })
     .populate('facilityId', 'name')
@@ -172,8 +199,15 @@ const runThirtyMinReminder = async () => {
           return
         }
 
+        const tenant = await getTenant(booking.centerId)
+
         try {
-          await sendThirtyMinReminderEmail(member.email, member.name ?? 'Member', booking)
+          await sendThirtyMinReminderEmail({
+            to        : member.email,
+            memberName: member.name ?? 'Member',
+            booking,
+            tenant,
+          })
           await Booking.findByIdAndUpdate(booking._id, { 'reminders.thirtyMinSent': true })
         } catch (err) {
           console.warn(`[Reminders/30m] Failed for ${booking._id}:`, err.message)
@@ -186,7 +220,7 @@ const runThirtyMinReminder = async () => {
 }
 
 const start = () => {
-  cron.schedule('0 10 * * *',  runDayBeforeReminder,  { timezone: NEPAL_TZ })
+  cron.schedule('0 10 * * *',   runDayBeforeReminder, { timezone: NEPAL_TZ })
   cron.schedule('*/30 * * * *', runFourHourReminder,  { timezone: NEPAL_TZ })
   cron.schedule('*/5 * * * *',  runThirtyMinReminder, { timezone: NEPAL_TZ })
   console.log('[Reminders] Crons registered — day-before (10 AM), 4h (30 min), 30m (5 min) NPT')

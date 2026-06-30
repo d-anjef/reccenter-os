@@ -9,6 +9,7 @@ import expireTentativesJob from './jobs/expireTentativeBookings.job.js'
 import autoNoShowJob from './jobs/autoNoShow.job.js'
 import bookingRemindersJob from './jobs/bookingReminders.job.js'
 import waitlistOfferExpiryJob from './jobs/waitlistOfferExpiry.job.js'
+import autoCancelJob from './jobs/autoCancelUnconfirmed.job.js'
 
 const PORT = process.env.PORT || 5000
 
@@ -105,6 +106,8 @@ expireTentativesJob.start
 autoNoShowJob.start()
 bookingRemindersJob.start()
 waitlistOfferExpiryJob.start()
+autoCancelJob.start()
+
 
 
 

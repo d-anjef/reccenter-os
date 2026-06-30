@@ -81,8 +81,17 @@ export const joinWaitlist = async ({ memberId, centerId, facilityId, date, start
   })
 
   if (member?.email) {
-    sendWaitlistJoinedEmail(member.email, member.name ?? 'Member', { date, startTime, endTime, facility })
-      .catch((err) => console.warn('[Waitlist] Joined email failed:', err.message))
+    const tenant = await (await import('../center/center.model.js')).default.findById(centerId).lean().catch(() => null)
+
+    sendWaitlistJoinedEmail({
+      to        : member.email,
+      memberName: member.name,
+      facility,
+      date,
+      startTime,
+      endTime,
+      tenant,
+    }).catch((err) => console.warn('[Waitlist] Email failed:', err.message))
   }
 
   if (member?.notificationPrefs?.inApp !== false) {
@@ -160,8 +169,8 @@ export const offerSlotToNextInLine = async ({ centerId, facilityId, date, startT
   const offerExpiresAt  = new Date(Date.now() + offerWindowMins * 60 * 1000)
 
   await Waitlist.findByIdAndUpdate(nextEntry._id, {
-    status        : 'offered',
-    offeredAt     : new Date(),
+    status            : 'offered',
+    offeredAt         : new Date(),
     offerExpiresAt,
     'notifiedVia.email': true,
     'notifiedVia.push' : true,
@@ -171,11 +180,17 @@ export const offerSlotToNextInLine = async ({ centerId, facilityId, date, startT
   const member   = nextEntry.memberId
 
   if (member?.email) {
-    sendWaitlistOfferEmail(member.email, member.name ?? 'Member', {
-      date, startTime, endTime, facility,
-      offerExpiresAt,
-      offerWindowMins,
-    }).catch((err) => console.warn('[Waitlist] Offer email failed:', err.message))
+    const tenant = await (await import('../center/center.model.js')).default.findById(centerId).lean().catch(() => null)
+
+    sendWaitlistOfferEmail({
+      to        : member.email,
+      memberName: member.name,
+      facility,
+      date,
+      startTime,
+      endTime,
+      tenant,
+    }).catch((err) => console.warn('[Waitlist] Email failed:', err.message))
   }
 
   if (member?.notificationPrefs?.inApp !== false) {
@@ -200,8 +215,8 @@ export const broadcastSlotToMembers = async ({ centerId, facilityId, date, start
 
   const members = await User.find({
     centerId,
-    role        : 'member',
-    isActive    : true,
+    role          : 'member',
+    isActive      : true,
     approvalStatus: 'approved',
   })
     .select('name email reliability notificationPrefs')
@@ -211,11 +226,16 @@ export const broadcastSlotToMembers = async ({ centerId, facilityId, date, start
 
   const tasks = members.map(async (member) => {
     if (member.email && member.notificationPrefs?.email !== false) {
-      try {
-        await sendWaitlistBroadcastEmail(member.email, member.name ?? 'Member', {
-          date, startTime, endTime, facility, center,
-        })
-      } catch { /* noop */ }
+      // Reuses the pre-fetched center variable configuration as tenant
+      sendWaitlistBroadcastEmail({
+        to        : member.email,
+        memberName: member.name,
+        facility,
+        date,
+        startTime,
+        endTime,
+        tenant    : center,
+      }).catch((err) => console.warn('[Waitlist] Broadcast Email failed:', err.message))
     }
 
     if (member.notificationPrefs?.inApp !== false) {

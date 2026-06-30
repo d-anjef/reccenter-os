@@ -1,6 +1,9 @@
-import cron    from 'node-cron'
-import Booking from '../modules/booking/booking.model.js'
-import { sendEmail } from '../shared/email/email.service.js'
+import cron     from 'node-cron'
+
+import Booking  from '../modules/booking/booking.model.js'
+import Center   from '../modules/center/center.model.js'
+import { sendBookingAutoCancelledEmail } from '../shared/email/email.service.js'
+import { sendPushToUser } from '../modules/push/push.service.js'
 import { BOOKING_STATUS } from '../constants/paymentStatus.js'
 
 const STALE_HOURS    = 24
@@ -15,43 +18,17 @@ const STATUSES_TO_CANCEL = [
 const toDateTime = (dateStr, timeStr) =>
   new Date(`${dateStr}T${timeStr}:00`)
 
-const buildCancelEmail = (memberName, booking) => {
-  const facilityName  = booking.facilityId?.name ?? 'your facility'
-  const slotDateTime  = toDateTime(booking.date, booking.startTime)
-  const formattedDate = slotDateTime.toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  })
-
-  return `
-    <!DOCTYPE html>
-    <html>
-      <body style="margin:0;padding:0;background:#f5f5fa;font-family:-apple-system,Segoe UI,sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px;">
-          <tr><td align="center">
-            <table width="600" cellpadding="0" cellspacing="0"
-              style="background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(0,0,0,0.06);">
-              <tr><td style="background:#ef4444;padding:24px 32px;">
-                <h1 style="margin:0;color:#fff;font-size:22px;font-weight:700;">Booking Cancelled</h1>
-              </td></tr>
-              <tr><td style="padding:32px;color:#1a1a2e;line-height:1.6;font-size:14px;">
-                <p>Hi <strong>${memberName}</strong>,</p>
-                <p>Your booking for <strong>${facilityName}</strong> on
-                   <strong>${formattedDate} at ${booking.startTime}</strong>
-                   has been cancelled because it remained unpaid for over ${STALE_HOURS} hours.</p>
-                <p>If you still want this slot, please book again and complete payment promptly.</p>
-                <p style="margin-top:32px;color:#999;font-size:12px;border-top:1px solid #f0f0f0;padding-top:16px;">
-                  — RecCenter Team
-                </p>
-              </td></tr>
-            </table>
-          </td></tr>
-        </table>
-      </body>
-    </html>
-  `
+const centerCache = new Map()
+const getTenant = async (centerId) => {
+  const key = String(centerId)
+  if (centerCache.has(key)) return centerCache.get(key)
+  const c = await Center.findById(centerId).lean().catch(() => null)
+  centerCache.set(key, c)
+  return c
 }
 
 const runAutoCancelJob = async () => {
+  centerCache.clear()
   const cutoffDate = new Date(Date.now() - STALE_HOURS * 60 * 60 * 1000)
 
   try {
@@ -60,7 +37,7 @@ const runAutoCancelJob = async () => {
       createdAt: { $lt: cutoffDate },
     })
     .populate('facilityId', 'name')
-    .populate('memberId',   'name email')
+    .populate('memberId',   'name email notificationPrefs')
     .lean()
 
     if (!candidates.length) return
@@ -84,16 +61,28 @@ const runAutoCancelJob = async () => {
         })
 
         const member = booking.memberId
+        const tenant = await getTenant(booking.centerId)
+
         if (member?.email) {
           try {
-            await sendEmail({
-              to     : member.email,
-              subject: 'Your unpaid booking has been cancelled — RecCenter',
-              html   : buildCancelEmail(member.name ?? 'Member', booking),
+            await sendBookingAutoCancelledEmail({
+              to        : member.email,
+              memberName: member.name ?? 'Member',
+              booking,
+              tenant,
             })
           } catch (emailErr) {
             console.warn(`[AutoCancel] Email failed for booking ${booking._id}:`, emailErr.message)
           }
+        }
+
+        if (member?._id && member?.notificationPrefs?.inApp !== false) {
+          sendPushToUser(member._id, {
+            title: 'Booking Cancelled',
+            body : `Your ${booking.facilityId?.name ?? 'booking'} was auto-cancelled — payment not received`,
+            url  : '/member/book',
+            tag  : `autocancel-${booking._id}`,
+          }).catch(() => {})
         }
 
         return booking._id
@@ -109,5 +98,9 @@ const runAutoCancelJob = async () => {
   }
 }
 
-cron.schedule(CRON_SCHEDULE, runAutoCancelJob, { timezone: NEPAL_TZ })
-console.log('[AutoCancel] Cron job registered — runs hourly (NPT), cancels bookings unpaid for 24+ hours')
+const start = () => {
+  cron.schedule(CRON_SCHEDULE, runAutoCancelJob, { timezone: NEPAL_TZ })
+  console.log('[AutoCancel] Cron job registered — runs hourly (NPT), cancels bookings unpaid for 24+ hours')
+}
+
+export default { start, runOnce: runAutoCancelJob }

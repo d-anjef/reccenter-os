@@ -111,7 +111,6 @@ const buildStaffRoleList = (enabledFacilities) => {
 }
 
 // ─── Auto-generate staff accounts ────────────────────────────────────────────
-// ─── Auto-generate staff accounts ────────────────────────────────────────────
 const generateStaffAccounts = async (center, slug, plainPassword) => {
   console.log('🔧 generateStaffAccounts START')
   console.log('   centerId         :', center._id)
@@ -124,32 +123,29 @@ const generateStaffAccounts = async (center, slug, plainPassword) => {
   console.log(`📋 Will attempt to create ${staffRoles.length} staff account(s)`)
 
   for (const [index, staffRole] of staffRoles.entries()) {
-    
+
     const email    = `${staffRole.prefix}@${slug}.reccenteros.xyz`
     const username = `${staffRole.prefix}_${slug}`.toLowerCase().slice(0, 40)
 
     console.log(`\n[${index + 1}/${staffRoles.length}] Processing: ${username} | ${email}`)
 
     try {
-      // ── Check email already exists for this center ──────────
       const existingByEmail = await User.findOne({ email, centerId: center._id })
       if (existingByEmail) {
         console.log(`   ⚠️  Email already exists — skipping`)
         continue
       }
 
-      // ── Check username already exists for this center ───────
       const existingByUsername = await User.findOne({ username, centerId: center._id })
       if (existingByUsername) {
         console.log(`   ⚠️  Username already exists — skipping`)
         continue
       }
 
-      // ── Create the staff user ────────────────────────────────
       const newUser = await User.create({
         name           : staffRole.displayName,
         email,
-        username,                    // ✅ FIX: always provide username
+        username,
         password       : plainPassword,
         role           : staffRole.role,
         centerId       : center._id,
@@ -170,7 +166,6 @@ const generateStaffAccounts = async (center, slug, plainPassword) => {
       })
 
     } catch (err) {
-      // ✅ Log error but continue — don't block other staff accounts
       console.error(`   ❌ Failed to create ${username}:`, err.message)
       if (err.code === 11000) {
         console.error(`   🔑 Duplicate key details:`, JSON.stringify(err.keyValue))
@@ -218,7 +213,6 @@ export const loginUser = async ({ email, password }, res) => {
   if (!user.isActive)         throw new ApiError(403, 'Account has been deactivated')
   if (!user.isEmailVerified)  throw new ApiError(403, 'Please verify your email first')
 
-  // Main platform login — only owners and superadmins
   if (![ROLES.SUPER_ADMIN, ROLES.OWNER].includes(user.role)) {
     throw new ApiError(403, 'Please login through your center portal')
   }
@@ -226,7 +220,6 @@ export const loginUser = async ({ email, password }, res) => {
   const isPasswordCorrect = await user.comparePassword(password)
   if (!isPasswordCorrect) throw new ApiError(401, 'Invalid credentials')
 
-  // 2FA
   if (user.twoFactor?.enabled) {
     const tempToken = generateAccessToken({ userId: user._id, requires2FA: true })
 
@@ -244,7 +237,7 @@ export const loginUser = async ({ email, password }, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedRefresh })
   res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken,refreshToken, user: user.toJSON() }
+  return { accessToken, refreshToken, user: user.toJSON() }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -273,7 +266,7 @@ export const refreshAccessToken = async (incomingRefreshToken, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedNew })
   res.cookie('refreshToken', newRefresh, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken,refreshToken: newRefresh }
+  return { accessToken, refreshToken: newRefresh }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -300,7 +293,12 @@ export const forgotPassword = async (email) => {
                     '/auth/reset-password?email=' +
                     encodeURIComponent(email) + '&otp=' + otpCode
 
-  await sendPasswordResetEmail(email, resetLink, user.name)
+  await sendPasswordResetEmail({
+    to      : email,
+    userName: user.name,
+    resetLink,
+    tenant  : null,
+  })
 
   return { message: 'If that email exists, a reset link has been sent' }
 }
@@ -391,7 +389,7 @@ export const handleGoogleOAuth = async (profile, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedRefresh })
   res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken,refreshToken, user: user.toJSON() }
+  return { accessToken, refreshToken, user: user.toJSON() }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -410,7 +408,14 @@ export const registerCompany = async ({
   if (slugExists) throw new ApiError(409, 'Center name too similar to an existing center')
 
   const otpCode = await upsertOtp(email, 'company_verification')
-  await sendVerificationOtpEmail(email, otpCode, ownerName)
+
+  // Platform-level — no tenant branding
+  await sendVerificationOtpEmail({
+    to      : email,
+    userName: ownerName,
+    otpCode,
+    tenant  : null,
+  })
 
   return {
     message: 'Verification OTP sent. Please verify to complete registration.',
@@ -421,6 +426,7 @@ export const registerCompany = async ({
 // ─────────────────────────────────────────────────────────────
 // VERIFY COMPANY EMAIL
 // ─────────────────────────────────────────────────────────────
+
 export const verifyCompanyEmail = async ({
   email, otp, ownerName, companyName,
   password, phone, enabledFacilities, address, city,
@@ -458,23 +464,20 @@ export const verifyCompanyEmail = async ({
   })
 
   console.log('✅ Center created:', center._id)
-  
-// ── Step 2.5: Create Trial Subscription ──────────────────────────────────
-  
+
+  // ── Step 2.5: Create Trial Subscription ───────────────────────────────────
   try {
-  await createTrialSubscription(center._id)
-  console.log('✅ Trial subscription created for center:', center._id)
-} catch (err) {
-  console.error('⚠️  Failed to create trial subscription:', err.message)
-  // Non-critical — center already created, can backfill later
-}
+    await createTrialSubscription(center._id)
+    console.log('✅ Trial subscription created for center:', center._id)
+  } catch (err) {
+    console.error('⚠️  Failed to create trial subscription:', err.message)
+  }
 
   // ── Step 3: Create Owner User ──────────────────────────────────────────────
-  // Owner uses personal email — password hashed by pre-save hook
   const ownerUser = await User.create({
     name           : ownerName,
     email,
-    password,              // plain text — pre-save hook hashes it automatically
+    password,
     phone,
     role           : ROLES.OWNER,
     centerId       : center._id,
@@ -495,7 +498,6 @@ export const verifyCompanyEmail = async ({
   )
 
   // ── Step 5: Generate Staff Accounts ───────────────────────────────────────
-  // ✅ Staff get their OWN temp password — separate from owner's password
   const staffTempPassword = generateTempPassword()
 
   console.log('🔧 Starting staff generation...')
@@ -508,14 +510,14 @@ export const verifyCompanyEmail = async ({
     ...staffAccounts,
   ]
 
-  await sendStaffCredentialsEmail(email, {
-    companyName,
-    credentialsHtml:
-      buildCredentialsHtml(allAccounts) +
-      `<p><strong>Staff temporary password:</strong> <code>${staffTempPassword}</code></p>` +
-      `<p>Each staff member must change this password on first login.</p>` +
-      `<p>Your owner password remains the one you registered with.</p>`,
-  })
+  await sendStaffCredentialsEmail({
+  to             : email,
+  ownerName,
+  companyName,
+  credentialsHtml: buildCredentialsHtml(allAccounts),
+  tempPassword   : staffTempPassword,
+  tenant         : center,
+})
 
   return {
     message  : 'Company registered successfully. Credentials sent to your email.',
@@ -524,6 +526,7 @@ export const verifyCompanyEmail = async ({
     subdomain: `${slug}.reccenteros.xyz`,
   }
 }
+
 // ─────────────────────────────────────────────────────────────
 // RESEND OTP
 // ─────────────────────────────────────────────────────────────
@@ -539,7 +542,17 @@ export const resendOtp = async (email, type, centerId) => {
   }
 
   const otpCode = await upsertOtp(email, type)
-  await sendVerificationOtpEmail(email, otpCode, user?.name ?? 'User')
+
+  const tenant = centerId
+    ? await Center.findById(centerId).lean().catch(() => null)
+    : null
+
+  await sendVerificationOtpEmail({
+    to      : email,
+    userName: user?.name ?? 'User',
+    otpCode,
+    tenant,
+  })
 
   return { message: 'OTP resent successfully' }
 }
@@ -613,14 +626,14 @@ export const tenantRegisterMember = async ({
     phone,
     dateOfBirth,
     username         : username.toLowerCase(),
-    password,                              // ← User's own password (hashed by pre-save hook)
+    password,
     centerId,
     role             : ROLES.MEMBER,
     memberSince      : new Date(),
     isEmailVerified  : false,
     isApproved       : false,
     approvalStatus   : 'pending',
-    isFirstLogin     : false,              // ← Member set their own password, no force change
+    isFirstLogin     : false,
     notificationPrefs: {
       email   : notificationPrefs?.email    ?? true,
       sms     : notificationPrefs?.sms      ?? true,
@@ -630,7 +643,17 @@ export const tenantRegisterMember = async ({
   })
 
   const otpCode = await upsertOtp(email, 'email_verification')
-  await sendVerificationOtpEmail(email, otpCode, name)
+
+  const tenant = centerId
+    ? await Center.findById(centerId).lean().catch(() => null)
+    : null
+
+  await sendVerificationOtpEmail({
+    to      : email,
+    userName: name,
+    otpCode,
+    tenant,
+  })
 
   return {
     userId  : user._id,
@@ -702,7 +725,6 @@ export const approveMember = async (memberId, approvedBy, centerId) => {
     throw new ApiError(400, 'Member is already approved')
   }
 
-  // Generate QR code for check-ins
   const qrPayload  = buildMemberQrPayload(member._id.toString(), centerId.toString())
   const qrPublicId = 'qrcodes/' + centerId + '/' + member._id
   const qrCodeUrl  = await generateAndUploadQR(qrPayload, qrPublicId)
@@ -715,16 +737,15 @@ export const approveMember = async (memberId, approvedBy, centerId) => {
     qrCodeUrl,
   })
 
-  // Send approval email (no password — they already have one)
   try {
     const { sendMemberApprovedEmail } = await import('../../shared/email/email.service.js')
-    const center = await Center.findById(centerId).select('name slug')
+    const center = await Center.findById(centerId).lean()
 
-    await sendMemberApprovedEmail(member.email, {
-      name      : member.name,
+    await sendMemberApprovedEmail({
+      to        : member.email,
+      memberName: member.name,
       username  : member.username,
-      centerName: center?.name ?? 'the center',
-      loginUrl  : 'https://' + (center?.slug ?? '') + '.reccenteros.xyz/tenant-auth/login',
+      tenant    : center,
     })
   } catch { /* non-critical */ }
 
@@ -755,6 +776,7 @@ export const rejectMember = async (memberId, reason, rejectedBy, centerId) => {
 // ─────────────────────────────────────────────────────────────
 // REGENERATE STAFF (fix missing staff accounts)
 // ─────────────────────────────────────────────────────────────
+
 export const regenerateStaffAccounts = async (centerId) => {
   const center = await Center.findById(centerId)
   if (!center) throw new ApiError(404, 'Center not found')
@@ -765,7 +787,6 @@ export const regenerateStaffAccounts = async (centerId) => {
   })
   if (!owner) throw new ApiError(404, 'Owner not found')
 
-  // ✅ Generate a fresh temp password for newly created staff
   const tempPassword = `TempStaff${Date.now()}`
 
   console.log('🔧 Regenerating staff for center:', center.slug)
@@ -775,14 +796,14 @@ export const regenerateStaffAccounts = async (centerId) => {
     throw new ApiError(400, 'All staff accounts already exist — nothing to regenerate')
   }
 
-  // Email the new credentials to the owner
-  await sendStaffCredentialsEmail(owner.email, {
-    companyName    : center.name,
-    credentialsHtml:
-      buildCredentialsHtml(created) +
-      `<p><strong>Temporary password for new staff:</strong> <code>${tempPassword}</code></p>` +
-      `<p>Staff must change this on first login.</p>`,
-  })
+ await sendStaffCredentialsEmail({
+  to             : owner.email,
+  ownerName      : owner.name,
+  companyName    : center.name,
+  credentialsHtml: buildCredentialsHtml(created),
+  tempPassword,
+  tenant         : center,
+})
 
   return {
     message     : `${created.length} staff account(s) created. Credentials sent to owner email.`,

@@ -38,7 +38,20 @@ const hasCheckIn = async (bookingId) => {
   }
 }
 
+// ─── Tenant + grace-minutes cache (keyed by centerId) ─────────
+const centerCache = new Map()
+const getTenant = async (centerId) => {
+  const key = String(centerId)
+  if (centerCache.has(key)) return centerCache.get(key)
+  const c = await Center.findById(centerId).lean().catch(() => null)
+  centerCache.set(key, c)
+  return c
+}
+const getGraceMinutes = (tenant) =>
+  tenant?.bookingPolicy?.gracePeriodMinutes ?? DEFAULT_GRACE_MINUTES
+
 const runAutoNoShowJob = async () => {
+  centerCache.clear()
   const now           = new Date()
   const lookbackStart = new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000)
 
@@ -58,23 +71,14 @@ const runAutoNoShowJob = async () => {
 
     if (!candidates.length) return
 
-    const centerCache = new Map()
-    const getGraceMinutes = async (centerId) => {
-      const key = String(centerId)
-      if (centerCache.has(key)) return centerCache.get(key)
-      const center = await Center.findById(centerId).select('bookingPolicy.gracePeriodMinutes').lean()
-      const mins = center?.bookingPolicy?.gracePeriodMinutes ?? DEFAULT_GRACE_MINUTES
-      centerCache.set(key, mins)
-      return mins
-    }
-
     const toMark = []
     for (const candidate of candidates) {
       const slotStart = toDateTime(candidate.date, candidate.startTime)
       if (slotStart < lookbackStart) continue
       if (slotStart > now)           continue
 
-      const graceMins  = await getGraceMinutes(candidate.centerId)
+      const tenant     = await getTenant(candidate.centerId)
+      const graceMins  = getGraceMinutes(tenant)
       const cutoffTime = new Date(slotStart.getTime() + graceMins * 60 * 1000)
 
       if (now < cutoffTime) continue
@@ -82,7 +86,7 @@ const runAutoNoShowJob = async () => {
       const checkedIn = await hasCheckIn(candidate._id)
       if (checkedIn) continue
 
-      toMark.push(candidate)
+      toMark.push({ candidate, tenant })
     }
 
     if (!toMark.length) return
@@ -90,7 +94,7 @@ const runAutoNoShowJob = async () => {
     console.log(`[AutoNoShow] Marking ${toMark.length} booking(s) as no-show`)
 
     const results = await Promise.allSettled(
-      toMark.map(async (item) => {
+      toMark.map(async ({ candidate: item, tenant }) => {
         await Booking.findByIdAndUpdate(item._id, {
           status            : BOOKING_STATUS.NO_SHOW,
           noShowMarkedAt    : new Date(),
@@ -106,7 +110,12 @@ const runAutoNoShowJob = async () => {
 
         if (item.memberId?.email) {
           try {
-            await sendNoShowEmail(item.memberId.email, item.memberId.name ?? 'Member', item)
+            await sendNoShowEmail({
+              to        : item.memberId.email,
+              memberName: item.memberId.name ?? 'Member',
+              booking   : item,
+              tenant,
+            })
           } catch (emailErr) {
             console.warn(`[AutoNoShow] Email failed for ${item._id}:`, emailErr.message)
           }

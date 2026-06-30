@@ -26,7 +26,9 @@ import {
 } from './booking.policy.js'
 import { FACILITY_TYPES } from '../../constants/facilityTypes.js'
 import { trackFutsalGame, useFreeGame } from '../loyalty/loyalty.service.js'
-import { sendBookingNotification, sendMembershipNotification } from './booking.notification.js'
+import {
+  sendMembershipNotification,
+} from './booking.notification.js'
 import User from '../user/user.model.js'
 
 const MINUTES_PER_HOUR = 60
@@ -768,11 +770,30 @@ export const createBooking = async (bookingData) => {
     await mongoSession.commitTransaction()
 
     // Send notification ONLY if booking is confirmed (cash advance / free game)
-    if (result.booking && result.booking.status === BOOKING_STATUS.CONFIRMED) {
-      sendBookingNotification(result.booking).catch((err) =>
-        console.error('Notification failed:', err.message)
-      )
-    }
+    // Send notification ONLY if booking is already confirmed
+if (result.booking && result.booking.status === BOOKING_STATUS.CONFIRMED) {
+  const tenant = await Center.findById(result.booking.centerId)
+    .lean()
+    .catch(() => null)
+
+  const populatedBooking = await Booking.findById(result.booking._id)
+    .populate('facilityId', 'name')
+    .populate('memberId', 'name email')
+    .lean()
+
+  const { sendBookingConfirmationEmail } = await import(
+    '../../shared/email/email.service.js'
+  )
+
+  sendBookingConfirmationEmail({
+    to: populatedBooking.memberId?.email,
+    memberName: populatedBooking.memberId?.name,
+    booking: populatedBooking,
+    tenant,
+  }).catch((err) =>
+    console.warn('[Email] Booking confirmation failed:', err.message)
+  )
+}
 
     return result
   } catch (error) {
@@ -856,7 +877,27 @@ export const confirmPayment = async (bookingId, staffId) => {
   }
 
   // Notify member
-  sendBookingNotification(booking, payment).catch(() => {})
+const tenant = await Center.findById(booking.centerId)
+  .lean()
+  .catch(() => null)
+
+const populatedBooking = await Booking.findById(booking._id)
+  .populate('facilityId', 'name')
+  .populate('memberId', 'name email')
+  .lean()
+
+const { sendBookingConfirmationEmail } = await import(
+  '../../shared/email/email.service.js'
+)
+
+sendBookingConfirmationEmail({
+  to: populatedBooking.memberId?.email,
+  memberName: populatedBooking.memberId?.name,
+  booking: populatedBooking,
+  tenant,
+}).catch((err) =>
+  console.warn('[Email] Booking confirmation failed:', err.message)
+)
 
   return { booking, payment }
 }
@@ -894,7 +935,35 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
   }
 
   // Send notification
-  sendBookingNotification(booking).catch(() => {})
+  const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+
+const populatedBooking = await Booking.findById(booking._id)
+  .populate('facilityId', 'name')
+  .populate('memberId', 'name email')
+  .lean()
+
+const { sendBookingConfirmationEmail } = await import(
+  '../../shared/email/email.service.js'
+)
+
+sendBookingConfirmationEmail({
+  to: populatedBooking.memberId?.email,
+  memberName: populatedBooking.memberId?.name,
+  booking: populatedBooking,
+  tenant,
+}).catch((err) =>
+  console.warn('[Email] Booking confirmation failed:', err.message)
+
+)
+
+sendBookingConfirmedPaymentDueEmail({
+  to: populatedBooking.memberId?.email,
+  memberName: populatedBooking.memberId?.name,
+  booking: populatedBooking,
+  tenant,
+}).catch((err) =>
+  console.warn('[Email] Booking payment-due email failed:', err.message)
+)
 
   return booking
 }
@@ -1090,13 +1159,12 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason,
     )
   }
 
-  if (isMemberCancel && slotBased.includes(booking.bookingType) && booking.status !== BOOKING_STATUS.TENTATIVE) {
-    const scoreEvent = options.isEmergency
-      ? 'CANCELLED_EMERGENCY'
-      : classifyCancellationTiming(booking)
-      adjustScore(booking.memberId, 'COMPLETED_BOOKING').catch(() => {})
-    adjustScore(booking.memberId, scoreEvent).catch(() => {})
-  }
+ if (isMemberCancel && slotBased.includes(booking.bookingType) && booking.status !== BOOKING_STATUS.TENTATIVE) {
+  const scoreEvent = options.isEmergency
+    ? 'CANCELLED_EMERGENCY'
+    : classifyCancellationTiming(booking)
+  adjustScore(booking.memberId, scoreEvent).catch(() => {})
+}
 
   return booking
 }
@@ -1170,6 +1238,7 @@ if (slotTypes.includes(booking.bookingType) && booking.status === BOOKING_STATUS
     endTime   : booking.endTime,
   }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
 }
+
 
   return booking
 }
@@ -1426,8 +1495,32 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
   }
 
   // Send notification
-  sendBookingNotification(booking, null, { paymentStillDue: true })
-    .catch((err) => console.error('Notification failed:', err.message))
+  const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+
+const populatedBooking = await Booking.findById(booking._id)
+  .populate('facilityId', 'name')
+  .populate('memberId', 'name email')
+  .lean()
+
+const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
+
+sendBookingConfirmedPaymentDueEmail({
+  to        : populatedBooking.memberId?.email,
+  memberName: populatedBooking.memberId?.name,
+  booking   : populatedBooking,
+  tenant,
+}).catch((err) =>
+  console.warn('[Email] Payment-due email failed:', err.message)
+)
+
+sendBookingConfirmationEmail({
+  to: populatedBooking.memberId?.email,
+  memberName: populatedBooking.memberId?.name,
+  booking: populatedBooking,
+  tenant,
+}).catch((err) =>
+  console.warn('[Email] Booking confirm failed:', err.message)
+)
 
   return { booking }
 }
