@@ -85,57 +85,55 @@ useEffect(() => {
 }, [])
 
   // ── Login ──
-  const login = useCallback((userData, accessToken) => {
-    localStorage.setItem('accessToken', accessToken)
-    localStorage.setItem('user', JSON.stringify(userData))
-    axiosInstance.defaults.headers.common.Authorization = `Bearer ${accessToken}`
-    persistTenant(userData)
-    setUser(userData)
-  }, [])
+  const login = useCallback((userData, accessToken, refreshToken) => {
+  localStorage.setItem('accessToken', accessToken)
+  if (refreshToken) {
+    localStorage.setItem('refreshToken', refreshToken)
+  }
+  localStorage.setItem('user', JSON.stringify(userData))
+  axiosInstance.defaults.headers.common.Authorization = `Bearer ${accessToken}`
+  persistTenant(userData)
+  setUser(userData)
+}, [])
 
   // ── Logout ──
 
   const logout = useCallback(async () => {
-    const userRole   = user?.role
-    const tenantSlug = sessionStorage.getItem('tenantSlug')
-                    ?? localStorage.getItem('tenantSlug')
-                    ?? extractTenantSlug(user)
+  const userRole   = user?.role
+  const tenantSlug = sessionStorage.getItem('tenantSlug')
+                  ?? localStorage.getItem('tenantSlug')
+                  ?? extractTenantSlug(user)
 
-    try {
-      await axiosInstance.post('/auth/logout')
-    } catch { /* ignore */ }
-    finally {
-      localStorage.removeItem('accessToken')
-      localStorage.removeItem('user')
-      delete axiosInstance.defaults.headers.common.Authorization
-      setUser(null)
+  try {
+    await axiosInstance.post('/auth/logout')
+  } catch { /* ignore */ }
+  finally {
+    localStorage.removeItem('accessToken')
+    localStorage.removeItem('refreshToken')      
+    localStorage.removeItem('user')
+    delete axiosInstance.defaults.headers.common.Authorization
+    setUser(null)
 
-      if (userRole === 'staff' || userRole === 'member') {
-        // Staff and Members keep their tenant context intact
-        if (tenantSlug) {
-          sessionStorage.setItem('tenantSlug', tenantSlug)
-          localStorage.setItem('tenantSlug', tenantSlug)
-        }
-        
-        const target = tenantSlug ? `/?tenant=${tenantSlug}` : '/'
-        window.location.href = target
+    if (userRole === 'staff' || userRole === 'member') {
+      if (tenantSlug) {
+        sessionStorage.setItem('tenantSlug', tenantSlug)
+        localStorage.setItem('tenantSlug', tenantSlug)
+      }
+      const target = tenantSlug ? `/?tenant=${tenantSlug}` : '/'
+      window.location.href = target
+    } else {
+      sessionStorage.removeItem('tenantSlug')
+      localStorage.removeItem('tenantSlug')
+
+      const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      if (isLocal) {
+        window.location.href = 'http://localhost:3001/'
       } else {
-        // Super Admins and Owners must COMPLETELY wipe out tenant context on logout
-        sessionStorage.removeItem('tenantSlug')
-        localStorage.removeItem('tenantSlug')
-
-        // Detect if we are running in local development or production
-        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        
-        // Force them directly onto the main application domains
-        if (isLocal) {
-          window.location.href = 'http://localhost:3001/'
-        } else {
-          window.location.href = 'https://reccenteros.xyz/'
-        }
+        window.location.href = 'https://reccenteros.xyz/'
       }
     }
-  }, [user])
+  }
+}, [user])
 
   // ── Update user (partial) ──
   const updateUser = useCallback((updatedData) => {

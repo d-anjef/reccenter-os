@@ -18,6 +18,7 @@ import {
 } from '../components/AuthFormElements'
 import { MailIcon, LockIcon, GoogleIcon } from '../components/AuthIcons'
 import '../auth.styles.css'
+import { refreshToken } from '../../../../../server/modules/auth/auth.controller'
 
 const schema = yup.object({
   email   : yup.string().email('Enter a valid email').required('Email is required'),
@@ -52,7 +53,7 @@ const Login = () => {
         return
       }
 
-      login(user, accessToken)
+      login(user, accessToken, refreshToken)
       toast.success('Welcome back, ' + user.name.split(' ')[0] + '!')
 
       const redirectMap = {

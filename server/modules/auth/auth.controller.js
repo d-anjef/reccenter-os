@@ -32,7 +32,11 @@ export const verifyCompanyEmail = asyncHandler(async (req, res) => {
 })
 
 export const refreshToken = asyncHandler(async (req, res) => {
-  const result = await authService.refreshAccessToken(req.cookies?.refreshToken, res)
+  const refreshTokenValue = req.cookies?.refreshToken
+    ?? req.headers['x-refresh-token']
+    ?? req.body?.refreshToken
+
+  const result = await authService.refreshAccessToken(refreshTokenValue, res)
   res.status(200).json(new ApiResponse(200, 'Token refreshed', result))
 })
 

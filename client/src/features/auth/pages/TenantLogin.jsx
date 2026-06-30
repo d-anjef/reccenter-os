@@ -16,6 +16,7 @@ import {
 import { UserIcon, LockIcon } from '../components/AuthIcons'
 import '../auth.styles.css'
 import '../tenant.auth.styles.css'
+import { refreshToken } from '../../../../../server/modules/auth/auth.controller'
 
 const schema = yup.object({
   identifier: yup.string().required('Email, username or phone is required'),
@@ -43,7 +44,7 @@ const TenantLogin = () => {
       const response = await tenantLoginApi(data)
       const { accessToken, user } = response.data.data
 
-      login(user, accessToken)
+      login(user, accessToken, refreshToken)
       toast.success('Welcome back, ' + user.name.split(' ')[0] + '!')
 
       const redirectMap = {

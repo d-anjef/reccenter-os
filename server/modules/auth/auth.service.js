@@ -244,7 +244,7 @@ export const loginUser = async ({ email, password }, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedRefresh })
   res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken, user: user.toJSON() }
+  return { accessToken,refreshToken, user: user.toJSON() }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -273,7 +273,7 @@ export const refreshAccessToken = async (incomingRefreshToken, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedNew })
   res.cookie('refreshToken', newRefresh, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken }
+  return { accessToken,refreshToken: newRefresh }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -391,7 +391,7 @@ export const handleGoogleOAuth = async (profile, res) => {
   await User.updateOne({ _id: user._id }, { refreshTokenHash: hashedRefresh })
   res.cookie('refreshToken', refreshToken, REFRESH_COOKIE_OPTIONS)
 
-  return { accessToken, user: user.toJSON() }
+  return { accessToken,refreshToken, user: user.toJSON() }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -584,6 +584,7 @@ export const tenantLogin = async ({ identifier, password }, centerId, res) => {
 
   return {
     accessToken,
+    refreshToken,
     user        : user.toJSON(),
     isFirstLogin: user.isFirstLogin,
   }
