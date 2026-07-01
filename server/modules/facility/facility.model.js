@@ -22,15 +22,43 @@ const ticketPricingSchema = new mongoose.Schema(
   { _id: false }
 )
 
+// ⭐ NEW — Time tier (shared across sides)
+const timeTierSchema = new mongoose.Schema(
+  {
+    label: { type: String, required: true, trim: true },
+    from : { type: String, required: true },  // "HH:MM"
+    to   : { type: String, required: true },  // "HH:MM"
+  },
+  { _id: false }
+)
+
+const sideTierPriceSchema = new mongoose.Schema(
+  {
+    tierLabel: { type: String, required: true, trim: true },
+    price    : { type: Number, required: true, min: 0 },
+  },
+  { _id: false }
+)
+
+const sideSchema = new mongoose.Schema(
+  {
+    label      : { type: String, required: true, trim: true },
+    price      : { type: Number, default: null, min: 0 },  
+    tierPrices : { type: [sideTierPriceSchema], default: [] },
+  },
+  { _id: true }
+)
+
 const facilitySchema = new mongoose.Schema(
   {
     centerId: { type: mongoose.Schema.Types.ObjectId, ref: 'Center', required: true },
     name    : { type: String, required: true, trim: true },
     type    : { type: String, enum: ALL_FACILITY_TYPES, required: true },
+    sport   : { type: String, trim: true, default: null }, 
     description: { type: String, trim: true, default: '' },
     images  : { type: [String], default: [] },
     isActive: { type: Boolean, default: true },
-    capacity: { type: Number, required: true, min: 1 },
+    capacity: { type: Number, required: true, min: 1, default: 1 },
 
     operatingHoursOverride: {
       open : { type: String, default: null },
@@ -44,6 +72,11 @@ const facilitySchema = new mongoose.Schema(
     dayPassPrice          : { type: Number, default: null },
     ticketPricing         : { type: [ticketPricingSchema], default: [] },
     sessionDurationMinutes: { type: Number, default: 60 },
+
+    timeTiers: { type: [timeTierSchema], default: [] },
+    sides    : { type: [sideSchema],    default: [] },
+
+    sides: { type: [sideSchema], default: [] },  
 
     classConfig: {
       defaultCapacity      : { type: Number, default: 20  },

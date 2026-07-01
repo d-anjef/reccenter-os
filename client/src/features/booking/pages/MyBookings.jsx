@@ -348,15 +348,26 @@ const MyBookings = () => {
                           style={{ animationDelay: `${Math.min(i * 25, 250)}ms` }}
                         >
                           <td>
-                            <div className="bk-facility-cell">
-                              <div className="bk-facility-icon">
-                                <Icon />
-                              </div>
-                              <div className="bk-facility-name">
-                                {b.facilityId?.name ?? 'N/A'}
-                              </div>
-                            </div>
-                          </td>
+  <div className="bk-facility-cell">
+    <div className="bk-facility-icon">
+      <Icon />
+    </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div className="bk-facility-name">
+        {b.facilityId?.name ?? 'N/A'}
+      </div>
+      {(b.facilityId?.sport || b.sideLabel) && (
+        <div style={{
+          fontSize  : 11,
+          color     : 'var(--bk-text-3)',
+          fontWeight: 500,
+        }}>
+          {[b.facilityId?.sport, b.sideLabel].filter(Boolean).join(' · ')}
+        </div>
+      )}
+    </div>
+  </div>
+</td>
 
                           <td>
                             <span className={`bk-type-pill${recur ? ' recurring' : ''}`}>

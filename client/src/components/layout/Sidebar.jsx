@@ -39,6 +39,7 @@ const ROLE_NAV = {
     { section: 'Operations', items: [
       { to: '/owner/approvals',           icon: <CheckSquareIcon />, label: 'Approvals'       },
       { to: '/owner/facilities',          icon: <GridIcon />,        label: 'Facilities'      },
+      { to: '/owner/bookings', icon: <ListIcon />, label: 'Bookings' },
       { to: '/owner/members',             icon: <UsersIcon />,       label: 'Members'         },
       { to: '/owner/trainers',            icon: <ActivityIcon />,    label: 'Trainers'        },
       { to: '/owner/events',              icon: <CalendarIcon />,    label: 'Events'          },

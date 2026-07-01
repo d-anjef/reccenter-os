@@ -1,4 +1,5 @@
 import { useState, useEffect }            from 'react'
+
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import toast                              from 'react-hot-toast'
 import DashboardShell                     from '../../../components/layout/DashboardShell'
@@ -8,6 +9,7 @@ import {
   ArrowLeftIcon, CopyIcon, CheckIcon,
   UploadIcon, InfoIcon,
 } from '../components/PaymentIcons'
+import PaymentWindowTimer from '../components/PaymentWindowTimer'
 import '../payment.styles.css'
 
 const KHALTI_PURPLE = '#5C2D91'
@@ -21,6 +23,7 @@ const KhaltiPayment = () => {
   const [payTo,      setPayTo]      = useState(ctx.payTo       || null)
   const [refNote,    setRefNote]    = useState(ctx.referenceNote || '')
   const [amount]                    = useState(ctx.amount      || 0)
+  const [windowExpiresAt, setWindowExpiresAt] = useState(ctx.paymentWindowExpiresAt || null)
 
   const [initing,   setIniting]   = useState(!ctx.paymentId)
   const [uploading, setUploading] = useState(false)
@@ -46,11 +49,12 @@ const KhaltiPayment = () => {
       method       : 'khalti',
     })
       .then((res) => {
-        const d = res.data?.data
-        setPaymentId(d.paymentId)
-        setPayTo(d.payTo)
-        setRefNote(d.referenceNote)
-      })
+  const d = res.data?.data
+  setPaymentId(d.paymentId)
+  setPayTo(d.payTo)
+  setRefNote(d.referenceNote)
+  if (d.paymentWindowExpiresAt) setWindowExpiresAt(d.paymentWindowExpiresAt)
+})
       .catch((err) => {
         showApiError(err, 'Could not initiate Khalti payment')
         navigate(-1)
@@ -109,6 +113,11 @@ const KhaltiPayment = () => {
     )
   }
 
+  const handleExpire = () => {
+  toast.error('Payment window expired. Booking cancelled.')
+  setTimeout(() => navigate('/member/bookings'), 2000)
+}
+
   return (
     <DashboardShell>
       <div className="pay-root">
@@ -116,6 +125,12 @@ const KhaltiPayment = () => {
 
           {/* ── Header ── */}
           <div className="bt-header">
+            {windowExpiresAt && (
+  <PaymentWindowTimer
+    expiresAt={windowExpiresAt}
+    onExpire={handleExpire}
+  />
+)}
             <div>
               <Link to="/member/bookings" className="bt-back">
                 <ArrowLeftIcon />

@@ -8,6 +8,7 @@ import {
   ArrowLeftIcon, CopyIcon, CheckIcon,
   UploadIcon, InfoIcon,
 } from '../components/PaymentIcons'
+import PaymentWindowTimer from '../components/PaymentWindowTimer'
 import '../payment.styles.css'
 
 // ─── eSewa brand colors (used inline — not in design system) ──
@@ -22,6 +23,7 @@ const EsewaQRPayment = () => {
   const [payTo,      setPayTo]      = useState(ctx.payTo       || null)
   const [refNote,    setRefNote]    = useState(ctx.referenceNote || '')
   const [amount]                    = useState(ctx.amount      || 0)
+  const [windowExpiresAt, setWindowExpiresAt] = useState(ctx.paymentWindowExpiresAt || null)
 
   const [initing,   setIniting]   = useState(!ctx.paymentId)
   const [uploading, setUploading] = useState(false)
@@ -48,11 +50,12 @@ const EsewaQRPayment = () => {
       method       : 'esewa',
     })
       .then((res) => {
-        const d = res.data?.data
-        setPaymentId(d.paymentId)
-        setPayTo(d.payTo)
-        setRefNote(d.referenceNote)
-      })
+  const d = res.data?.data
+  setPaymentId(d.paymentId)
+  setPayTo(d.payTo)
+  setRefNote(d.referenceNote)
+  if (d.paymentWindowExpiresAt) setWindowExpiresAt(d.paymentWindowExpiresAt)
+})
       .catch((err) => {
         showApiError(err, 'Could not initiate eSewa payment')
         navigate(-1)
@@ -111,6 +114,11 @@ const EsewaQRPayment = () => {
     )
   }
 
+  const handleExpire = () => {
+  toast.error('Payment window expired. Booking cancelled.')
+  setTimeout(() => navigate('/member/bookings'), 2000)
+}
+
   return (
     <DashboardShell>
       <div className="pay-root">
@@ -118,6 +126,12 @@ const EsewaQRPayment = () => {
 
           {/* ── Header ── */}
           <div className="bt-header">
+            {windowExpiresAt && (
+  <PaymentWindowTimer
+    expiresAt={windowExpiresAt}
+    onExpire={handleExpire}
+  />
+)}
             <div>
               <Link to="/member/bookings" className="bt-back">
                 <ArrowLeftIcon />

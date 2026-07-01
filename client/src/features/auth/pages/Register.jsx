@@ -21,7 +21,7 @@ import {
 import '../auth.styles.css'
 
 const FACILITIES = [
-  { id: 'futsal',   icon: '⚽', name: 'Futsal'   },
+  { id: 'futsal',   icon: '⚽', name: 'Courts'   },
   { id: 'gym',      icon: '🏋️', name: 'Gym'      },
   { id: 'swimming', icon: '🏊', name: 'Swimming' },
   { id: 'cardio',   icon: '🏃', name: 'Cardio'   },

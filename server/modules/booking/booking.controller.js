@@ -131,3 +131,50 @@ export const cancelBookingWithOptions = asyncHandler(async (req, res) => {
   )
   res.status(200).json(new ApiResponse(200, 'Booking cancelled', booking))
 })
+
+export const previewRecurring = asyncHandler(async (req, res) => {
+  const result = await bookingService.previewRecurringBooking({
+    ...req.body,
+    centerId: resolveCenterId(req),
+    memberId: req.user._id,
+  })
+  res.status(200).json(new ApiResponse(200, 'Preview generated', result))
+})
+
+export const cancelRecurringSession = asyncHandler(async (req, res) => {
+  const result = await bookingService.cancelRecurringSession(
+    req.params.parentId,
+    req.params.sessionId,
+    resolveCenterId(req),
+    req.user
+  )
+  res.status(200).json(new ApiResponse(200, 'Session cancelled', result))
+})
+
+export const getRecurringSessions = asyncHandler(async (req, res) => {
+  const result = await bookingService.getRecurringSessions(
+    req.params.parentId,
+    resolveCenterId(req),
+    req.user
+  )
+  res.status(200).json(new ApiResponse(200, 'Sessions retrieved', result))
+})
+
+export const cancelRecurringSeries = asyncHandler(async (req, res) => {
+  const result = await bookingService.cancelRecurringSeries(
+    req.params.parentId,
+    resolveCenterId(req),
+    req.user,
+    { reason: req.body.reason }
+  )
+  res.status(200).json(new ApiResponse(200, 'Recurring series cancelled', result))
+})
+
+export const getRecurringCancelPreview = asyncHandler(async (req, res) => {
+  const result = await bookingService.getRecurringSeriesCancelPreview(
+    req.params.parentId,
+    resolveCenterId(req),
+    req.user
+  )
+  res.status(200).json(new ApiResponse(200, 'Cancel preview retrieved', result))
+})

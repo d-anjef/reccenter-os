@@ -294,19 +294,31 @@ export const initiateBankTransfer = async ({
     status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
   })
 
-  if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+  let paymentWindowExpiresAt = null
+
+if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+  const booking = await Booking.findById(referenceId).lean()
+  if (booking) {
+    const { calculatePaymentWindowMinutes } = await import('../booking/booking.policy.js')
+    const centerDoc = await Center.findById(centerId).lean()
+    const windowMins = calculatePaymentWindowMinutes(booking.date, booking.startTime, centerDoc)
+    paymentWindowExpiresAt = new Date(Date.now() + windowMins * 60 * 1000)
+
     await Booking.findByIdAndUpdate(referenceId, {
       paymentId: payment._id,
       status   : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+      paymentWindowExpiresAt,
     })
   }
+}
 
-  return {
-    paymentId    : payment._id,
-    bankAccounts,
-    amount,
-    referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
-  }
+return {
+  paymentId    : payment._id,
+  bankAccounts,
+  amount,
+  referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
+  paymentWindowExpiresAt,
+}
 }
 
 export const uploadBankTransferProof = async ({
@@ -328,6 +340,12 @@ export const uploadBankTransferProof = async ({
   payment.bankReferenceNumber = referenceNumber
   payment.bankTransferNotes   = notes ?? ''
   payment.status              = PAYMENT_STATUS.PENDING_BANK_VERIFICATION
+
+  await Booking.findOneAndUpdate(
+  { paymentId: payment._id },
+  { paymentWindowExpiresAt: null }
+).catch(() => {})
+
   await payment.save()
 
   return payment
@@ -513,19 +531,21 @@ export const initiateQRPayment = async ({
     status: { $in: [PAYMENT_STATUS.PENDING, PAYMENT_STATUS.PENDING_BANK_VERIFICATION] },
   })
 
-  if (existing) {
-    return {
-      paymentId    : existing._id,
-      method,
-      amount       : existing.amount,
-      referenceNote: 'PAY-' + String(existing._id).slice(-8).toUpperCase(),
-      payTo: {
-        number  : methodCfg.number,
-        qrImage : methodCfg.qrImage || null,
-        name    : methodCfg.name    || null,
-      },
-    }
+ if (existing) {
+  const booking = await Booking.findById(referenceId).select('paymentWindowExpiresAt').lean()
+  return {
+    paymentId    : existing._id,
+    method,
+    amount       : existing.amount,
+    referenceNote: 'PAY-' + String(existing._id).slice(-8).toUpperCase(),
+    paymentWindowExpiresAt: booking?.paymentWindowExpiresAt ?? null,
+    payTo: {
+      number  : methodCfg.number,
+      qrImage : methodCfg.qrImage || null,
+      name    : methodCfg.name    || null,
+    },
   }
+}
 
   // Create new only if none exists
   const vatAmount = calculateVat(amount)
@@ -536,24 +556,36 @@ export const initiateQRPayment = async ({
     status: PAYMENT_STATUS.PENDING_BANK_VERIFICATION,
   })
 
-  if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+  let paymentWindowExpiresAt = null
+
+if (['booking', 'ticket', 'daypass'].includes(referenceType)) {
+  const booking = await Booking.findById(referenceId).lean()
+  if (booking) {
+    const { calculatePaymentWindowMinutes } = await import('../booking/booking.policy.js')
+    const centerDoc = await Center.findById(centerId).lean()
+    const windowMins = calculatePaymentWindowMinutes(booking.date, booking.startTime, centerDoc)
+    paymentWindowExpiresAt = new Date(Date.now() + windowMins * 60 * 1000)
+
     await Booking.findByIdAndUpdate(referenceId, {
       paymentId: payment._id,
       status   : BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+      paymentWindowExpiresAt,
     })
   }
+}
 
-  return {
-    paymentId    : payment._id,
-    method,
-    amount,
-    referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
-    payTo: {
-      number  : methodCfg.number,
-      qrImage : methodCfg.qrImage || null,
-      name    : methodCfg.name    || null,
-    },
-  }
+return {
+  paymentId    : payment._id,
+  method,
+  amount,
+  referenceNote: 'PAY-' + String(payment._id).slice(-8).toUpperCase(),
+  paymentWindowExpiresAt,
+  payTo: {
+    number  : methodCfg.number,
+    qrImage : methodCfg.qrImage || null,
+    name    : methodCfg.name    || null,
+  },
+}
 }
 
 export const uploadQRProof = async ({
@@ -574,6 +606,12 @@ export const uploadQRProof = async ({
   payment.bankReferenceNumber = transactionId || null
   payment.bankTransferNotes   = notes         || ''
   payment.status              = PAYMENT_STATUS.PENDING_BANK_VERIFICATION
+
+  await Booking.findOneAndUpdate(
+  { paymentId: payment._id },
+  { paymentWindowExpiresAt: null }
+).catch(() => {})
+
   await payment.save()
 
   return payment

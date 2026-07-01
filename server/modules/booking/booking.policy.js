@@ -62,3 +62,22 @@ export const classifyCancellationTiming = (booking) => {
   if (hoursUntilSlot >= 1)  return 'CANCELLED_LATE'
   return 'CANCELLED_EMERGENCY'
 }
+
+const DEFAULT_PAYMENT_WINDOW_MINUTES = {
+  farFuture : 15,
+  nearFuture: 10,
+  sameDay   : 5,
+  immediate : 3,
+}
+
+export const calculatePaymentWindowMinutes = (slotDate, slotStartTime, center) => {
+  const config = center?.bookingPolicy?.paymentWindowMinutes ?? DEFAULT_PAYMENT_WINDOW_MINUTES
+
+  const slotMoment = new Date(`${slotDate}T${slotStartTime}:00`)
+  const hoursUntil = (slotMoment.getTime() - Date.now()) / (1000 * 60 * 60)
+
+  if (hoursUntil >= 24) return config.farFuture
+  if (hoursUntil >= 12) return config.nearFuture
+  if (hoursUntil >= 4)  return config.sameDay
+  return config.immediate
+}

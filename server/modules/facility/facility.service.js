@@ -141,11 +141,12 @@ export const updateFacility = async (facilityId, centerId, updates) => {
   }
 
   const allowedUpdates = [
-    'name', 'description', 'capacity', 'operatingHoursOverride',
-    'slotDurationMinutes', 'advanceBookingDays', 'cancellationHours',
-    'pricingTiers', 'dayPassPrice', 'ticketPricing', 'sessionDurationMinutes',
-    'classConfig', 'defaultInstructorId', 'isActive',
-  ]
+  'name', 'description', 'capacity', 'operatingHoursOverride',
+  'slotDurationMinutes', 'advanceBookingDays', 'cancellationHours',
+  'pricingTiers', 'dayPassPrice', 'ticketPricing', 'sessionDurationMinutes',
+  'classConfig', 'defaultInstructorId', 'isActive',
+  'sport', 'sides', 'timeTiers',
+]
 
   const filteredUpdates = Object.fromEntries(
     Object.entries(updates).filter(([key]) => allowedUpdates.includes(key))
@@ -360,4 +361,31 @@ export const getPublicFacility = async (facilityId, centerId) => {
 
   if (!facility) throw new ApiError(404, 'Facility not found')
   return facility
+}
+
+
+export const resolveSidePriceForSlot = (facility, side, startTime) => {
+  if (!side) return null
+
+  // Matrix pricing path
+  if (side.tierPrices && side.tierPrices.length > 0 && facility.timeTiers?.length) {
+    const startMins = timeToMinutes(startTime)
+    const matchedTier = facility.timeTiers.find((t) => {
+      const fromMins = timeToMinutes(t.from)
+      const toMins   = timeToMinutes(t.to)
+      return startMins >= fromMins && startMins < toMins
+    })
+
+    if (!matchedTier) return null  // no tier covers this time
+
+    const tierPrice = side.tierPrices.find((tp) => tp.tierLabel === matchedTier.label)
+    return tierPrice ? tierPrice.price : null
+  }
+
+  // Legacy flat price fallback
+  if (side.price !== null && side.price !== undefined) {
+    return side.price
+  }
+
+  return null
 }

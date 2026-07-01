@@ -2,7 +2,14 @@
 import { useParams, useNavigate, Link }      from 'react-router-dom'
 import toast                                 from 'react-hot-toast'
 import DashboardShell                        from '../../../components/layout/DashboardShell'
-import { getBookingApi, cancelBookingApi }   from '../services/booking.api'
+import {
+  getBookingApi,
+  cancelBookingApi,
+  getRecurringSessionsApi,
+  cancelRecurringSessionApi,
+  getRecurringCancelPreviewApi,
+  cancelRecurringSeriesApi,
+} from '../services/booking.api'
 import { showApiError }                      from '../../../utils/showApiError'
 import TeamConfirmationCard                  from '../components/TeamConfirmationCard'
 import {
@@ -57,6 +64,9 @@ const BookingDetails = () => {
   const [cancelling, setCancelling] = useState(false)
   const [showModal, setShowModal]   = useState(false)
   const [reason, setReason]         = useState('')
+  const [sessions, setSessions] = useState([])
+const [sessionsLoading, setSessionsLoading] = useState(false)
+const [cancellingSessionId, setCancellingSessionId] = useState(null)
 
   const fetchBooking = useCallback(async () => {
     setLoading(true)
@@ -71,6 +81,18 @@ const BookingDetails = () => {
     }
   }, [id, navigate])
 
+  useEffect(() => {
+  if (!booking?.isRecurring) return
+
+  setSessionsLoading(true)
+  getRecurringSessionsApi(booking._id)
+    .then((res) => {
+      setSessions(res.data?.data?.sessions ?? [])
+    })
+    .catch(() => setSessions([]))
+    .finally(() => setSessionsLoading(false))
+}, [booking?._id, booking?.isRecurring])
+
   useEffect(() => { fetchBooking() }, [fetchBooking])
 
   useEffect(() => {
@@ -80,6 +102,27 @@ const BookingDetails = () => {
     return () => window.removeEventListener('keydown', onKey)
   }, [showModal])
 
+
+const handleCancelSeries = async () => {
+  try {
+    const previewRes = await getRecurringCancelPreviewApi(booking._id)
+    const preview = previewRes.data?.data ?? {}
+
+    const msg = `Cancel entire recurring series?\n\n` +
+      `Played sessions: ${preview.playedSessions}\n` +
+      `Sessions to cancel: ${preview.futureCount}\n` +
+      `${preview.refundNote}\n\n` +
+      `This cannot be undone.`
+
+    if (!window.confirm(msg)) return
+
+    await cancelRecurringSeriesApi(booking._id, 'Series cancelled by member')
+    toast.success(`Series cancelled. ${preview.refundAmount > 0 ? `Refund of Rs ${preview.refundAmount} due.` : ''}`)
+    fetchBooking()
+  } catch (err) {
+    toast.error(err.response?.data?.message ?? 'Cancel failed')
+  }
+}
   const handleCancel = async () => {
     if (!reason.trim()) {
       toast.error('Please provide a cancellation reason')
@@ -108,6 +151,18 @@ const BookingDetails = () => {
       </DashboardShell>
     )
   }
+  const MiniStat = ({ label, value, color }) => (
+  <div style={{
+    background: '#fafafa',
+    border: '1px solid #e5e5e5',
+    borderRadius: 8,
+    padding: '8px 10px',
+    textAlign: 'center',
+  }}>
+    <div style={{ fontSize: 18, fontWeight: 800, color, lineHeight: 1 }}>{value}</div>
+    <div style={{ fontSize: 10, fontWeight: 700, color: '#737373', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: 4 }}>{label}</div>
+  </div>
+)
 
   if (!booking) {
     return (
@@ -201,6 +256,9 @@ const BookingDetails = () => {
                   }
                 />
                 <Row label="Facility" value={booking.facilityId?.name ?? 'N/A'} />
+                {booking.sideLabel && (  
+                  <Row label="Side" value={booking.sideLabel} />
+                   )}
                 {!isMembership && (
                   <>
                     <Row label="Date"  value={fmtDate(booking.date)} />
@@ -350,6 +408,137 @@ const BookingDetails = () => {
               <Row label="Reason"       value={booking.cancellationReason ?? 'No reason provided'} />
             </InfoCard>
           )}
+
+          {booking.isRecurring && (
+  <InfoCard title={`Sessions · ${sessions.length} total`} accent="bd-accent-purple">
+    {sessionsLoading ? (
+      <div style={{ padding: 16, textAlign: 'center', color: '#737373', fontSize: 13 }}>
+        Loading sessions…
+      </div>
+    ) : sessions.length === 0 ? (
+      <div style={{ padding: 16, textAlign: 'center', color: '#737373', fontSize: 13 }}>
+        No sessions generated yet.
+      </div>
+    ) : (
+      <>
+        {/* Summary strip */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
+          gap: 8,
+          marginBottom: 12,
+        }}>
+          <MiniStat label="Total" value={sessions.length} color="#0a0a0a" />
+          <MiniStat label="Completed" value={sessions.filter((s) => s.status === 'completed').length} color="#1d4ed8" />
+          <MiniStat label="Upcoming" value={sessions.filter((s) => ['confirmed', 'pending_cash'].includes(s.status) && new Date(s.date) >= new Date().setHours(0,0,0,0)).length} color="#15803d" />
+          <MiniStat label="Cancelled" value={sessions.filter((s) => s.status === 'cancelled').length} color="#991b1b" />
+        </div>
+
+        {/* Sessions list */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 400, overflowY: 'auto' }}>
+          {sessions.map((s, idx) => {
+            const isPaid   = s.remainingAmount === 0 && s.amountPaid > 0
+            const isPast   = new Date(`${s.date}T${s.startTime}:00`) < new Date()
+            const canCancel = ['confirmed', 'pending_cash'].includes(s.status) && !isPast
+
+            let bg, border, text
+            if (s.status === 'cancelled') { bg='#fef2f2'; border='#fca5a5'; text='#991b1b' }
+            else if (s.status === 'completed') { bg='#eff6ff'; border='#93c5fd'; text='#1d4ed8' }
+            else if (s.status === 'no_show') { bg='#fffbeb'; border='#fbbf24'; text='#92400e' }
+            else { bg='#f9fafb'; border='#e5e7eb'; text='#374151' }
+
+            return (
+              <div
+                key={s._id}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 12,
+                  padding: '10px 12px',
+                  background: bg,
+                  border: `1px solid ${border}`,
+                  borderRadius: 8,
+                }}
+              >
+                <div style={{
+                  width: 32, height: 32, flexShrink: 0,
+                  background: '#fff',
+                  borderRadius: 8,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 12, fontWeight: 700, color: '#0a0a0a',
+                  border: `1px solid ${border}`,
+                }}>
+                  {idx + 1}
+                </div>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#0a0a0a' }}>
+                    {new Date(s.date).toLocaleDateString('en-GB', {
+                      weekday: 'short', day: 'numeric', month: 'short',
+                    })}
+                    <span style={{ fontWeight: 500, color: '#737373', marginLeft: 6, fontFamily: 'monospace' }}>
+                      {s.startTime}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: text, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', marginTop: 2 }}>
+                    {s.status === 'cancelled' && '✕ Cancelled'}
+                    {s.status === 'completed' && '✓ Completed'}
+                    {s.status === 'no_show' && '⚠ No Show'}
+                    {['confirmed', 'pending_cash'].includes(s.status) && (
+                      isPaid ? '✓ Paid' : `Rs ${s.remainingAmount} due at venue`
+                    )}
+                  </div>
+                </div>
+
+                {canCancel && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelSession(s._id)}
+                    disabled={cancellingSessionId === s._id}
+                    style={{
+                      padding: '5px 10px',
+                      background: 'transparent',
+                      color: '#dc2626',
+                      border: '1px solid #fca5a5',
+                      borderRadius: 6,
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: cancellingSessionId === s._id ? 'not-allowed' : 'pointer',
+                      fontFamily: 'inherit',
+                    }}
+                  >
+                    {cancellingSessionId === s._id ? '…' : 'Cancel'}
+                  </button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Cancel entire series button */}
+        {sessions.some((s) => ['confirmed', 'pending_cash'].includes(s.status)) && (
+          <button
+            type="button"
+            onClick={handleCancelSeries}
+            style={{
+              marginTop: 16,
+              width: '100%',
+              padding: '11px 16px',
+              background: '#fff',
+              color: '#dc2626',
+              border: '1.5px solid #fca5a5',
+              borderRadius: 8,
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+            }}
+          >
+            Cancel Entire Series
+          </button>
+        )}
+      </>
+    )}
+  </InfoCard>
+)}
 
         </div>
       </div>

@@ -65,3 +65,19 @@ export const removeTeamResponseApi = (confirmationId, responseId) =>
 
 export const deactivateTeamConfirmationApi = (confirmationId) =>
   axiosInstance.delete(`/team-confirmation/${confirmationId}`)
+
+
+export const previewRecurringApi = (payload) =>
+  axiosInstance.post('/bookings/recurring/preview', payload)
+
+export const getRecurringSessionsApi = (parentId) =>
+  axiosInstance.get(`/bookings/recurring/${parentId}/sessions`)
+
+export const cancelRecurringSessionApi = (parentId, sessionId) =>
+  axiosInstance.patch(`/bookings/recurring/${parentId}/sessions/${sessionId}/cancel`)
+
+export const getRecurringCancelPreviewApi = (parentId) =>
+  axiosInstance.get(`/bookings/recurring/${parentId}/cancel-preview`)
+
+export const cancelRecurringSeriesApi = (parentId, reason) =>
+  axiosInstance.patch(`/bookings/recurring/${parentId}/cancel-series`, { reason })

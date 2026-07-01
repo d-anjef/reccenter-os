@@ -129,7 +129,7 @@ const checkEventBlock = async (facilityId, date, startTime = null) => {
 const notifyBookingConfirmed = async (bookingId) => {
   try {
     const populatedBooking = await Booking.findById(bookingId)
-      .populate('facilityId', 'name type')
+      .populate('facilityId', 'name type sport')
       .populate('memberId',   'name email phone')
       .lean()
 
@@ -172,7 +172,7 @@ const notifyBookingConfirmed = async (bookingId) => {
 const notifyOwnerOfNewBooking = async (bookingId) => {
   try {
     const populatedBooking = await Booking.findById(bookingId)
-      .populate('facilityId', 'name type')
+      .populate('facilityId', 'name type sport')
       .populate('memberId',   'name email phone')
       .lean()
 
@@ -202,7 +202,7 @@ const notifyOwnerOfNewBooking = async (bookingId) => {
 const notifyBookingCancelled = async (booking) => {
   try {
     const populatedBooking = await Booking.findById(booking._id)
-      .populate('facilityId', 'name type')
+      .populate('facilityId', 'name type sport')
       .populate('memberId',   'name email phone')
       .lean()
 
@@ -246,11 +246,10 @@ const notifyBookingCancelled = async (booking) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // FUTSAL BOOKING
 // ─────────────────────────────────────────────────────────────────────────────
-
 export const createFutsalBooking = async (data, session) => {
   const {
     facilityId, centerId, memberId, date, startTime, paymentMethod,
-    players, useFreeGameReward,
+    players, useFreeGameReward, sideId,
   } = data
 
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
@@ -292,8 +291,40 @@ export const createFutsalBooking = async (data, session) => {
   })
   if (slotConflict) throw new ApiError(409, 'This slot is already booked')
 
-  const price = resolveSlotPrice(startTime, facility.pricingTiers)
+  // Resolve price + side
+  let price
+  let selectedSide = null
 
+  if (facility.sides && facility.sides.length > 0) {
+    if (!sideId) {
+      throw new ApiError(400, 'Please select a side for this court')
+    }
+    selectedSide = facility.sides.find((s) => s._id.toString() === String(sideId))
+    if (!selectedSide) {
+      throw new ApiError(400, 'Selected side not found on this court')
+    }
+
+    const { resolveSidePriceForSlot } = await import('../facility/facility.service.js')
+    const resolvedPrice = resolveSidePriceForSlot(facility, selectedSide, startTime)
+
+    if (resolvedPrice === null || resolvedPrice === undefined) {
+      throw new ApiError(
+        400,
+        `Pricing not defined for ${selectedSide.label} at ${startTime}. Please contact the center.`
+      )
+    }
+    price = resolvedPrice
+  } else {
+    price = resolveSlotPrice(startTime, facility.pricingTiers)
+  }
+
+  const sideFields = {
+    sideId      : selectedSide?._id ?? null,
+    sideLabel   : selectedSide?.label ?? null,
+    sideSnapshot: selectedSide ? { label: selectedSide.label, price: price } : null,
+  }
+
+  // ─── FREE GAME (loyalty reward) ───────────────────────────
   if (useFreeGameReward) {
     await useFreeGame(centerId, memberId, null)
 
@@ -310,6 +341,7 @@ export const createFutsalBooking = async (data, session) => {
       totalAmount    : 0,
       isFreeReward   : true,
       confirmedAt    : new Date(),
+      ...sideFields,
     }], { session })
 
     await trackFutsalGame(centerId, memberId, booking[0]._id)
@@ -321,7 +353,8 @@ export const createFutsalBooking = async (data, session) => {
   const holdHours      = calculateTentativeHoldHours(date, startTime, center)
   const tentativeUntil = holdHours > 0 ? new Date(Date.now() + holdHours * 60 * 60 * 1000) : null
 
-  if (holdHours > 0 && requiredAdv === 0) {
+  // ─── TENTATIVE (trusted user, far-future slot, no deposit required) ─
+  if (holdHours > 0) {
     const booking = await Booking.create([{
       centerId, facilityId, memberId,
       bookingType       : 'futsal_slot',
@@ -334,6 +367,7 @@ export const createFutsalBooking = async (data, session) => {
       remainingAmount   : price,
       totalAmount       : price,
       tentativeExpiresAt: tentativeUntil,
+      ...sideFields,
     }], { session })
 
     return {
@@ -344,6 +378,7 @@ export const createFutsalBooking = async (data, session) => {
     }
   }
 
+  // ─── PENDING CASH (cash, immediate hold, deposit required or same-day) ─
   if (paymentMethod === PAYMENT_METHODS.CASH) {
     const booking = await Booking.create([{
       centerId, facilityId, memberId,
@@ -356,11 +391,13 @@ export const createFutsalBooking = async (data, session) => {
       advancePaid    : 0,
       remainingAmount: price,
       totalAmount    : price,
+      ...sideFields,
     }], { session })
 
     return { booking: booking[0], amount: price, advance: 0 }
   }
 
+  // ─── PENDING ONLINE (eSewa / Khalti / Bank Transfer) ────────
   const booking = await Booking.create([{
     centerId, facilityId, memberId,
     bookingType    : 'futsal_slot',
@@ -372,11 +409,11 @@ export const createFutsalBooking = async (data, session) => {
     advancePaid    : 0,
     remainingAmount: price,
     totalAmount    : price,
+    ...sideFields,
   }], { session })
 
   return { booking: booking[0], amount: price, advance: 0 }
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 // RECURRING FUTSAL
 // ─────────────────────────────────────────────────────────────────────────────
@@ -385,28 +422,39 @@ export const createRecurringFutsalBooking = async (data, session) => {
   const {
     facilityId, centerId, memberId,
     endDate, startTime, daysOfWeek, paymentMethod,
-    advancePaid,
+    advancePaid, sideId,
   } = data
+
+  if (paymentMethod !== PAYMENT_METHODS.CASH) {
+  throw new ApiError(400, 'Recurring bookings currently support cash payment only')
+}
 
   const startDate = data.startDate || data.date
   if (!startDate) throw new ApiError(400, 'Start date is required')
   if (!endDate)   throw new ApiError(400, 'End date is required')
-
   if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
     throw new ApiError(400, 'Select at least one day of the week')
   }
 
   const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
   if (!facility) throw new ApiError(404, 'Facility not found')
-
   if (facility.type !== FACILITY_TYPES.FUTSAL) {
-    throw new ApiError(400, 'Recurring bookings only available for futsal')
+    throw new ApiError(400, 'Recurring bookings only available for courts')
   }
 
-  const center = await Center.findById(centerId).lean()
+  const center  = await Center.findById(centerId).lean()
   const endTime = calculateEndTime(startTime, facility.slotDurationMinutes)
 
-  const slots = []
+  let selectedSide = null
+  if (facility.sides && facility.sides.length > 0) {
+    if (!sideId) throw new ApiError(400, 'Please select a side')
+    selectedSide = facility.sides.find((s) => s._id.toString() === String(sideId))
+    if (!selectedSide) throw new ApiError(400, 'Selected side not found')
+  }
+
+  const { resolveSidePriceForSlot } = await import('../facility/facility.service.js')
+
+  const eligibleSessions = []
   let currentDate = new Date(startDate)
   const finalDate = new Date(endDate)
 
@@ -416,71 +464,101 @@ export const createRecurringFutsalBooking = async (data, session) => {
 
     if (daysOfWeek.includes(dayName)) {
       const operatingHours = resolveOperatingHours(center, facility, dateStr)
-      const blockedByEvent = await checkEventBlock(facilityId, dateStr, startTime)
+      if (!operatingHours) { currentDate.setDate(currentDate.getDate() + 1); continue }
 
-      if (operatingHours && !blockedByEvent) {
-        try {
-          assertSlotWithinOperatingHours(startTime, endTime, operatingHours)
-          const conflict = await Booking.findOne({
-            facilityId, date: dateStr, startTime,
-            status: { $in: ACTIVE_BOOKING_STATUSES },
-          })
-          if (!conflict) slots.push(dateStr)
-        } catch { /* skip */ }
+      const blockedByEvent = await checkEventBlock(facilityId, dateStr, startTime)
+      if (blockedByEvent) { currentDate.setDate(currentDate.getDate() + 1); continue }
+
+      try { assertSlotWithinOperatingHours(startTime, endTime, operatingHours) }
+      catch { currentDate.setDate(currentDate.getDate() + 1); continue }
+
+      const conflict = await Booking.findOne({
+        facilityId, date: dateStr, startTime,
+        status: { $in: ACTIVE_BOOKING_STATUSES },
+      })
+      if (conflict) { currentDate.setDate(currentDate.getDate() + 1); continue }
+
+      let price
+      if (selectedSide) {
+        const resolved = resolveSidePriceForSlot(facility, selectedSide, startTime)
+        if (resolved === null || resolved === undefined) {
+          currentDate.setDate(currentDate.getDate() + 1); continue
+        }
+        price = resolved
+      } else {
+        price = resolveSlotPrice(startTime, facility.pricingTiers)
       }
+
+      eligibleSessions.push({ date: dateStr, price })
     }
     currentDate.setDate(currentDate.getDate() + 1)
   }
 
-  if (slots.length === 0) {
+  if (eligibleSessions.length === 0) {
     throw new ApiError(400, 'No valid slots found in the selected date range')
   }
 
-  const pricePerSlot = resolveSlotPrice(startTime, facility.pricingTiers)
-  const totalAmount = pricePerSlot * slots.length
+  const subtotal       = eligibleSessions.reduce((sum, s) => sum + s.price, 0)
   const discountPercent = 10
-  const discountAmount = totalAmount * (discountPercent / 100)
-  const finalAmount = totalAmount - discountAmount
+  const discountAmount = Math.round(subtotal * (discountPercent / 100))
+  const finalAmount    = subtotal - discountAmount
 
-  if (paymentMethod === PAYMENT_METHODS.CASH && (advancePaid || 0) < MIN_ADVANCE) {
-    throw new ApiError(400, `Minimum advance payment is Rs ${MIN_ADVANCE}`)
+  const MIN_ADVANCE_RECURRING = 500
+  const advance = paymentMethod === PAYMENT_METHODS.CASH
+    ? Math.max(advancePaid || 0, MIN_ADVANCE_RECURRING)
+    : finalAmount
+
+  if (paymentMethod === PAYMENT_METHODS.CASH && (advancePaid || 0) < MIN_ADVANCE_RECURRING) {
+    throw new ApiError(400, `Minimum advance is Rs ${MIN_ADVANCE_RECURRING}`)
   }
+  
 
-  const advance = paymentMethod === PAYMENT_METHODS.CASH ? (advancePaid || 0) : 0
+  const sideFields = selectedSide ? {
+    sideId      : selectedSide._id,
+    sideLabel   : selectedSide.label,
+    sideSnapshot: { label: selectedSide.label, price: selectedSide.price ?? null },
+  } : { sideId: null, sideLabel: null, sideSnapshot: null }
 
   const parentBooking = await Booking.create([{
     centerId, facilityId, memberId,
-    bookingType: 'futsal_recurring',
-    date: startDate,
+    bookingType    : 'futsal_recurring',
+    date           : startDate,
     startTime, endTime,
-    isRecurring: true,
-    status: getInitialStatus(paymentMethod),
+    isRecurring    : true,
+    status         : getInitialStatus(paymentMethod),
     paymentMethod,
-    amountPaid: paymentMethod === PAYMENT_METHODS.CASH ? advance : 0,
-    advancePaid: advance,
-    remainingAmount: finalAmount - advance,
-    totalAmount: finalAmount,
+    amountPaid     : paymentMethod === PAYMENT_METHODS.CASH ? advance : 0,
+    advancePaid    : advance,
+    remainingAmount: paymentMethod === PAYMENT_METHODS.CASH ? finalAmount - advance : finalAmount,
+    totalAmount    : finalAmount,
     recurringConfig: {
-      frequency: 'weekly',
+      frequency     : 'weekly',
       daysOfWeek,
       startDate,
       endDate,
-      totalSlots: slots.length,
+      totalSlots    : eligibleSessions.length,
       slotsGenerated: 0,
       discountPercent,
     },
+    ...sideFields,
   }], { session })
 
   return {
-    booking: parentBooking[0],
-    slots,
-    totalAmount,
+    booking       : parentBooking[0],
+    eligibleDates : eligibleSessions.map((s) => s.date),
+    totalSessions : eligibleSessions.length,
+    subtotal,
     discountAmount,
     finalAmount,
-    amount: finalAmount,
+    amount        : paymentMethod === PAYMENT_METHODS.CASH ? advance : finalAmount,
     advance,
   }
 }
+
+
+
+///////Generate recurring slots for a parent booking
+
 
 export const generateRecurringSlots = async (parentBookingId) => {
   const parentBooking = await Booking.findById(parentBookingId)
@@ -495,16 +573,27 @@ export const generateRecurringSlots = async (parentBookingId) => {
   const { recurringConfig } = parentBooking
   if (!recurringConfig) throw new ApiError(400, 'No recurring config found')
 
-  const center = await Center.findById(parentBooking.centerId).lean()
+  const center   = await Center.findById(parentBooking.centerId).lean()
   const facility = await Facility.findById(parentBooking.facilityId).lean()
 
   const daysOfWeek = recurringConfig.daysOfWeek?.length > 0
     ? recurringConfig.daysOfWeek
     : (recurringConfig.dayOfWeek ? [recurringConfig.dayOfWeek] : [])
 
+  let selectedSide = null
+  if (parentBooking.sideId && facility.sides?.length) {
+    selectedSide = facility.sides.find((s) => s._id.toString() === parentBooking.sideId.toString())
+  }
+
+  const { resolveSidePriceForSlot } = await import('../facility/facility.service.js')
+
+  const isCash = parentBooking.paymentMethod === PAYMENT_METHODS.CASH
+  let advanceRemaining = parentBooking.advancePaid || 0
+
   const generated = []
   let currentDate = new Date(recurringConfig.startDate)
   const finalDate = new Date(recurringConfig.endDate)
+  let sessionIndex = 0
 
   while (currentDate <= finalDate) {
     const dateStr = currentDate.toISOString().split('T')[0]
@@ -518,22 +607,62 @@ export const generateRecurringSlots = async (parentBookingId) => {
         const blockedByEvent = await checkEventBlock(parentBooking.facilityId, dateStr, parentBooking.startTime)
 
         if (operatingHours && !blockedByEvent) {
+          let sessionPrice = 0
+          if (selectedSide) {
+            sessionPrice = resolveSidePriceForSlot(facility, selectedSide, parentBooking.startTime) ?? 0
+          } else {
+            sessionPrice = resolveSlotPrice(parentBooking.startTime, facility.pricingTiers) ?? 0
+          }
+
+          // Consume advance from prepaid balance
+          let sessionAmountPaid  = 0
+          let sessionRemaining   = sessionPrice
+          let sessionStatus      = BOOKING_STATUS.CONFIRMED
+          let sessionPaymentMeth = parentBooking.paymentMethod
+
+          if (isCash) {
+            if (advanceRemaining >= sessionPrice) {
+              sessionAmountPaid = sessionPrice
+              sessionRemaining  = 0
+              advanceRemaining -= sessionPrice
+              sessionStatus     = BOOKING_STATUS.CONFIRMED
+            } else if (advanceRemaining > 0) {
+              sessionAmountPaid = advanceRemaining
+              sessionRemaining  = sessionPrice - advanceRemaining
+              advanceRemaining  = 0
+              sessionStatus     = BOOKING_STATUS.CONFIRMED
+            } else {
+              sessionAmountPaid = 0
+              sessionRemaining  = sessionPrice
+              sessionStatus     = BOOKING_STATUS.CONFIRMED
+            }
+          } else {
+            sessionAmountPaid = sessionPrice
+            sessionRemaining  = 0
+          }
+
           try {
             await Booking.create({
-              centerId: parentBooking.centerId,
-              facilityId: parentBooking.facilityId,
-              memberId: parentBooking.memberId,
-              bookingType: 'futsal_slot',
-              date: dateStr,
-              startTime: parentBooking.startTime,
-              endTime: parentBooking.endTime,
+              centerId       : parentBooking.centerId,
+              facilityId     : parentBooking.facilityId,
+              memberId       : parentBooking.memberId,
+              bookingType    : 'futsal_slot',
+              date           : dateStr,
+              startTime      : parentBooking.startTime,
+              endTime        : parentBooking.endTime,
               parentBookingId,
-              status: BOOKING_STATUS.CONFIRMED,
-              paymentMethod: parentBooking.paymentMethod,
-              amountPaid: 0,
-              totalAmount: 0,
+              status         : sessionStatus,
+              paymentMethod  : sessionPaymentMeth,
+              amountPaid     : sessionAmountPaid,
+              totalAmount    : sessionPrice,
+              remainingAmount: sessionRemaining,
+              sideId         : parentBooking.sideId  ?? null,
+              sideLabel      : parentBooking.sideLabel ?? null,
+              sideSnapshot   : parentBooking.sideSnapshot ?? null,
+              notes          : `Session ${sessionIndex + 1} of recurring series`,
             })
             generated.push(dateStr)
+            sessionIndex++
           } catch { /* slot taken — skip */ }
         }
       }
@@ -547,6 +676,292 @@ export const generateRecurringSlots = async (parentBookingId) => {
   return { generatedSlots: generated.length, slots: generated }
 }
 
+/////Preview recurring booking
+
+export const previewRecurringBooking = async (data) => {
+  const {
+    facilityId, centerId, memberId,
+    endDate, startTime, daysOfWeek, sideId,
+  } = data
+
+  const startDate = data.startDate || data.date
+  if (!startDate) throw new ApiError(400, 'Start date is required')
+  if (!endDate)   throw new ApiError(400, 'End date is required')
+  if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
+    throw new ApiError(400, 'Select at least one day of the week')
+  }
+
+  const facility = await Facility.findOne({ _id: facilityId, centerId, isActive: true })
+  if (!facility) throw new ApiError(404, 'Facility not found')
+  if (facility.type !== FACILITY_TYPES.FUTSAL) {
+    throw new ApiError(400, 'Recurring bookings only available for courts')
+  }
+
+  const center  = await Center.findById(centerId).lean()
+  const endTime = calculateEndTime(startTime, facility.slotDurationMinutes)
+
+  let selectedSide = null
+  if (facility.sides && facility.sides.length > 0) {
+    if (!sideId) throw new ApiError(400, 'Please select a side')
+    selectedSide = facility.sides.find((s) => s._id.toString() === String(sideId))
+    if (!selectedSide) throw new ApiError(400, 'Selected side not found')
+  }
+
+  const { resolveSidePriceForSlot } = await import('../facility/facility.service.js')
+
+  const eligibleSessions = []
+  const skippedSessions  = []
+
+  let currentDate = new Date(startDate)
+  const finalDate = new Date(endDate)
+
+  while (currentDate <= finalDate) {
+    const dateStr = currentDate.toISOString().split('T')[0]
+    const dayName = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][currentDate.getDay()]
+
+    if (daysOfWeek.includes(dayName)) {
+      const operatingHours = resolveOperatingHours(center, facility, dateStr)
+      const blockedByEvent = await checkEventBlock(facilityId, dateStr, startTime)
+
+      let reason = null
+      let price  = 0
+
+      if (!operatingHours) {
+        reason = 'closed'
+      } else if (blockedByEvent) {
+        reason = 'event'
+      } else {
+        try {
+          assertSlotWithinOperatingHours(startTime, endTime, operatingHours)
+        } catch {
+          reason = 'outside_hours'
+        }
+      }
+
+      if (!reason) {
+        const conflict = await Booking.findOne({
+          facilityId, date: dateStr, startTime,
+          status: { $in: ACTIVE_BOOKING_STATUSES },
+        }).lean()
+        if (conflict) reason = 'booked'
+      }
+
+      if (!reason) {
+        if (selectedSide) {
+          const resolved = resolveSidePriceForSlot(facility, selectedSide, startTime)
+          if (resolved === null || resolved === undefined) {
+            reason = 'no_price'
+          } else {
+            price = resolved
+          }
+        } else {
+          price = resolveSlotPrice(startTime, facility.pricingTiers)
+        }
+      }
+
+      if (reason) {
+        skippedSessions.push({ date: dateStr, reason })
+      } else {
+        eligibleSessions.push({ date: dateStr, price })
+      }
+    }
+
+    currentDate.setDate(currentDate.getDate() + 1)
+  }
+
+  const subtotal       = eligibleSessions.reduce((sum, s) => sum + s.price, 0)
+  const discountPercent = 10
+  const discountAmount = Math.round(subtotal * (discountPercent / 100))
+  const finalAmount    = subtotal - discountAmount
+
+  return {
+    eligibleSessions,
+    skippedSessions,
+    totalEligible: eligibleSessions.length,
+    totalSkipped : skippedSessions.length,
+    subtotal,
+    discountPercent,
+    discountAmount,
+    finalAmount,
+    side         : selectedSide ? { _id: selectedSide._id, label: selectedSide.label } : null,
+    startTime,
+    endTime,
+    startDate,
+    endDate,
+  }
+}
+
+
+////recurringSessions 
+
+export const getRecurringSessions = async (parentId, centerId, requestingUser) => {
+  const filter = { _id: parentId, centerId }
+  if (requestingUser.role === 'member') filter.memberId = requestingUser._id
+
+  const parent = await Booking.findOne(filter)
+    .populate('facilityId', 'name type sport')
+    .lean()
+  if (!parent) throw new ApiError(404, 'Recurring booking not found')
+
+  const sessions = await Booking.find({ parentBookingId: parentId })
+    .sort({ date: 1, startTime: 1 })
+    .lean()
+
+  return { parent, sessions, totalSessions: sessions.length }
+}
+
+export const cancelRecurringSession = async (parentId, sessionId, centerId, requestingUser) => {
+  const parentFilter = { _id: parentId, centerId, isRecurring: true }
+  if (requestingUser.role === 'member') parentFilter.memberId = requestingUser._id
+
+  const parent = await Booking.findOne(parentFilter)
+  if (!parent) throw new ApiError(404, 'Recurring booking not found')
+
+  const session = await Booking.findOne({
+    _id            : sessionId,
+    parentBookingId: parentId,
+    centerId,
+  })
+  if (!session) throw new ApiError(404, 'Session not found in this recurring series')
+
+  const cancellableStatuses = [
+    BOOKING_STATUS.CONFIRMED,
+    BOOKING_STATUS.PENDING,
+    BOOKING_STATUS.PENDING_CASH,
+    BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+  ]
+  if (!cancellableStatuses.includes(session.status)) {
+    throw new ApiError(400, `Cannot cancel session with status: ${session.status}`)
+  }
+
+  session.status             = BOOKING_STATUS.CANCELLED
+  session.cancelledAt        = new Date()
+  session.cancelledBy        = requestingUser._id
+  session.cancellationReason = 'Individual session cancelled from recurring series'
+  await session.save()
+
+  const waitlistTypes = ['futsal_slot', 'cardio_slot']
+  if (waitlistTypes.includes(session.bookingType)) {
+    const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
+    handleSlotFreed({
+      centerId  : session.centerId,
+      facilityId: session.facilityId,
+      date      : session.date,
+      startTime : session.startTime,
+      endTime   : session.endTime,
+    }).catch((err) => console.warn('[Waitlist trigger] Failed:', err.message))
+  }
+
+  return session
+}
+/// cancel recurring booking
+export const cancelRecurringSeries = async (parentId, centerId, requestingUser, options = {}) => {
+  const parentFilter = { _id: parentId, centerId, isRecurring: true }
+  if (requestingUser.role === 'member') parentFilter.memberId = requestingUser._id
+
+  const parent = await Booking.findOne(parentFilter)
+  if (!parent) throw new ApiError(404, 'Recurring booking not found')
+
+  const today = new Date().toISOString().split('T')[0]
+
+  const playedSessions = await Booking.countDocuments({
+    parentBookingId: parentId,
+    date           : { $lt: today },
+    status         : { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.COMPLETED] },
+  })
+
+  const futureSessions = await Booking.find({
+    parentBookingId: parentId,
+    date           : { $gte: today },
+    status         : { $in: ACTIVE_BOOKING_STATUSES },
+  })
+
+  const advancePaid       = parent.advancePaid || 0
+  const totalAmount       = parent.totalAmount || 0
+  const cancellationFee   = playedSessions > 0 ? Math.round(totalAmount * 0.10) : 0
+  const refundAmount      = Math.max(0, advancePaid - cancellationFee)
+
+  parent.status             = BOOKING_STATUS.CANCELLED
+  parent.cancelledAt        = new Date()
+  parent.cancelledBy        = requestingUser._id
+  parent.cancellationReason = options.reason ?? 'Recurring series cancelled'
+  await parent.save()
+
+  await Booking.updateMany(
+    {
+      parentBookingId: parentId,
+      date           : { $gte: today },
+      status         : { $in: ACTIVE_BOOKING_STATUSES },
+    },
+    {
+      status            : BOOKING_STATUS.CANCELLED,
+      cancelledAt       : new Date(),
+      cancelledBy       : requestingUser._id,
+      cancellationReason: 'Parent recurring series cancelled',
+    }
+  )
+
+  for (const session of futureSessions) {
+    try {
+      const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
+      handleSlotFreed({
+        centerId  : session.centerId,
+        facilityId: session.facilityId,
+        date      : session.date,
+        startTime : session.startTime,
+        endTime   : session.endTime,
+      }).catch(() => {})
+    } catch { /* ok */ }
+  }
+
+  return {
+    parent,
+    playedSessions,
+    cancelledSessions: futureSessions.length,
+    cancellationFee,
+    advancePaid,
+    refundAmount,
+  }
+}
+
+export const getRecurringSeriesCancelPreview = async (parentId, centerId, requestingUser) => {
+  const parentFilter = { _id: parentId, centerId, isRecurring: true }
+  if (requestingUser.role === 'member') parentFilter.memberId = requestingUser._id
+
+  const parent = await Booking.findOne(parentFilter).lean()
+  if (!parent) throw new ApiError(404, 'Recurring booking not found')
+
+  const today = new Date().toISOString().split('T')[0]
+
+  const playedSessions = await Booking.countDocuments({
+    parentBookingId: parentId,
+    date           : { $lt: today },
+    status         : { $in: [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.COMPLETED] },
+  })
+
+  const futureCount = await Booking.countDocuments({
+    parentBookingId: parentId,
+    date           : { $gte: today },
+    status         : { $in: ACTIVE_BOOKING_STATUSES },
+  })
+
+  const advancePaid     = parent.advancePaid || 0
+  const totalAmount     = parent.totalAmount || 0
+  const cancellationFee = playedSessions > 0 ? Math.round(totalAmount * 0.10) : 0
+  const refundAmount    = Math.max(0, advancePaid - cancellationFee)
+
+  return {
+    playedSessions,
+    futureCount,
+    advancePaid,
+    cancellationFee,
+    refundAmount,
+    totalAmount,
+    refundNote: playedSessions > 0
+      ? `10% cancellation fee (Rs ${cancellationFee}) applies. Refund: Rs ${refundAmount}`
+      : `Full refund of Rs ${advancePaid} — no sessions played yet`,
+  }
+}
 // ─────────────────────────────────────────────────────────────────────────────
 // SWIMMING TICKET
 // ─────────────────────────────────────────────────────────────────────────────
@@ -611,22 +1026,48 @@ export const createSwimmingTicket = async (data, session) => {
     finalAmount = discountedAmount
   }
 
+  const holdHours      = calculateTentativeHoldHours(date, startTime, center)
+const tentativeUntil = holdHours > 0 ? new Date(Date.now() + holdHours * 60 * 60 * 1000) : null
+
+if (holdHours > 0) {
   const booking = await Booking.create([{
     centerId, facilityId, memberId,
-    bookingType : 'swimming_ticket',
-    date,
-    startTime,
-    endTime,
+    bookingType      : 'swimming_ticket',
+    date, startTime, endTime,
     ticketCategory,
     studentIdNumber  : ticketCategory === 'student' ? studentIdNumber : null,
     studentIdVerified: false,
     groupBooking,
-    status         : getInitialStatus(paymentMethod),
+    status            : BOOKING_STATUS.TENTATIVE,
     paymentMethod,
-    amountPaid     : 0,
-    totalAmount    : finalAmount,
-    remainingAmount: finalAmount,
+    amountPaid        : 0,
+    totalAmount       : finalAmount,
+    remainingAmount   : finalAmount,
+    tentativeExpiresAt: tentativeUntil,
   }], { session })
+
+  return {
+    booking: booking[0],
+    amount : finalAmount,
+    tentativeExpiresAt: tentativeUntil,
+  }
+}
+
+const booking = await Booking.create([{
+  centerId, facilityId, memberId,
+  bookingType      : 'swimming_ticket',
+  date, startTime, endTime,
+  ticketCategory,
+  studentIdNumber  : ticketCategory === 'student' ? studentIdNumber : null,
+  studentIdVerified: false,
+  groupBooking,
+  status           : getInitialStatus(paymentMethod),
+  paymentMethod,
+  amountPaid       : 0,
+  totalAmount      : finalAmount,
+  remainingAmount  : finalAmount,
+}], { session })
+
 
   return { booking: booking[0], amount: finalAmount }
 }
@@ -662,20 +1103,20 @@ export const createSwimmingTraining = async (data, session) => {
   ).toISOString().split('T')[0]
 
   const booking = await Booking.create([{
-    centerId, facilityId, memberId,
-    bookingType: 'swimming_training',
-    date, startTime, endTime,
-    trainingPackage: {
-      duration       : DURATION_DAYS,
-      sessionsPerWeek: sessionsPerWeek || 3,
-      expiryDate,
-    },
-    status         : getInitialStatus(paymentMethod),
-    paymentMethod,
-    amountPaid     : 0,
-    totalAmount    : TRAINING_PRICE,
-    remainingAmount: TRAINING_PRICE,
-  }], { session })
+  centerId, facilityId, memberId,
+  bookingType: 'swimming_training',
+  date, startTime, endTime,
+  trainingPackage: {
+    duration       : DURATION_DAYS,
+    sessionsPerWeek: sessionsPerWeek || 3,
+    expiryDate,
+  },
+  status         : getInitialStatus(paymentMethod),
+  paymentMethod,
+  amountPaid     : 0,
+  totalAmount    : TRAINING_PRICE,
+  remainingAmount: TRAINING_PRICE,
+}], { session })
 
   return { booking: booking[0], amount: TRAINING_PRICE }
 }
@@ -733,19 +1174,19 @@ export const createMembership = async (data, session) => {
   }], { session })
 
   const booking = await Booking.create([{
-    centerId, facilityId, memberId,
-    bookingType,
-    date: startDate,
-    startTime: '00:00',
-    endTime: '23:59',
-    membershipId: membership[0]._id,
-    membershipDuration: days,
-    status: getInitialStatus(paymentMethod),
-    paymentMethod,
-    amountPaid: 0,
-    totalAmount,
-    remainingAmount: totalAmount,
-  }], { session })
+  centerId, facilityId, memberId,
+  bookingType,
+  date: startDate,
+  startTime: '00:00',
+  endTime: '23:59',
+  membershipId: membership[0]._id,
+  membershipDuration: days,
+  status: getInitialStatus(paymentMethod),
+  paymentMethod,
+  amountPaid: 0,
+  totalAmount,
+  remainingAmount: totalAmount,
+}], { session })
 
   return {
     booking: booking[0],
@@ -797,16 +1238,16 @@ export const createDayPass = async (data, session) => {
   if (!opHours) throw new ApiError(400, 'Center is closed on this date')
 
   const booking = await Booking.create([{
-    centerId, facilityId, memberId, bookingType,
-    date,
-    startTime: opHours.open,
-    endTime: opHours.close,
-    status: getInitialStatus(paymentMethod),
-    paymentMethod,
-    amountPaid: 0,
-    totalAmount: facility.dayPassPrice,
-    remainingAmount: facility.dayPassPrice,
-  }], { session })
+  centerId, facilityId, memberId, bookingType,
+  date,
+  startTime: opHours.open,
+  endTime: opHours.close,
+  status: getInitialStatus(paymentMethod),
+  paymentMethod,
+  amountPaid: 0,
+  totalAmount: facility.dayPassPrice,
+  remainingAmount: facility.dayPassPrice,
+}], { session })
 
   return { booking: booking[0], amount: facility.dayPassPrice }
 }
@@ -971,6 +1412,33 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
 
   notifyBookingConfirmed(booking._id).catch(() => {})
 
+  if (booking.bookingType === 'futsal_recurring') {
+  try {
+    const parentBooking = await Booking.findById(booking._id)
+      .populate('facilityId', 'name type sport')
+      .populate('memberId', 'name email')
+      .lean()
+    const sessions = await Booking.find({ parentBookingId: booking._id })
+      .sort({ date: 1 })
+      .lean()
+    const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+
+    const { sendRecurringBookingConfirmedEmail } = await import('../../shared/email/email.service.js')
+
+    if (parentBooking.memberId?.email) {
+      sendRecurringBookingConfirmedEmail({
+        to           : parentBooking.memberId.email,
+        memberName   : parentBooking.memberId.name,
+        parentBooking,
+        sessions,
+        tenant,
+      }).catch((err) => console.warn('[Email] Recurring confirmation failed:', err.message))
+    }
+  } catch (err) {
+    console.warn('[Email] Recurring email prep failed:', err.message)
+  }
+}
+
   return booking
 }
 
@@ -1007,7 +1475,7 @@ export const getBookings = async (requestingUser, centerId, query) => {
   const { skip, limit, meta } = paginate(query, totalCount)
 
   const bookings = await Booking.find(filter)
-    .populate('facilityId', 'name type')
+    .populate('facilityId', 'name type sport')
     .populate('memberId', 'name email phone')
     .populate('paymentId', 'method status amount')
     .skip(skip)
@@ -1030,7 +1498,7 @@ export const getBookings = async (requestingUser, centerId, query) => {
       }
 
       const walkIns = await WalkIn.find(walkInFilter)
-        .populate('facilityId', 'name type')
+        .populate('facilityId', 'name type sport')
         .populate('createdBy', 'name')
         .sort({ date: -1, startTime: -1 })
         .lean()
@@ -1082,7 +1550,7 @@ export const getBookingById = async (bookingId, centerId, requestingUser) => {
   if (requestingUser.role === 'member') filter.memberId = requestingUser._id
 
   const booking = await Booking.findOne(filter)
-    .populate('facilityId', 'name type slotDurationMinutes cancellationHours')
+    .populate('facilityId', 'name type sport slotDurationMinutes cancellationHours timeTiers sides')
     .populate('memberId', 'name email phone qrCodeUrl dateOfBirth')
     .populate('paymentId', 'method status amount gatewayRef')
     .lean()
@@ -1305,17 +1773,32 @@ export const blockSlot = async ({ facilityId, centerId, date, startTime, endTime
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const getPendingCashBookings = async (centerId, query) => {
-  const filter = { centerId, status: BOOKING_STATUS.PENDING_CASH }
+  const filter = {
+    centerId,
+    paymentMethod: PAYMENT_METHODS.CASH,
+    $or: [
+      { status: BOOKING_STATUS.PENDING_CASH },
+      {
+        parentBookingId: { $ne: null },
+        status         : BOOKING_STATUS.CONFIRMED,
+        remainingAmount: { $gt: 0 },
+      },
+    ],
+  }
 
   const totalCount = await Booking.countDocuments(filter)
   const { skip, limit, meta } = paginate(query, totalCount)
 
   const bookings = await Booking.find(filter)
-    .populate('facilityId', 'name type')
+    .populate('facilityId', 'name type sport')
     .populate('memberId', 'name email phone')
+    .populate({
+      path  : 'parentBookingId',
+      select: 'recurringConfig totalAmount startTime endTime',
+    })
     .skip(skip)
     .limit(limit)
-    .sort({ createdAt: 1 })
+    .sort({ date: 1, startTime: 1 })
     .lean()
 
   return { bookings, meta }
@@ -1493,6 +1976,7 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
     )
   }
 
+  // ─── Mark confirmed FIRST ───────────────────────
   booking.status          = BOOKING_STATUS.CONFIRMED
   booking.amountPaid      = booking.advancePaid || 0
   booking.remainingAmount = booking.totalAmount - (booking.advancePaid || 0)
@@ -1504,30 +1988,60 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
     })
   }
 
+  // ─── Generate recurring sessions AFTER confirmation ───
   if (booking.bookingType === 'futsal_recurring') {
     await generateRecurringSlots(booking._id)
   }
 
-  try {
-    const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+  const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
 
-    const populatedBooking = await Booking.findById(booking._id)
-      .populate('facilityId', 'name')
-      .populate('memberId', 'name email')
-      .lean()
+  // ─── Send correct email based on booking type ───
+  if (booking.bookingType === 'futsal_recurring') {
+    // Recurring: send recurring confirmation with full session list
+    try {
+      const parentBooking = await Booking.findById(booking._id)
+        .populate('facilityId', 'name type sport')
+        .populate('memberId', 'name email')
+        .lean()
+      const sessions = await Booking.find({ parentBookingId: booking._id })
+        .sort({ date: 1 })
+        .lean()
 
-    const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
+      const { sendRecurringBookingConfirmedEmail } = await import('../../shared/email/email.service.js')
 
-    if (populatedBooking.memberId?.email) {
-      sendBookingConfirmedPaymentDueEmail({
-        to        : populatedBooking.memberId.email,
-        memberName: populatedBooking.memberId.name,
-        booking   : populatedBooking,
-        tenant,
-      }).catch((err) => console.warn('[Email] Payment-due email failed:', err.message))
+      if (parentBooking.memberId?.email) {
+        sendRecurringBookingConfirmedEmail({
+          to           : parentBooking.memberId.email,
+          memberName   : parentBooking.memberId.name,
+          parentBooking,
+          sessions,
+          tenant,
+        }).catch((err) => console.warn('[Email] Recurring confirmation failed:', err.message))
+      }
+    } catch (err) {
+      console.warn('[Email] Recurring email prep failed:', err.message)
     }
-  } catch (err) {
-    console.warn('[Email] confirmBookingOnly notification failed:', err.message)
+  } else {
+    // Regular: send payment-due email
+    try {
+      const populatedBooking = await Booking.findById(booking._id)
+        .populate('facilityId', 'name')
+        .populate('memberId', 'name email')
+        .lean()
+
+      const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
+
+      if (populatedBooking.memberId?.email) {
+        sendBookingConfirmedPaymentDueEmail({
+          to        : populatedBooking.memberId.email,
+          memberName: populatedBooking.memberId.name,
+          booking   : populatedBooking,
+          tenant,
+        }).catch((err) => console.warn('[Email] Payment-due email failed:', err.message))
+      }
+    } catch (err) {
+      console.warn('[Email] confirmBookingOnly notification failed:', err.message)
+    }
   }
 
   return { booking }
@@ -1549,17 +2063,23 @@ export const confirmTentativeBooking = async (bookingId, memberId) => {
     throw new ApiError(410, 'This tentative booking has expired')
   }
 
-  if (booking.paymentMethod === PAYMENT_METHODS.CASH) {
-    booking.status = BOOKING_STATUS.PENDING_CASH
-  } else {
-    booking.status = getInitialStatus(booking.paymentMethod)
-  }
-
   booking.tentativeExpiresAt = null
   booking.confirmedAt        = new Date()
+
+  if (booking.paymentMethod === PAYMENT_METHODS.CASH) {
+    booking.status = BOOKING_STATUS.PENDING_CASH
+    await booking.save()
+    notifyOwnerOfNewBooking(booking._id).catch(() => {})
+    return { booking, requiresPayment: false }
+  }
+
+  booking.status = getInitialStatus(booking.paymentMethod)
   await booking.save()
 
-  notifyOwnerOfNewBooking(booking._id).catch(() => {})
-
-  return booking
+  return {
+    booking,
+    requiresPayment: true,
+    paymentMethod  : booking.paymentMethod,
+    amount         : booking.totalAmount,
+  }
 }

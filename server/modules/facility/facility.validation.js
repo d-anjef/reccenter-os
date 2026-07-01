@@ -77,6 +77,52 @@ export const validateCreateFacility = [
   body('ticketPricing.*.price')
     .if(body('ticketPricing').exists())
     .isFloat({ min: 0 }).withMessage('Ticket price must be a positive number'),
+
+  body('sport')
+    .optional()
+    .trim()
+    .isLength({ max: 50 }).withMessage('Sport max 50 characters'),
+
+  body('sides')
+    .optional()
+    .isArray().withMessage('Sides must be an array'),
+
+  body('sides.*.label')
+    .if(body('sides').exists())
+    .notEmpty().withMessage('Side label is required')
+    .isLength({ max: 40 }).withMessage('Side label max 40 characters'),
+body('sides.*.price')
+  .if(body('sides').exists())
+  .optional({ nullable: true })
+  .isFloat({ min: 0 }).withMessage('Side price must be a positive number'),
+
+body('sides.*.tierPrices')
+  .optional()
+  .isArray().withMessage('Tier prices must be an array'),
+
+body('sides.*.tierPrices.*.tierLabel')
+  .if(body('sides.*.tierPrices').exists())
+  .notEmpty().withMessage('Tier label required'),
+
+body('sides.*.tierPrices.*.price')
+  .if(body('sides.*.tierPrices').exists())
+  .isFloat({ min: 0 }).withMessage('Tier price must be positive'),
+
+body('timeTiers')
+  .optional()
+  .isArray().withMessage('Time tiers must be an array'),
+
+body('timeTiers.*.label')
+  .if(body('timeTiers').exists())
+  .notEmpty().withMessage('Time tier label required'),
+
+body('timeTiers.*.from')
+  .if(body('timeTiers').exists())
+  .matches(/^([01]\d|2[0-3]):([0-5]\d)$/).withMessage('Time tier "from" must be HH:MM'),
+
+body('timeTiers.*.to')
+  .if(body('timeTiers').exists())
+  .matches(/^([01]\d|2[0-3]):([0-5]\d)$/).withMessage('Time tier "to" must be HH:MM'),
 ]
 
 export const validateUpdateFacility = [

@@ -13,8 +13,13 @@ import {
   validateBookingId,
   validateGetBookings,
   validateBlockSlot,
+  validatePreviewRecurring,
 } from './booking.validation.js'
 import * as bookingController from './booking.controller.js'
+import asyncHandler          from '../../utils/asyncHandler.js'
+import ApiResponse           from '../../utils/ApiResponse.js'
+import { resolveCenterId }   from '../../utils/resolveCenterId.js'
+import * as ownerBookingService from './booking.owner.service.js'
 
 const router = Router()
 
@@ -107,5 +112,79 @@ router.post(
   validateBookingId,
   validate,
   bookingController.confirmTentativeBooking
+)
+
+// ─── Owner Booking Management ─────────────────────────────────────────────
+router.get(
+  '/owner/summary',
+  verifyRole('owner', 'superadmin'),
+  asyncHandler(async (req, res) => {
+    const centerId = resolveCenterId(req)
+    const data = await ownerBookingService.getOwnerBookingSummary(centerId)
+    res.json(new ApiResponse(200, 'Summary retrieved', data))
+  })
+)
+
+router.get(
+  '/owner/all',
+  verifyRole('owner', 'superadmin', 'staff'),
+  asyncHandler(async (req, res) => {
+    const centerId = resolveCenterId(req)
+    const data = await ownerBookingService.getOwnerBookings(centerId, req.query)
+    res.json(new ApiResponse(200, 'Bookings retrieved', data))
+  })
+)
+
+router.get(
+  '/owner/calendar',
+  verifyRole('owner', 'superadmin', 'staff'),
+  asyncHandler(async (req, res) => {
+    const centerId = resolveCenterId(req)
+    const data = await ownerBookingService.getOwnerCalendar(centerId, req.query)
+    res.json(new ApiResponse(200, 'Calendar retrieved', data))
+  })
+)
+
+router.get(
+  '/owner/cancellations',
+  verifyRole('owner', 'superadmin'),
+  asyncHandler(async (req, res) => {
+    const centerId = resolveCenterId(req)
+    const data = await ownerBookingService.getCancellationAudit(centerId, req.query)
+    res.json(new ApiResponse(200, 'Cancellations retrieved', data))
+  })
+)
+
+router.get(
+  '/owner/member/:memberId',
+  verifyRole('owner', 'superadmin', 'staff'),
+  asyncHandler(async (req, res) => {
+    const centerId  = resolveCenterId(req)
+    const { memberId } = req.params
+    const data = await ownerBookingService.getMemberBookingHistory(
+      centerId,
+      memberId,
+      req.query
+    )
+    res.json(new ApiResponse(200, 'Member booking history retrieved', data))
+  })
+)
+
+router.post(
+  '/recurring/preview',
+  verifyRole('member'),
+  validatePreviewRecurring,
+  validate,
+  bookingController.previewRecurring
+)
+
+router.get(
+  '/recurring/:parentId/sessions',
+  bookingController.getRecurringSessions
+)
+
+router.patch(
+  '/recurring/:parentId/sessions/:sessionId/cancel',
+  bookingController.cancelRecurringSession
 )
 export default router

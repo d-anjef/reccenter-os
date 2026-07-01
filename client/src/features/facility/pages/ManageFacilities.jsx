@@ -68,9 +68,13 @@ const FacilityCard = ({ facility, onEdit, onToggle, onDelete }) => {
             <Icon />
           </div>
           <div className="facility-card-name-group">
-            <span className="facility-card-name">{facility.name}</span>
-            <span className="facility-card-type">{facility.type}</span>
-          </div>
+  <span className="facility-card-name">{facility.name}</span>
+  <span className="facility-card-type">
+  {facility.type === 'futsal' ? 'Court' : facility.type}
+  {facility.sport && ` · ${facility.sport}`}
+  {facility.sides?.length > 0 && ` · ${facility.sides.length} sides`}
+</span>
+</div>
         </div>
         <span className={`f-status-badge ${facility.isActive ? 'f-status-active' : 'f-status-inactive'}`}>
           {facility.isActive ? 'Active' : 'Inactive'}

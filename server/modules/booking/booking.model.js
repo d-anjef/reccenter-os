@@ -81,6 +81,14 @@ const bookingSchema = new mongoose.Schema(
     studentIdPhotoUrl: { type: String, default: null },
     studentIdVerified: { type: Boolean, default: false },
 
+    
+    sideId       : { type: mongoose.Schema.Types.ObjectId, default: null },
+    sideLabel    : { type: String, default: null },
+    sideSnapshot : {
+      label: { type: String, default: null },
+      price: { type: Number, default: null },
+    },
+
     groupBooking: { type: groupBookingSchema, default: null },
 
     trainingPackage: {
@@ -131,7 +139,9 @@ const bookingSchema = new mongoose.Schema(
     notificationSent: { type: Boolean, default: false },
 
     tentativeExpiresAt: { type: Date, default: null },
+
 confirmedAt       : { type: Date, default: null },
+paymentWindowExpiresAt: { type: Date, default: null },
 emergencyCancel: {
   isEmergency: { type: Boolean, default: false },
   reason     : { type: String, default: null },
@@ -150,6 +160,7 @@ bookingSchema.index({ facilityId: 1, date: 1, startTime: 1 })
 bookingSchema.index({ status : 1 , tentativeExpiresAt: 1 })
 bookingSchema.index({ centerId : 1, status: 1 })
 bookingSchema.index({ parentBookingId: 1 })
+bookingSchema.index({ status: 1, paymentWindowExpiresAt: 1 })
 
 //  Unique active slot includes pending_bank_verification
 bookingSchema.index(

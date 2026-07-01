@@ -29,11 +29,22 @@ const SummaryRow = ({ label, value }) => (
   </div>
 )
 
-const FutsalBookingForm = ({ facility }) => {
+const FutsalBookingForm = ({ facilities }) => {
+  // Auto-pick first court on mount
+  const [selectedFacilityId, setSelectedFacilityId] = useState(facilities[0]?._id ?? null)
+  const facility = facilities.find((f) => f._id === selectedFacilityId) ?? facilities[0]
+
+  // Side state — auto-select first if only one, force pick if multiple
+  const [selectedSideId, setSelectedSideId] = useState(() => {
+    if (!facility?.sides?.length) return null
+    if (facility.sides.length === 1) return facility.sides[0]._id
+    return null
+  })
+
   const navigate = useNavigate()
   const { user } = useAuth()
 
-  const [mode, setMode]                   = useState('single')
+    const [mode, setMode]                   = useState('single')
   const [fullName, setFullName]           = useState(user?.name || '')
   const [phone, setPhone]                 = useState(user?.phone || '')
   const [date, setDate]                   = useState(new Date().toISOString().split('T')[0])
@@ -47,6 +58,18 @@ const FutsalBookingForm = ({ facility }) => {
   const [loading, setLoading]             = useState(false)
   const [slotsLoading, setSlotsLoading]   = useState(false)
 
+
+  useEffect(() => {
+  if (!facility?.sides?.length) {
+    setSelectedSideId(null)
+  } else if (facility.sides.length === 1) {
+    setSelectedSideId(facility.sides[0]._id)
+  } else {
+    setSelectedSideId(null)
+  }
+  setSelectedSlot(null)
+}, [selectedFacilityId, facility])
+
   useEffect(() => {
     if (user?.role !== 'member') return
     getLoyaltyStatusApi()
@@ -55,24 +78,58 @@ const FutsalBookingForm = ({ facility }) => {
   }, [user?.role])
 
   useEffect(() => {
-    if (!date) return
-    setSlotsLoading(true)
-    setSelectedSlot(null)
-    setEventBlock(null)
-    getAvailableSlotsApi(facility._id, date)
-      .then((res) => {
-        const data = res.data?.data ?? {}
-        setSlots(data.slots ?? [])
-        setEventBlock(data.blockedByEvent ?? null)
-      })
-      .catch(() => setSlots([]))
-      .finally(() => setSlotsLoading(false))
-  }, [date, facility._id])
+  if (!date || !facility?._id) return
+  setSlotsLoading(true)
+  setSelectedSlot(null)
+  setEventBlock(null)
+  getAvailableSlotsApi(facility._id, date)
+    .then((res) => {
+      const data = res.data?.data ?? {}
+      setSlots(data.slots ?? [])
+      setEventBlock(data.blockedByEvent ?? null)
+    })
+    .catch(() => setSlots([]))
+    .finally(() => setSlotsLoading(false))
+}, [date, facility?._id])
 
-  const pricePerHour = selectedSlot?.price
-  ?? facility.pricingTiers?.[0]?.price
-  ?? 800
+
+const selectedSide = facility?.sides?.find((s) => s._id === selectedSideId)
+
+// ⭐ Helper: get price for a specific side at a specific time
+const getSidePriceAtTime = (side, startTime) => {
+  if (!side || !startTime) return null
+
+  // Matrix pricing path
+  if (side.tierPrices?.length > 0 && facility?.timeTiers?.length) {
+    const [h, m] = startTime.split(':').map(Number)
+    const slotMins = h * 60 + m
+    const matched = facility.timeTiers.find((t) => {
+      const [fh, fm] = t.from.split(':').map(Number)
+      const [th, tm] = t.to.split(':').map(Number)
+      return slotMins >= (fh * 60 + fm) && slotMins < (th * 60 + tm)
+    })
+    if (!matched) return null
+    const tierPrice = side.tierPrices.find((tp) => tp.tierLabel === matched.label)
+    return tierPrice?.price ?? null
+  }
+
+  // Legacy flat price
+  return side.price ?? null
+}
+
+// Current selected slot's price
+const matrixPrice = selectedSide && selectedSlot
+  ? getSidePriceAtTime(selectedSide, selectedSlot.startTime)
+  : null
+
+const pricePerHour = matrixPrice
+  ?? selectedSlot?.price
+  ?? facility?.pricingTiers?.[0]?.price
+  ?? 0
+
 const total = useFreeGame ? 0 : pricePerHour * duration
+const priceNotDefined = selectedSide && !matrixPrice && !selectedSlot?.price 
+
   const minDate = new Date().toISOString().split('T')[0]
   const maxDate = new Date(
     Date.now() + (facility.advanceBookingDays || 30) * 86400000
@@ -80,9 +137,15 @@ const total = useFreeGame ? 0 : pricePerHour * duration
 
   const handleSelectSlot = (slot) => setSelectedSlot(slot)
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!selectedSlot) return toast.error('Please select a time slot')
+
+const handleSubmit = async (e) => {
+  e.preventDefault()
+  if (!selectedSlot) return toast.error('Please select a time slot')
+
+  // ⭐ NEW — force side pick if sides exist
+  if (facility?.sides?.length > 0 && !selectedSideId) {
+    return toast.error('Please choose a side')
+  }
 
     setLoading(true)
     try {
@@ -95,50 +158,28 @@ const total = useFreeGame ? 0 : pricePerHour * duration
         paymentMethod,
         advancePaid      : 0,
         useFreeGameReward: useFreeGame,
+         sideId           : selectedSideId ?? undefined,
       })
 
       const booking     = res.data?.data?.booking
       const finalAmount = res.data?.data?.amount ?? total
 
       if (useFreeGame) {
-        toast.success('Free game booking confirmed!')
-        return navigate('/member/bookings')
-      }
+  toast.success('Free game booking confirmed!')
+  return navigate('/member/bookings')
+}
 
-      if (paymentMethod === 'cash') {
-        toast.success(`Booking reserved! Call the center to confirm. Pay Rs ${total} at venue.`)
-        return navigate('/member/bookings')
-      }
+const isTentative = booking?.status === 'tentative'
 
-      if (paymentMethod === 'bank_transfer') {
-        return navigate('/member/payment/bank-transfer', {
-          state: {
-            bookingId    : booking._id,
-            referenceType: 'booking',
-            amount       : finalAmount,
-          },
-        })
-      }
+if (isTentative) {
+  toast.success('Slot held! Confirm within the hold window on My Bookings.')
+} else if (paymentMethod === 'cash') {
+  toast.success(`Booking reserved! Pay Rs ${total} at venue.`)
+} else {
+  toast.success('Booking created — complete payment from My Bookings.')
+}
 
-      if (paymentMethod === 'esewa') {
-        return navigate('/member/payment/esewa', {
-          state: {
-            bookingId    : booking._id,
-            referenceType: 'booking',
-            amount       : finalAmount,
-          },
-        })
-      }
-
-      if (paymentMethod === 'khalti') {
-        return navigate('/member/payment/khalti', {
-          state: {
-            bookingId    : booking._id,
-            referenceType: 'booking',
-            amount       : finalAmount,
-          },
-        })
-      }
+return navigate('/member/bookings')
 
     } catch (err) {
       showApiError(err, 'Booking failed')
@@ -148,13 +189,13 @@ const total = useFreeGame ? 0 : pricePerHour * duration
   }
 
   if (mode === 'recurring') {
-    return (
-      <>
-        <ModeToggle mode={mode} setMode={setMode} />
-        <RecurringFutsalForm facility={facility} onBack={() => setMode('single')} />
-      </>
-    )
-  }
+  return (
+    <>
+      <ModeToggle mode={mode} setMode={setMode} />
+      <RecurringFutsalForm facilities={facilities} onBack={() => setMode('single')} />
+    </>
+  )
+}
 
   return (
     <>
@@ -166,7 +207,10 @@ const total = useFreeGame ? 0 : pricePerHour * duration
           <div>
             <div className="bk-card-title-row">
               <span className="bk-accent" />
-              <h2 className="bk-card-title">Book a Futsal Session</h2>
+              <h2 className="bk-card-title">
+                Book {facility?.name ?? 'Court'}
+                {facility?.sport && ` · ${facility.sport}`}
+                </h2>
             </div>
             <p className="bk-card-subtitle">Choose your date and time slot</p>
           </div>
@@ -177,6 +221,100 @@ const total = useFreeGame ? 0 : pricePerHour * duration
         </div>
 
         <div className="bk-divider" />
+
+
+        {/* ── Court Picker (only if >1 facility) ── */}
+{facilities.length > 1 && (
+  <div style={{ padding: '20px 24px 0' }}>
+    <label className="bk-label bk-label-lg">Choose court</label>
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+      gap: 8,
+      marginTop: 8,
+    }}>
+      {facilities.map((f) => {
+        const isSelected = f._id === selectedFacilityId
+        return (
+          <button
+            key={f._id}
+            type="button"
+            onClick={() => setSelectedFacilityId(f._id)}
+            style={{
+              padding: '12px 14px',
+              borderRadius: 10,
+              border: isSelected ? '2px solid #0a0a0a' : '1.5px solid #e8e8e8',
+              background: isSelected ? '#0a0a0a' : '#fff',
+              color: isSelected ? '#fff' : '#0a0a0a',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              fontWeight: 600,
+              fontSize: 13,
+              textAlign: 'left',
+              transition: 'all 0.15s',
+            }}
+          >
+            <div style={{ fontWeight: 700 }}>{f.name}</div>
+            {f.sport && (
+              <div style={{ fontSize: 11, marginTop: 2, opacity: 0.75 }}>
+                {f.sport}
+              </div>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  </div>
+)}
+
+{/* ── Side Picker (only if selected facility has sides) ── */}
+{facility?.sides?.length > 0 && (
+  <div style={{ padding: '16px 24px 0' }}>
+    <label className="bk-label bk-label-lg">
+      Choose side
+      {facility.sides.length > 1 && (
+        <span style={{ color: '#dc2626', marginLeft: 4 }}>*</span>
+      )}
+    </label>
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))',
+      gap: 8,
+      marginTop: 8,
+    }}>
+      {facility.sides.map((side) => {
+        const isSelected = side._id === selectedSideId
+        return (
+          <button
+            key={side._id}
+            type="button"
+            onClick={() => setSelectedSideId(side._id)}
+            style={{
+              padding: '12px 14px',
+              borderRadius: 10,
+              border: isSelected ? '2px solid #16a34a' : '1.5px solid #e8e8e8',
+              background: isSelected ? '#16a34a10' : '#fff',
+              color: isSelected ? '#16a34a' : '#0a0a0a',
+              cursor: 'pointer',
+              fontFamily: 'inherit',
+              fontWeight: 600,
+              fontSize: 13,
+              textAlign: 'center',
+              transition: 'all 0.15s',
+            }}
+          >
+            <div style={{ fontWeight: 700 }}>{side.label}</div>
+            <div style={{ fontSize: 11, marginTop: 2, opacity: 0.75 }}>
+  {side.tierPrices?.length > 0
+    ? `${side.tierPrices.length} tier${side.tierPrices.length > 1 ? 's' : ''}`
+    : `Rs ${side.price ?? '—'} / hr`}
+</div>
+          </button>
+        )
+      })}
+    </div>
+  </div>
+)}
 
         {eventBlock && (
           <div className="bk-event-banner">
@@ -303,12 +441,17 @@ const total = useFreeGame ? 0 : pricePerHour * duration
               )}
 
               <SlotPicker
-                slots={slots}
-                selectedSlot={selectedSlot}
-                onSelectSlot={handleSelectSlot}
-                facilityId={facility._id}
-                date={date}
-              />
+  slots={slots.map((s) => ({
+    ...s,
+    price: selectedSide
+      ? (getSidePriceAtTime(selectedSide, s.startTime) ?? s.price)
+      : s.price,
+  }))}
+  selectedSlot={selectedSlot}
+  onSelectSlot={handleSelectSlot}
+  facilityId={facility._id}
+  date={date}
+/>
 
               <div className="bk-legend">
                 <span className="bk-legend-item">
@@ -363,10 +506,33 @@ const total = useFreeGame ? 0 : pricePerHour * duration
             )}
           </>
         )}
+        {priceNotDefined && (
+  <div style={{
+    padding    : '8px 12px',
+    background : '#fef2f2',
+    border     : '1px solid #fecaca',
+    borderRadius: 6,
+    fontSize   : 12,
+    color      : '#dc2626',
+    marginTop  : 8,
+    fontWeight : 500,
+  }}>
+    ⚠ No price defined for this side at this time. Please contact the center or pick another slot.
+  </div>
+)}
 
         <div style={{ padding: '16px 24px 0' }}>
           <div className="bk-summary" style={{ margin: 0 }}>
-            <SummaryRow label="Activity"  value="Futsal" />
+            <SummaryRow label="Court"     value={facility?.name ?? '—'} />
+            {facility?.sport && (
+               <SummaryRow label="Sport"   value={facility.sport} />
+               )}
+               {selectedSide && (
+  <SummaryRow
+    label="Side"
+    value={`${selectedSide.label}${matrixPrice ? ` · Rs ${matrixPrice}/hr` : ''}`}
+  />
+)}
             <SummaryRow label="Date"      value={fmtDate(date)} />
             <SummaryRow label="Time slot" value={selectedSlot?.startTime ?? '—'} />
             <SummaryRow label="Duration"  value={`${duration} hr`} />
@@ -384,7 +550,7 @@ const total = useFreeGame ? 0 : pricePerHour * duration
           type="submit"
           className="bk-confirm-btn"
           style={{ margin: '16px 24px 24px' }}
-          disabled={loading || !selectedSlot}
+          disabled={loading || !selectedSlot || (facility?.sides?.length > 0 && !selectedSideId) || priceNotDefined}
         >
           <CalendarIcon />
           {loading
@@ -399,6 +565,7 @@ const total = useFreeGame ? 0 : pricePerHour * duration
     </>
   )
 }
+
 
 const ModeToggle = ({ mode, setMode }) => (
   <div className="bk-mode-toggle">

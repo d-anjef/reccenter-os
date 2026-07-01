@@ -76,6 +76,10 @@ export const validateCreateBooking = [
     .notEmpty().withMessage('End date is required for recurring booking')
     .matches(dateRegex).withMessage('End date must be in YYYY-MM-DD format'),
 
+  body('sideId')
+  .optional()
+  .isMongoId().withMessage('Invalid side ID'),
+
   // ─── Swimming ────────────────────────────────────────────
   body('ticketCategory')
     .if(body('bookingType').equals('swimming_ticket'))
@@ -154,4 +158,13 @@ export const validateBlockSlot = [
   body('startTime').notEmpty().matches(timeRegex).withMessage('Start time required in HH:MM'),
   body('endTime').notEmpty().matches(timeRegex).withMessage('End time required in HH:MM'),
   body('notes').optional().trim().isLength({ max: 200 }),
+]
+
+export const validatePreviewRecurring = [
+  body('facilityId').isMongoId().withMessage('Invalid facility ID'),
+  body('startDate').isISO8601().withMessage('Invalid start date'),
+  body('endDate').isISO8601().withMessage('Invalid end date'),
+  body('startTime').matches(/^([01]\d|2[0-3]):([0-5]\d)$/).withMessage('Invalid time format'),
+  body('daysOfWeek').isArray({ min: 1 }).withMessage('Select at least one day'),
+  body('sideId').optional().isMongoId().withMessage('Invalid side ID'),
 ]

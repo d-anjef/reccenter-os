@@ -154,11 +154,12 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
           title={!isClickable ? label : `Book ${timeRange}`}
         >
           <span className="bk-slot-time">{timeRange}</span>
-          {slot.price && status === 'open' && (
-            <span className="bk-slot-price">
-              Rs {slot.price}
-            </span>
-          )}
+          {status === 'open' && (
+  <span className="bk-slot-price">
+    {slot.price > 0 ? `Rs ${slot.price}` : 'Select side'}
+  </span>
+)}
+          
           <span className="bk-slot-label">{label}</span>
         </button>
 

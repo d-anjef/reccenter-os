@@ -9,7 +9,7 @@ import {
   BankIcon, UploadIcon, InfoIcon,
 } from '../components/PaymentIcons'
 import '../payment.styles.css'
-
+import PaymentWindowTimer from '../components/PaymentWindowTimer'
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 const BankTransferPayment = () => {
@@ -21,6 +21,7 @@ const BankTransferPayment = () => {
   const [bankAccounts, setBankAccounts] = useState(ctx.bankAccounts || [])
   const [referenceNote, setReferenceNote] = useState(ctx.referenceNote || '')
   const [amount]                        = useState(ctx.amount || 0)
+  const [windowExpiresAt, setWindowExpiresAt] = useState(ctx.paymentWindowExpiresAt || null)
 
   const [initing, setIniting]     = useState(!ctx.paymentId)
   const [uploading, setUploading] = useState(false)
@@ -49,11 +50,12 @@ const BankTransferPayment = () => {
       amount       : ctx.amount,
     })
       .then((res) => {
-        const data = res.data?.data
-        setPaymentId(data.paymentId)
-        setBankAccounts(data.bankAccounts || [])
-        setReferenceNote(data.referenceNote)
-      })
+  const data = res.data?.data
+  setPaymentId(data.paymentId)
+  setBankAccounts(data.bankAccounts || [])
+  setReferenceNote(data.referenceNote)
+  if (data.paymentWindowExpiresAt) setWindowExpiresAt(data.paymentWindowExpiresAt)
+})
       .catch((err) => {
         showApiError(err, 'Could not initiate bank transfer')
         navigate(-1)
@@ -126,6 +128,11 @@ const BankTransferPayment = () => {
     )
   }
 
+  const handleExpire = () => {
+  toast.error('Payment window expired. Booking cancelled.')
+  setTimeout(() => navigate('/member/bookings'), 2000)
+}
+
   return (
     <DashboardShell>
       <div className="pay-root">
@@ -133,6 +140,12 @@ const BankTransferPayment = () => {
 
           {/* ── Header ── */}
           <div className="bt-header">
+            {windowExpiresAt && (
+  <PaymentWindowTimer
+    expiresAt={windowExpiresAt}
+    onExpire={handleExpire}
+  />
+)}
             <div>
               <Link to="/member/bookings" className="bt-back">
                 <ArrowLeftIcon />

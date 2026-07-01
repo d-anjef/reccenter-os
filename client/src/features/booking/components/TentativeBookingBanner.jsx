@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
+import {useNavigate} from 'react-router-dom'
 import { confirmTentativeBookingApi } from '../services/booking.api'
 
 const ClockIcon = () => (
@@ -36,21 +37,45 @@ const formatRemaining = (ms) => {
 
 const TentativeBookingBanner = ({ booking, onConfirmed }) => {
   const [confirming, setConfirming] = useState(false)
+  const navigate = useNavigate()
   const remainingMs = useCountdown(booking.tentativeExpiresAt)
   const isExpired   = remainingMs <= 0
 
   const handleConfirm = async () => {
-    setConfirming(true)
-    try {
-      await confirmTentativeBookingApi(booking._id)
-      toast.success('Booking confirmed!')
-      onConfirmed?.()
-    } catch (err) {
-      toast.error(err.response?.data?.message ?? 'Could not confirm booking')
-    } finally {
-      setConfirming(false)
+  setConfirming(true)
+  try {
+    const res  = await confirmTentativeBookingApi(booking._id)
+    const data = res.data?.data ?? {}
+
+    if (data.requiresPayment) {
+      toast.success('Confirmed! Complete payment to lock the slot.')
+
+      const route = {
+        esewa        : '/member/payment/esewa',
+        khalti       : '/member/payment/khalti',
+        bank_transfer: '/member/payment/bank-transfer',
+      }[data.paymentMethod]
+
+      if (route) {
+        navigate(route, {
+          state: {
+            bookingId    : booking._id,
+            referenceType: 'booking',
+            amount       : data.amount,
+          },
+        })
+        return
+      }
     }
+
+    toast.success('Booking confirmed!')
+    onConfirmed?.()
+  } catch (err) {
+    toast.error(err.response?.data?.message ?? 'Could not confirm booking')
+  } finally {
+    setConfirming(false)
   }
+}
 
   return (
     <div
@@ -98,7 +123,12 @@ const TentativeBookingBanner = ({ booking, onConfirmed }) => {
             flexShrink  : 0,
           }}
         >
-          {confirming ? 'Confirming…' : 'Confirm Booking'}
+          {confirming
+    ? 'Confirming…'
+    : booking.paymentMethod === 'cash'
+      ? 'Confirm Booking'
+      : 'Confirm & Pay'
+  }
         </button>
       )}
     </div>

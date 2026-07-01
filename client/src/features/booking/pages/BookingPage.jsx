@@ -14,7 +14,7 @@ import '../booking.forms.css'
 // ─── Tab Config ───────────────────────────────────────────────────────────────
 
 const FACILITY_TABS = [
-  { type: 'futsal',   label: 'Futsal',   Icon: FutsalIcon   },
+  { type: 'futsal',   label: 'Courts',   Icon: FutsalIcon   },
   { type: 'swimming', label: 'Swimming', Icon: SwimmingIcon },
   { type: 'gym',      label: 'Gym',      Icon: GymIcon      },
   { type: 'cardio',   label: 'Cardio',   Icon: CardioIcon   },
@@ -90,7 +90,7 @@ const BookingPage = () => {
   }, [])
 
   // Facility for the active tab
-  const facilityForType = facilities.find((f) => f.type === activeType)
+  const facilitiesForType = facilities.filter((f) => f.type === activeType)
 
   // Tab list with availability flag
   const tabs = FACILITY_TABS.map((t) => ({
@@ -160,27 +160,27 @@ const BookingPage = () => {
               </div>
 
               {/* ── Form Area ── */}
-              {!facilityForType ? (
-                <div className="bk-empty">
-                  <div className="bk-empty-icon"><CalendarIcon /></div>
-                  <div className="bk-empty-title">Facility not available</div>
-                  <div className="bk-empty-desc">
-                    This facility type hasn't been configured for your center yet.
-                  </div>
-                </div>
-              ) : (
-                <div className="bk-form-area">
-                  {facilityForType.type === 'futsal' && (
-                    <FutsalBookingForm facility={facilityForType} />
-                  )}
-                  {facilityForType.type === 'swimming' && (
-                    <SwimmingBookingForm facility={facilityForType} />
-                  )}
-                  {['gym', 'cardio', 'zumba'].includes(facilityForType.type) && (
-                    <GymMembershipForm facility={facilityForType} />
-                  )}
-                </div>
-              )}
+             {facilitiesForType.length === 0 ? (
+  <div className="bk-empty">
+    <div className="bk-empty-icon"><CalendarIcon /></div>
+    <div className="bk-empty-title">Facility not available</div>
+    <div className="bk-empty-desc">
+      This facility type hasn't been configured for your center yet.
+    </div>
+  </div>
+) : (
+  <div className="bk-form-area">
+    {activeType === 'futsal' && (
+      <FutsalBookingForm facilities={facilitiesForType} />
+    )}
+    {activeType === 'swimming' && (
+      <SwimmingBookingForm facility={facilitiesForType[0]} />
+    )}
+    {['gym', 'cardio', 'zumba'].includes(activeType) && (
+      <GymMembershipForm facility={facilitiesForType[0]} />
+    )}
+  </div>
+)}
             </>
           )}
 

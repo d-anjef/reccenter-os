@@ -17,6 +17,8 @@ import OwnerEvents          from '../features/event/pages/OwnersEvents'
 import OwnerBilling         from '../features/billing/pages/OwnerBilling'
 import BroadcastHistory     from '../features/broadcast/pages/BroadcastHistory'
 import BroadcastPage        from '../features/broadcast/pages/BroadcastPage'
+import OwnerBookingsHub      from '../features/owner/pages/OwnerBookingsHub'
+import MemberBookingHistory  from '../features/owner/pages/MemberBookingHistory'
 
 // Shared staff pages — reused for owner
 import PendingPaymentsPage from '../features/staff/pages/PendingPaymentsPage'
@@ -43,6 +45,9 @@ const OwnerRoutes = () => (
         <Route path="billing"             element={<OwnerBilling />}       />
         <Route path="broadcasts"       element={<BroadcastHistory />} />
         <Route path="broadcasts/new"   element={<BroadcastPage />} />
+        <Route path="bookings"           element={<OwnerBookingsHub />}      />
+        <Route path="members/:memberId"  element={<MemberBookingHistory />}  />
+        
 
 
         {/* Payment verification — reuses staff pages */}

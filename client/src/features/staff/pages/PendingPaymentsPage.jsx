@@ -187,19 +187,38 @@ const DigitalCard = ({ payment, onApprove, onReject, onViewScreenshot }) => {
 const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
   const amount = booking.remainingAmount ?? booking.totalAmount ?? booking.amountPaid
   const isMembership = booking.bookingType?.includes('membership')
-  
-  // Helper to display facility/plan info
+  const isRecurringChild = !!booking.parentBookingId
+
   const facilityDisplay = isMembership
     ? '🎫 Membership'
     : (booking.facilityId?.name ?? '—')
-  
-  // Helper to display time (memberships don't have times)
+
   const timeDisplay = isMembership
     ? `${booking.membershipDuration ?? 30} days`
     : `${booking.startTime ?? '—'}${booking.endTime ? ` – ${booking.endTime}` : ''}`
 
   return (
     <div className="st-cash-card">
+      {isRecurringChild && (
+        <div style={{
+          background: '#eef2ff',
+          border: '1px solid #c7d2fe',
+          borderRadius: 8,
+          padding: '6px 10px',
+          marginBottom: 10,
+          fontSize: 11,
+          fontWeight: 700,
+          color: '#4338ca',
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+        }}>
+          🔁 Recurring Series Session
+        </div>
+      )}
+
       <div className="st-cash-head">
         <div className="st-cash-icon">
           <CashIcon />
@@ -214,7 +233,11 @@ const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
       <div className="st-cash-body">
         <div className="st-cash-row">
           <span>{isMembership ? 'Type' : 'Facility'}</span>
-          <strong>{facilityDisplay}</strong>
+          <strong>
+            {facilityDisplay}
+            {booking.facilityId?.sport && ` · ${booking.facilityId.sport}`}
+            {booking.sideLabel && ` · ${booking.sideLabel}`}
+          </strong>
         </div>
         <div className="st-cash-row">
           <span>{isMembership ? 'Starts' : 'Date'}</span>
@@ -224,9 +247,15 @@ const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
           <span>{isMembership ? 'Duration' : 'Time'}</span>
           <strong>{timeDisplay}</strong>
         </div>
+        {isRecurringChild && (
+          <div className="st-cash-row">
+            <span>Series total</span>
+            <strong>Rs {(booking.parentBookingId?.totalAmount ?? 0).toLocaleString()}</strong>
+          </div>
+        )}
       </div>
 
-      {variant === 'dual' ? (
+      {variant === 'dual' && !isRecurringChild ? (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <button
             className="st-btn st-btn-ghost"
@@ -251,12 +280,13 @@ const CashCard = ({ booking, onConfirm, onCollect, variant = 'dual' }) => {
           onClick={() => onCollect(booking)}
         >
           <CashIcon />
-          Collect Cash
+          {isRecurringChild ? 'Collect Session Payment' : 'Collect Cash'}
         </button>
       )}
     </div>
   )
 }
+
 const PendingPaymentsPage = () => {
   const [activeTab, setActiveTab] = useState('digital')
   const [digital, setDigital] = useState([])

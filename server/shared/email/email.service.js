@@ -27,6 +27,7 @@ import bookingCancelledTemplate      from './templates/bookingCancelled.js'
 import ownerBookingCancelledTemplate from './templates/ownerBookingCancelled.js'
 import ownerNewBookingTemplate       from './templates/ownerNewBooking.js'
 import broadcastTemplate from './templates/broadcast.js'
+import recurringBookingConfirmedTemplate from './templates/recurringBookingConfirmed.js'
 
 const PLATFORM_FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? 'noreply@reccenteros.xyz'
 const PLATFORM_REPLY_TO   = process.env.RESEND_REPLY_TO   ?? 'support@reccenteros.xyz'
@@ -227,5 +228,9 @@ export const sendOwnerNewBookingEmail = ({ to, recipientName, memberName, member
 export const sendBroadcastEmail = ({ to, memberName, subject, message, senderName, tenant }) => {
   const { subject: emailSubject, body } = broadcastTemplate({ memberName, subject, message, senderName, tenant })
   return sendTenantEmail({ to, subject: emailSubject, body, tenant })
+}
+export const sendRecurringBookingConfirmedEmail = ({ to, memberName, parentBooking, sessions, tenant }) => {
+  const { subject, body } = recurringBookingConfirmedTemplate({ memberName, parentBooking, sessions, tenant })
+  return sendTenantEmail({ to, subject, body, tenant })
 }
 export { sendEmail, sendTenantEmail }
