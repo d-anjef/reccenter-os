@@ -26,6 +26,7 @@ import subscriptionInvoiceTemplate from './templates/subscriptionInvoice.js'
 import bookingCancelledTemplate      from './templates/bookingCancelled.js'
 import ownerBookingCancelledTemplate from './templates/ownerBookingCancelled.js'
 import ownerNewBookingTemplate       from './templates/ownerNewBooking.js'
+import broadcastTemplate from './templates/broadcast.js'
 
 const PLATFORM_FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? 'noreply@reccenteros.xyz'
 const PLATFORM_REPLY_TO   = process.env.RESEND_REPLY_TO   ?? 'support@reccenteros.xyz'
@@ -221,5 +222,10 @@ export const sendOwnerNewBookingEmail = ({ to, recipientName, memberName, member
     recipientName, memberName, memberPhone, memberEmail, booking, paymentMethod, status, tenant,
   })
   return sendTenantEmail({ to, subject, body, tenant })
+}
+
+export const sendBroadcastEmail = ({ to, memberName, subject, message, senderName, tenant }) => {
+  const { subject: emailSubject, body } = broadcastTemplate({ memberName, subject, message, senderName, tenant })
+  return sendTenantEmail({ to, subject: emailSubject, body, tenant })
 }
 export { sendEmail, sendTenantEmail }

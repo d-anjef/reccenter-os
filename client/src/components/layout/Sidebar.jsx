@@ -43,6 +43,8 @@ const ROLE_NAV = {
       { to: '/owner/trainers',            icon: <ActivityIcon />,    label: 'Trainers'        },
       { to: '/owner/events',              icon: <CalendarIcon />,    label: 'Events'          },
       { to: '/owner/plans',               icon: <TagIcon />,         label: 'Plans'           },
+      { to: '/owner/broadcasts',          icon: <MailIcon />,        label: 'Broadcasts'      },
+
     ]},
     { section: 'Finance', items: [
   { to: '/owner/pending-payments',    icon: <CreditCardIcon />,  label: 'Pending Payments' },

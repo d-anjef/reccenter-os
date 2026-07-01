@@ -38,7 +38,7 @@ import contactRoutes        from './modules/contact/contact.routes.js'
 import pushRoutes           from './modules/push/push.routes.js'
 import waitlistRoutes from './modules/waitlist/waitlist.routes.js'
 import teamConfirmationRoutes from './modules/teamConfirmation/teamConfirmation.routes.js'
-
+import broadcastRoutes from './modules/broadcast/broadcast.routes.js'
 
 
 const app = express()
@@ -158,6 +158,10 @@ app.use('/api/contact',          contactRoutes)
 app.use('/api/push',             pushRoutes)
 app.use('/api/waitlist', waitlistRoutes)
 app.use('/api/team-confirmation', teamConfirmationRoutes)
+app.use('/api/broadcasts', broadcastRoutes)
+
+
+
 // ─── Health Check ─────────────────────────────────────────────
 app.get('/health', (req, res) => {
   res.json({

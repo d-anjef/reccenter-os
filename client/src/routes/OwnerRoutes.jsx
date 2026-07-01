@@ -15,6 +15,8 @@ import PaymentHistory       from '../features/payment/pages/PaymentHistory'
 import PendingApprovals     from '../features/user/pages/PendingApprovals'
 import OwnerEvents          from '../features/event/pages/OwnersEvents'
 import OwnerBilling         from '../features/billing/pages/OwnerBilling'
+import BroadcastHistory     from '../features/broadcast/pages/BroadcastHistory'
+import BroadcastPage        from '../features/broadcast/pages/BroadcastPage'
 
 // Shared staff pages — reused for owner
 import PendingPaymentsPage from '../features/staff/pages/PendingPaymentsPage'
@@ -39,6 +41,9 @@ const OwnerRoutes = () => (
         <Route path="approvals"           element={<PendingApprovals />}   />
         <Route path="events"              element={<OwnerEvents />}        />
         <Route path="billing"             element={<OwnerBilling />}       />
+        <Route path="broadcasts"       element={<BroadcastHistory />} />
+        <Route path="broadcasts/new"   element={<BroadcastPage />} />
+
 
         {/* Payment verification — reuses staff pages */}
         <Route path="pending-payments"    element={<PendingPaymentsPage />} />
