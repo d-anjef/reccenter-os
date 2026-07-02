@@ -47,27 +47,6 @@ const formatTimeRange = (startTime, endTime) => {
   const startPeriod = startH >= 12 ? 'PM' : 'AM'
   const endPeriod   = endH >= 12 ? 'PM' : 'AM'
 
-  const [waitlistCounts, setWaitlistCounts] = useState({})
-
-  useEffect(() => {
-  if (!facilityId || !date || !slots?.length) return
-
-  const bookedSlots = slots.filter((s) => s.reason === 'booked')
-  if (!bookedSlots.length) return
-
-  Promise.all(
-    bookedSlots.map((s) =>
-      getWaitlistCountApi(facilityId, date, s.startTime)
-        .then((res) => ({ startTime: s.startTime, count: res.data?.data?.count ?? 0 }))
-        .catch(() => ({ startTime: s.startTime, count: 0 }))
-    )
-  ).then((results) => {
-    const map = {}
-    results.forEach((r) => { map[r.startTime] = r.count })
-    setWaitlistCounts(map)
-  })
-}, [facilityId, date, slots?.length])
-
   if (startPeriod === endPeriod) {
     const startNoPeriod = start.replace(/\s(AM|PM)$/, '')
     return `${startNoPeriod} – ${end}`
@@ -84,8 +63,28 @@ const ClockIcon = () => (
 )
 
 const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => {
-  const [joiningId, setJoiningId]     = useState(null)
-  const [joinedTimes, setJoinedTimes] = useState(new Set())
+  const [joiningId, setJoiningId]           = useState(null)
+  const [joinedTimes, setJoinedTimes]       = useState(new Set())
+  const [waitlistCounts, setWaitlistCounts] = useState({})
+
+  useEffect(() => {
+    if (!facilityId || !date || !slots?.length) return
+
+    const bookedSlots = slots.filter((s) => s.reason === 'booked')
+    if (!bookedSlots.length) return
+
+    Promise.all(
+      bookedSlots.map((s) =>
+        getWaitlistCountApi(facilityId, date, s.startTime)
+          .then((res) => ({ startTime: s.startTime, count: res.data?.data?.count ?? 0 }))
+          .catch(() => ({ startTime: s.startTime, count: 0 }))
+      )
+    ).then((results) => {
+      const map = {}
+      results.forEach((r) => { map[r.startTime] = r.count })
+      setWaitlistCounts(map)
+    })
+  }, [facilityId, date, slots?.length])
 
   const handleJoinWaitlist = async (slot, e) => {
     e.stopPropagation()
@@ -104,12 +103,12 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
         endTime  : slot.endTime,
       })
       setJoinedTimes((prev) => new Set(prev).add(slot.startTime))
-setWaitlistCounts((prev) => ({
-  ...prev,
-  [slot.startTime]: (prev[slot.startTime] ?? 0) + 1,
-}))
-const newCount = (waitlistCounts[slot.startTime] ?? 0) + 1
-toast.success(`You're #${newCount} on the waitlist!`)
+      const newCount = (waitlistCounts[slot.startTime] ?? 0) + 1
+      setWaitlistCounts((prev) => ({
+        ...prev,
+        [slot.startTime]: newCount,
+      }))
+      toast.success(`You're #${newCount} on the waitlist!`)
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Could not join waitlist')
     } finally {
@@ -167,73 +166,72 @@ toast.success(`You're #${newCount} on the waitlist!`)
     return (
       <div key={idx} className="bk-slot-wrap" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         <button
-  type="button"
-  className={`bk-slot ${cls}`}
-  onClick={() => {
-    if (!isClickable) return
-    if (status === 'selected') {
-      onSelectSlot(null)
-    } else {
-      onSelectSlot(slot)
-    }
-  }}
+          type="button"
+          className={`bk-slot ${cls}`}
+          onClick={() => {
+            if (!isClickable) return
+            if (status === 'selected') {
+              onSelectSlot(null)
+            } else {
+              onSelectSlot(slot)
+            }
+          }}
           disabled={!isClickable}
           title={!isClickable ? label : `Book ${timeRange}`}
         >
           <span className="bk-slot-time">{timeRange}</span>
           {status === 'open' && (
-  <span className="bk-slot-price">
-    {slot.price > 0 ? `Rs ${slot.price}` : 'Select side'}
-  </span>
-)}
-          
+            <span className="bk-slot-price">
+              {slot.price > 0 ? `Rs ${slot.price}` : 'Select side'}
+            </span>
+          )}
           <span className="bk-slot-label">{label}</span>
         </button>
 
         {isBooked && (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-    {(waitlistCounts[slot.startTime] ?? 0) > 0 && !isJoined && (
-      <div style={{
-        fontSize   : 10,
-        textAlign  : 'center',
-        color      : '#737373',
-        fontWeight : 500,
-      }}>
-        {waitlistCounts[slot.startTime]} waiting
-      </div>
-    )}
-    <button
-      type="button"
-      onClick={(e) => handleJoinWaitlist(slot, e)}
-      disabled={isJoining || isJoined}
-      style={{
-        display       : 'flex',
-        alignItems    : 'center',
-        justifyContent: 'center',
-        gap           : 4,
-        padding       : '6px 8px',
-        background    : isJoined ? '#dcfce7' : '#fff',
-        color         : isJoined ? '#15803d' : '#0a0a0a',
-        border        : `1px solid ${isJoined ? '#86efac' : '#d4d4d4'}`,
-        borderRadius  : 6,
-        fontSize      : 11,
-        fontWeight    : 600,
-        cursor        : (isJoining || isJoined) ? 'not-allowed' : 'pointer',
-        transition    : 'all 150ms',
-        opacity       : isJoining ? 0.6 : 1,
-        fontFamily    : 'inherit',
-      }}
-    >
-      {isJoining ? (
-        'Adding…'
-      ) : isJoined ? (
-        <>✓ On waitlist</>
-      ) : (
-        <><ClockIcon /> Join Waitlist</>
-      )}
-    </button>
-  </div>
-)}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+            {(waitlistCounts[slot.startTime] ?? 0) > 0 && !isJoined && (
+              <div style={{
+                fontSize   : 10,
+                textAlign  : 'center',
+                color      : '#737373',
+                fontWeight : 500,
+              }}>
+                {waitlistCounts[slot.startTime]} waiting
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={(e) => handleJoinWaitlist(slot, e)}
+              disabled={isJoining || isJoined}
+              style={{
+                display       : 'flex',
+                alignItems    : 'center',
+                justifyContent: 'center',
+                gap           : 4,
+                padding       : '6px 8px',
+                background    : isJoined ? '#dcfce7' : '#fff',
+                color         : isJoined ? '#15803d' : '#0a0a0a',
+                border        : `1px solid ${isJoined ? '#86efac' : '#d4d4d4'}`,
+                borderRadius  : 6,
+                fontSize      : 11,
+                fontWeight    : 600,
+                cursor        : (isJoining || isJoined) ? 'not-allowed' : 'pointer',
+                transition    : 'all 150ms',
+                opacity       : isJoining ? 0.6 : 1,
+                fontFamily    : 'inherit',
+              }}
+            >
+              {isJoining ? (
+                'Adding…'
+              ) : isJoined ? (
+                <>✓ On waitlist</>
+              ) : (
+                <><ClockIcon /> Join Waitlist</>
+              )}
+            </button>
+          </div>
+        )}
       </div>
     )
   }
