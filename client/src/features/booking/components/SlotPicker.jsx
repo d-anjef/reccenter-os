@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { getWaitlistCountApi } from '../services/booking.api'
 import toast from 'react-hot-toast'
 import { joinWaitlistApi } from '../services/booking.api'
