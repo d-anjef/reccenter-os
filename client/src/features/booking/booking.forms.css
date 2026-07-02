@@ -1281,6 +1281,32 @@
   color: #fff;
 }
 
+.bk-slot-held,
+.bk-slot-tentative {
+  background: #fefce8;
+  border-color: #fde047;
+  color: #a16207;
+  cursor: not-allowed;
+}
+
+.bk-slot-held:hover,
+.bk-slot-tentative:hover {
+  background: #fefce8;
+  border-color: #fde047;
+}
+
+.bk-slot-held .bk-slot-time,
+.bk-slot-tentative .bk-slot-time {
+  color: #a16207;
+}
+
+.bk-slot-held .bk-slot-label,
+.bk-slot-tentative .bk-slot-label {
+  color: #ca8a04;
+}
+
+.bk-dot-held { background: #fde047; }
+
 /* ─── Legend ─────────────────────────────────────────────────────────────── */
 .bk-slot-legend {
   display: flex;

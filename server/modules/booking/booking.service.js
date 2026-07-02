@@ -187,7 +187,7 @@ const notifyBookingConfirmed = async (bookingId) => {
   }
 }
 
-const notifyOwnerOfNewBooking = async (bookingId) => {
+export const notifyOwnerOfNewBooking = async (bookingId) => {
   try {
     const populatedBooking = await Booking.findById(bookingId)
       .populate('facilityId', 'name type sport')
@@ -670,6 +670,11 @@ export const generateRecurringSlots = async (parentBookingId) => {
               sideSnapshot   : parentBooking.sideSnapshot ?? null,
               notes          : `Session ${sessionIndex + 1} of recurring series`,
             })
+            try {
+  const { generateTicketQr } = await import('./ticketQr.service.js')
+  const created = await Booking.findOne({ parentBookingId, date: dateStr })
+  if (created) await generateTicketQr(created._id)
+} catch { /* ok */ }
             generated.push(dateStr)
             sessionIndex++
           } catch { /* slot taken — skip */ }
@@ -852,6 +857,11 @@ export const cancelRecurringSession = async (parentId, sessionId, centerId, requ
   session.cancellationReason = 'Individual session cancelled from recurring series'
   await session.save()
 
+  try {
+  const { invalidateTicketQr } = await import('./ticketQr.service.js')
+  await invalidateTicketQr(booking._id)
+} catch { /* ok */ }
+
   const waitlistTypes = ['futsal_slot', 'cardio_slot']
   if (waitlistTypes.includes(session.bookingType)) {
     const { handleSlotFreed } = await import('../waitlist/waitlist.service.js')
@@ -898,6 +908,11 @@ export const cancelRecurringSeries = async (parentId, centerId, requestingUser, 
   parent.cancelledBy        = requestingUser._id
   parent.cancellationReason = options.reason ?? 'Recurring series cancelled'
   await parent.save()
+
+  try {
+  const { invalidateTicketQr } = await import('./ticketQr.service.js')
+  await invalidateTicketQr(booking._id)
+} catch { /* ok */ }
 
   await Booking.updateMany(
     {
@@ -1304,12 +1319,13 @@ export const createBooking = async (bookingData) => {
     await mongoSession.commitTransaction()
 
     if (result.booking) {
-      if (result.booking.status === BOOKING_STATUS.CONFIRMED) {
-        notifyBookingConfirmed(result.booking._id).catch(() => {})
-      } else {
-        notifyOwnerOfNewBooking(result.booking._id).catch(() => {})
-      }
-    }
+  // Only notify on immediate CONFIRMED bookings (e.g., free games)
+  // Tentative/pending: owner is notified when member confirms tentative,
+  // OR when member uploads QR payment proof
+  if (result.booking.status === BOOKING_STATUS.CONFIRMED) {
+    notifyBookingConfirmed(result.booking._id).catch(() => {})
+  }
+}
 
     return result
   } catch (error) {
@@ -1327,7 +1343,6 @@ export const createBooking = async (bookingData) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // CASH PAYMENT CONFIRMATION
 // ─────────────────────────────────────────────────────────────────────────────
-
 export const confirmPayment = async (bookingId, staffId) => {
   const booking = await Booking.findById(bookingId)
   if (!booking) throw new ApiError(404, 'Booking not found')
@@ -1387,11 +1402,40 @@ export const confirmPayment = async (bookingId, staffId) => {
     await generateRecurringSlots(booking._id)
   }
 
-  notifyBookingConfirmed(booking._id).catch(() => {})
+  // Generate QR if not already (for direct Collect Cash without prior confirm)
+  try {
+    const { generateTicketQr } = await import('./ticketQr.service.js')
+    await generateTicketQr(booking._id)
+  } catch (err) {
+    console.warn('[TicketQR] Generation failed:', err.message)
+  }
+
+  // Send Payment Received / Thank You email
+  try {
+    const populatedBooking = await Booking.findById(booking._id)
+      .populate('facilityId', 'name type sport')
+      .populate('memberId', 'name email phone')
+      .lean()
+
+    const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
+
+    const { sendPaymentReceivedEmail } = await import('../../shared/email/email.service.js')
+
+    if (populatedBooking.memberId?.email) {
+      sendPaymentReceivedEmail({
+        to        : populatedBooking.memberId.email,
+        memberName: populatedBooking.memberId.name,
+        booking   : populatedBooking,
+        payment,
+        tenant,
+      }).catch((err) => console.warn('[Email] Payment received failed:', err.message))
+    }
+  } catch (err) {
+    console.warn('[Email] confirmPayment notification failed:', err.message)
+  }
 
   return { booking, payment }
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 // ONLINE PAYMENT SUCCESS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1405,6 +1449,13 @@ export const handleOnlinePaymentSuccess = async (bookingId, paymentId) => {
   booking.remainingAmount = 0
   booking.paymentId = paymentId
   await booking.save()
+
+  try {
+  const { generateTicketQr } = await import('./ticketQr.service.js')
+  await generateTicketQr(booking._id)
+} catch (err) {
+  console.warn('[TicketQR] Generation failed:', err.message)
+}
 
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, {
@@ -1625,6 +1676,11 @@ export const cancelBooking = async (bookingId, centerId, requestingUser, reason,
   }
 
   await booking.save()
+
+  try {
+  const { invalidateTicketQr } = await import('./ticketQr.service.js')
+  await invalidateTicketQr(booking._id)
+} catch { /* ok */ }
 
   if (booking.membershipId) {
     await Membership.findByIdAndUpdate(booking.membershipId, { status: 'cancelled' })
@@ -1884,10 +1940,10 @@ export const getAvailableSlots = async (facilityId, date) => {
 
   const [allBookings, allWalkIns] = await Promise.all([
     Booking.find({
-      facilityId,
-      date,
-      status: { $in: ACTIVE_BOOKING_STATUSES },
-    }).select('startTime').lean(),
+  facilityId,
+  date,
+  status: { $in: ACTIVE_BOOKING_STATUSES },
+}).select('startTime status').lean(),
 
     (async () => {
       try {
@@ -1899,10 +1955,28 @@ export const getAvailableSlots = async (facilityId, date) => {
     })(),
   ])
 
-  const bookedTimes = new Set([
-    ...allBookings.map((b) => b.startTime),
-    ...allWalkIns.map((w) => w.startTime),
-  ])
+  const tentativeTimes = new Set(
+  allBookings
+    .filter((b) => b.status === BOOKING_STATUS.TENTATIVE)
+    .map((b) => b.startTime)
+)
+
+const heldTimes = new Set(
+  allBookings
+    .filter((b) => [
+      BOOKING_STATUS.PENDING_CASH,
+      BOOKING_STATUS.PENDING,
+      BOOKING_STATUS.PENDING_BANK_VERIFICATION,
+    ].includes(b.status))
+    .map((b) => b.startTime)
+)
+
+const confirmedTimes = new Set([
+  ...allBookings
+    .filter((b) => b.status === BOOKING_STATUS.CONFIRMED)
+    .map((b) => b.startTime),
+  ...allWalkIns.map((w) => w.startTime),
+])
 
   const todayStr           = nepalTodayStr()
   const isToday            = date === todayStr
@@ -1924,10 +1998,18 @@ export const getAvailableSlots = async (facilityId, date) => {
       reason = 'past'
     }
 
-    if (available && bookedTimes.has(startTime)) {
-      available = false
-      reason = 'booked'
-    }
+    if (available) {
+  if (confirmedTimes.has(startTime)) {
+    available = false
+    reason = 'booked'
+  } else if (heldTimes.has(startTime)) {
+    available = false
+    reason = 'held'
+  } else if (tentativeTimes.has(startTime)) {
+    available = false
+    reason = 'tentative'
+  }
+}
 
     if (available && timeRangeEvents.length > 0) {
       for (const ev of timeRangeEvents) {
@@ -2002,8 +2084,17 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
     await generateRecurringSlots(booking._id)
   }
 
+  // Generate QR immediately — pay-after-play culture (Nepal)
+  try {
+    const { generateTicketQr } = await import('./ticketQr.service.js')
+    await generateTicketQr(booking._id)
+  } catch (err) {
+    console.warn('[TicketQR] Generation failed:', err.message)
+  }
+
   const tenant = await Center.findById(booking.centerId).lean().catch(() => null)
 
+  // Send confirmation email WITH QR (member can enter and pay at counter)
   if (booking.bookingType === 'futsal_recurring') {
     try {
       const parentBooking = await Booking.findById(booking._id)
@@ -2031,19 +2122,19 @@ export const confirmBookingOnly = async (bookingId, staffId) => {
   } else {
     try {
       const populatedBooking = await Booking.findById(booking._id)
-        .populate('facilityId', 'name')
-        .populate('memberId', 'name email')
+        .populate('facilityId', 'name type sport')
+        .populate('memberId', 'name email phone')
         .lean()
 
-      const { sendBookingConfirmedPaymentDueEmail } = await import('../../shared/email/email.service.js')
+      const { sendBookingConfirmationEmail } = await import('../../shared/email/email.service.js')
 
       if (populatedBooking.memberId?.email) {
-        sendBookingConfirmedPaymentDueEmail({
+        sendBookingConfirmationEmail({
           to        : populatedBooking.memberId.email,
           memberName: populatedBooking.memberId.name,
           booking   : populatedBooking,
           tenant,
-        }).catch((err) => console.warn('[Email] Payment-due email failed:', err.message))
+        }).catch((err) => console.warn('[Email] Confirmation email failed:', err.message))
       }
     } catch (err) {
       console.warn('[Email] confirmBookingOnly notification failed:', err.message)

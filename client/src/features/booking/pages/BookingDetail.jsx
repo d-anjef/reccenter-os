@@ -9,6 +9,7 @@ import {
   cancelRecurringSessionApi,
   getRecurringCancelPreviewApi,
   cancelRecurringSeriesApi,
+  getBookingTicketQrApi,
 } from '../services/booking.api'
 import { showApiError }                      from '../../../utils/showApiError'
 import TeamConfirmationCard                  from '../components/TeamConfirmationCard'
@@ -68,6 +69,9 @@ const BookingDetails = () => {
 const [sessionsLoading, setSessionsLoading] = useState(false)
 const [cancellingSessionId, setCancellingSessionId] = useState(null)
 
+const [qrData, setQrData] = useState(null)
+const [qrLoading, setQrLoading] = useState(false)
+
   const fetchBooking = useCallback(async () => {
     setLoading(true)
     try {
@@ -101,6 +105,20 @@ const [cancellingSessionId, setCancellingSessionId] = useState(null)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [showModal])
+
+
+  useEffect(() => {
+  if (!booking?._id) return
+  const eligibleTypes = ['futsal_slot', 'cardio_slot', 'swimming_ticket', 'gym_daypass', 'cardio_daypass', 'zumba_enrollment']
+  if (!eligibleTypes.includes(booking.bookingType)) return
+  if (booking.status !== 'confirmed') return
+
+  setQrLoading(true)
+  getBookingTicketQrApi(booking._id)
+    .then((res) => setQrData(res.data?.data))
+    .catch(() => setQrData(null))
+    .finally(() => setQrLoading(false))
+}, [booking?._id, booking?.status, booking?.bookingType])
 
 
 const handleCancelSeries = async () => {
@@ -538,6 +556,64 @@ const handleCancelSeries = async () => {
       </>
     )}
   </InfoCard>
+)}
+
+{qrData?.available && (
+  <div style={{
+    background   : '#fff',
+    border       : '1px solid #e5e5e5',
+    borderRadius : 12,
+    padding      : 24,
+    marginTop    : 16,
+    textAlign    : 'center',
+  }}>
+    <div style={{
+      fontSize      : 12,
+      fontWeight    : 700,
+      color         : '#737373',
+      textTransform : 'uppercase',
+      letterSpacing : '0.06em',
+      marginBottom  : 12,
+    }}>
+      Your Entry Ticket
+    </div>
+    <img
+      src={qrData.imageDataUrl}
+      alt="Entry QR"
+      style={{
+        width        : 240,
+        height       : 240,
+        margin       : '0 auto',
+        display      : 'block',
+        borderRadius : 8,
+      }}
+    />
+    <div style={{ fontSize: 13, color: '#404040', marginTop: 12, fontWeight: 500 }}>
+      Present this QR at the counter for check-in
+    </div>
+    <div style={{ fontSize: 11, color: '#737373', marginTop: 4 }}>
+      Valid for {booking.date} only · single use
+    </div>
+  </div>
+)}
+
+{qrData?.used && (
+  <div style={{
+    background   : '#eff6ff',
+    border       : '1px solid #93c5fd',
+    borderRadius : 12,
+    padding      : 20,
+    marginTop    : 16,
+    textAlign    : 'center',
+    color        : '#1d4ed8',
+  }}>
+    <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+      ✓ Checked In
+    </div>
+    <div style={{ fontSize: 13, opacity: 0.85 }}>
+      Ticket used on {new Date(qrData.scannedAt).toLocaleString('en-GB')}
+    </div>
+  </div>
 )}
 
         </div>

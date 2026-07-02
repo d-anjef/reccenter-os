@@ -28,6 +28,7 @@ import ownerBookingCancelledTemplate from './templates/ownerBookingCancelled.js'
 import ownerNewBookingTemplate       from './templates/ownerNewBooking.js'
 import broadcastTemplate from './templates/broadcast.js'
 import recurringBookingConfirmedTemplate from './templates/recurringBookingConfirmed.js'
+import paymentReceivedTemplate from './templates/paymentReceived.js'
 
 const PLATFORM_FROM_EMAIL = process.env.RESEND_FROM_EMAIL ?? 'noreply@reccenteros.xyz'
 const PLATFORM_REPLY_TO   = process.env.RESEND_REPLY_TO   ?? 'support@reccenteros.xyz'
@@ -77,8 +78,31 @@ const sendTenantEmail = async ({ to, subject, body, tenant }) => {
   })
 }
 
-export const sendBookingConfirmationEmail = ({ to, memberName, booking, tenant }) => {
-  const { subject, body } = bookingConfirmedTemplate({ memberName, booking, tenant })
+export const sendBookingConfirmationEmail = async ({ to, memberName, booking, tenant }) => {
+  let qrImageUrl = null
+
+  if (booking?.ticketQr?.uuid) {
+    try {
+      const { generateQrImageUrl } = await import('../../modules/booking/ticketQr.service.js')
+      qrImageUrl = await generateQrImageUrl(booking.ticketQr.uuid, booking._id)
+    } catch { /* ok */ }
+  }
+
+  const { subject, body } = bookingConfirmedTemplate({ memberName, booking, tenant, qrImageUrl })
+  return sendTenantEmail({ to, subject, body, tenant })
+}
+
+export const sendPaymentReceivedEmail = async ({ to, memberName, booking, payment, tenant }) => {
+  let qrImageUrl = null
+
+  if (booking?.ticketQr?.uuid) {
+    try {
+      const { generateQrImageUrl } = await import('../../modules/booking/ticketQr.service.js')
+      qrImageUrl = await generateQrImageUrl(booking.ticketQr.uuid, booking._id)
+    } catch { /* ok */ }
+  }
+
+  const { subject, body } = paymentReceivedTemplate({ memberName, booking, payment, tenant, qrImageUrl })
   return sendTenantEmail({ to, subject, body, tenant })
 }
 
@@ -146,6 +170,7 @@ export const sendPaymentReceiptEmail = ({ to, memberName, payment, booking, tena
   const { subject, body } = paymentReceiptTemplate({ memberName, payment, booking, tenant })
   return sendTenantEmail({ to, subject, body, tenant })
 }
+
 export const sendStaffCredentialsEmail = ({ to, ownerName, companyName, credentialsHtml, tempPassword, tenant }) => {
   const { subject, body } = staffCredentialsTemplate({ ownerName, companyName, credentialsHtml, tempPassword, tenant })
   return sendTenantEmail({ to, subject, body, tenant })
@@ -170,6 +195,7 @@ export const sendMemberTempPasswordEmail = (to, data) => {
   console.log('[Email] sendMemberTempPasswordEmail called — not yet migrated')
   return Promise.resolve()
 }
+
 export const sendUpgradeRequestEmail = ({ ownerEmail, ownerName, centerName, currentPlan, requestedPlan, amount, transactionId, tenant }) => {
   const { subject, body } = upgradeRequestReceivedTemplate({
     ownerName, centerName, currentPlan, requestedPlan, amount, transactionId, tenant,
@@ -229,8 +255,10 @@ export const sendBroadcastEmail = ({ to, memberName, subject, message, senderNam
   const { subject: emailSubject, body } = broadcastTemplate({ memberName, subject, message, senderName, tenant })
   return sendTenantEmail({ to, subject: emailSubject, body, tenant })
 }
+
 export const sendRecurringBookingConfirmedEmail = ({ to, memberName, parentBooking, sessions, tenant }) => {
   const { subject, body } = recurringBookingConfirmedTemplate({ memberName, parentBooking, sessions, tenant })
   return sendTenantEmail({ to, subject, body, tenant })
 }
+
 export { sendEmail, sendTenantEmail }

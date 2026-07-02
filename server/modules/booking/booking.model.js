@@ -15,8 +15,8 @@ const rescheduleHistorySchema = new mongoose.Schema(
 const recurringConfigSchema = new mongoose.Schema(
   {
     frequency     : { type: String, enum: ['weekly', 'monthly'], required: true },
-    daysOfWeek    : { type: [String], default: [] }, // ⭐ multi-day support
-    dayOfWeek     : { type: String, default: null }, // legacy single-day (kept for compat)
+    daysOfWeek    : { type: [String], default: [] }, 
+    dayOfWeek     : { type: String, default: null }, 
     dayOfMonth    : { type: Number, min: 1, max: 31 },
     startDate     : { type: String, required: true },
     endDate       : { type: String, required: true },
@@ -81,6 +81,13 @@ const bookingSchema = new mongoose.Schema(
     studentIdPhotoUrl: { type: String, default: null },
     studentIdVerified: { type: Boolean, default: false },
 
+    ticketQr: {
+  uuid       : { type: String, default: null },
+  generatedAt: { type: Date, default: null },
+  scannedAt  : { type: Date, default: null },
+  scannedBy  : { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+},
+
     
     sideId       : { type: mongoose.Schema.Types.ObjectId, default: null },
     sideLabel    : { type: String, default: null },
@@ -97,7 +104,6 @@ const bookingSchema = new mongoose.Schema(
       expiryDate     : { type: String, default: null },
     },
 
-    // ⭐ NEW: link to membership (so memberships appear in My Bookings)
     membershipId: { type: mongoose.Schema.Types.ObjectId, ref: 'Membership', default: null },
     membershipDuration: { type: Number, default: null }, // days
 
@@ -161,6 +167,10 @@ bookingSchema.index({ status : 1 , tentativeExpiresAt: 1 })
 bookingSchema.index({ centerId : 1, status: 1 })
 bookingSchema.index({ parentBookingId: 1 })
 bookingSchema.index({ status: 1, paymentWindowExpiresAt: 1 })
+bookingSchema.index(
+  { 'ticketQr.uuid': 1 },
+  { unique: true, partialFilterExpression: { 'ticketQr.uuid': { $type: 'string' } } }
+)
 
 //  Unique active slot includes pending_bank_verification
 bookingSchema.index(

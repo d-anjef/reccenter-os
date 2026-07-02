@@ -187,4 +187,44 @@ router.patch(
   '/recurring/:parentId/sessions/:sessionId/cancel',
   bookingController.cancelRecurringSession
 )
+
+router.get(
+  '/:id/ticket-qr',
+  validateBookingId,
+  validate,
+  asyncHandler(async (req, res) => {
+    const { getBookingById } = await import('./booking.service.js')
+    const { generateQrImageDataUrl } = await import('./ticketQr.service.js')
+
+    const booking = await getBookingById(
+      req.params.id,
+      resolveCenterId(req),
+      req.user
+    )
+
+    if (!booking.ticketQr?.uuid) {
+      return res.status(200).json(new ApiResponse(200, 'No QR available', {
+        available: false,
+        reason: booking.status !== 'confirmed' ? 'Booking not yet confirmed' : 'QR not generated',
+      }))
+    }
+
+    if (booking.ticketQr.scannedAt) {
+      return res.status(200).json(new ApiResponse(200, 'QR already used', {
+        available: false,
+        used     : true,
+        scannedAt: booking.ticketQr.scannedAt,
+      }))
+    }
+
+    const imageDataUrl = await generateQrImageDataUrl(booking.ticketQr.uuid)
+
+    res.status(200).json(new ApiResponse(200, 'QR retrieved', {
+      available  : true,
+      imageDataUrl,
+      uuid       : booking.ticketQr.uuid,
+      generatedAt: booking.ticketQr.generatedAt,
+    }))
+  })
+)
 export default router

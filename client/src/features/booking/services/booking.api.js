@@ -87,3 +87,6 @@ export const getWaitlistPositionApi = (id) =>
 
 export const getWaitlistCountApi = (facilityId, date, startTime) =>
   axiosInstance.get('/waitlist/slot/count', { params: { facilityId, date, startTime } })
+
+export const getBookingTicketQrApi = (id) =>
+  axiosInstance.get(`/bookings/${id}/ticket-qr`)

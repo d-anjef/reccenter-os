@@ -460,6 +460,9 @@ return navigate('/member/bookings')
                 <span className="bk-legend-item">
                   <span className="bk-dot bk-dot-booked" />Booked
                 </span>
+                <span className="bk-legend-item">
+                  <span className="bk-dot bk-dot-held" />Held
+                </span>
                 {date === new Date().toISOString().split('T')[0] && (
                   <span className="bk-legend-item">
                     <span className="bk-dot bk-dot-past" />Past

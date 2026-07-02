@@ -1,7 +1,7 @@
-﻿import { Router }                  from 'express'
+﻿import { Router }                from 'express'
+import resolveTenant             from '../../middleware/tenant.middleware.js'
 import { verifyToken, verifyRole } from '../../middleware/auth.middleware.js'
-import resolveTenant               from '../../middleware/tenant.middleware.js'
-import { validate }                from '../../middleware/validate.middleware.js'
+import { validate }              from '../../middleware/validate.middleware.js'
 import {
   validateQrCheckIn,
   validateManualCheckIn,
@@ -9,7 +9,11 @@ import {
   validateVerifyStudentId,
   validateAttendanceQuery,
 } from './attendance.validation.js'
-import * as attendanceController   from './attendance.controller.js'
+import * as attendanceController from './attendance.controller.js'
+import * as ticketQrService      from '../booking/ticketQr.service.js'
+import asyncHandler              from '../../utils/asyncHandler.js'
+import ApiResponse               from '../../utils/ApiResponse.js'
+import { resolveCenterId }       from '../../utils/resolveCenterId.js'
 
 const router = Router()
 
@@ -48,6 +52,20 @@ router.get('/occupancy/:facilityId',
 router.get('/',
   validateAttendanceQuery, validate,
   attendanceController.getAttendance
+)
+
+router.post(
+  '/scan-ticket',
+  verifyRole('staff', 'owner', 'superadmin'),
+  asyncHandler(async (req, res) => {
+    const { uuid } = req.body
+    const result = await ticketQrService.scanTicketQr({
+      uuid,
+      staffId : req.user._id,
+      centerId: resolveCenterId(req),
+    })
+    res.status(200).json(new ApiResponse(200, 'Check-in successful', result))
+  })
 )
 
 export default router

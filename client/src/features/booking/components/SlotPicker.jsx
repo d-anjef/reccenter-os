@@ -5,21 +5,25 @@ import { joinWaitlistApi } from '../services/booking.api'
 import '../booking.forms.css'
 
 const SLOT_STATUS = {
-  selected : { cls: 'bk-slot-selected', label: 'Selected'  },
-  past     : { cls: 'bk-slot-past',     label: 'Past'      },
-  event    : { cls: 'bk-slot-event',    label: 'Event'     },
-  booked   : { cls: 'bk-slot-booked',   label: 'Booked'    },
-  closed   : { cls: 'bk-slot-closed',   label: 'Closed'    },
-  open     : { cls: 'bk-slot-open',     label: 'Available' },
+  selected  : { cls: 'bk-slot-selected',  label: 'Selected'  },
+  past      : { cls: 'bk-slot-past',      label: 'Past'      },
+  event     : { cls: 'bk-slot-event',     label: 'Event'     },
+  booked    : { cls: 'bk-slot-booked',    label: 'Booked'    },
+  held      : { cls: 'bk-slot-held',      label: 'Held'      },
+  tentative : { cls: 'bk-slot-tentative', label: 'Held'      },
+  closed    : { cls: 'bk-slot-closed',    label: 'Closed'    },
+  open      : { cls: 'bk-slot-open',      label: 'Available' },
 }
 
 const getSlotStatus = (slot, selectedSlot) => {
   if (selectedSlot?.startTime === slot.startTime) return 'selected'
   if (!slot.available) {
-    if (slot.reason === 'past')   return 'past'
-    if (slot.reason === 'event')  return 'event'
-    if (slot.reason === 'booked') return 'booked'
-    if (slot.reason === 'closed') return 'closed'
+    if (slot.reason === 'past')      return 'past'
+    if (slot.reason === 'event')     return 'event'
+    if (slot.reason === 'booked')    return 'booked'
+    if (slot.reason === 'held')      return 'held'
+    if (slot.reason === 'tentative') return 'tentative'
+    if (slot.reason === 'closed')    return 'closed'
     return 'closed'
   }
   return 'open'
@@ -157,7 +161,7 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
     const status         = getSlotStatus(slot, selectedSlot)
     const { cls, label } = SLOT_STATUS[status]
     const isClickable    = slot.available
-    const isBooked       = status === 'booked'
+    const isBooked       = ['booked', 'held', 'tentative'].includes(status)
     const isJoined       = joinedTimes.has(slot.startTime)
     const isJoining      = joiningId === slot.startTime
 

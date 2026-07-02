@@ -112,10 +112,43 @@ export const verifyEsewa = async ({ encodedData, centerId }) => {
     })
   }
 
-  const member = await User.findById(payment.memberId).select('name email').lean()
-  if (member) {
-    try { await sendPaymentReceiptEmail(member.email, member.name, payment) } catch { /* ok */ }
+  try {
+  const populatedBooking = await Booking.findOne({ paymentId: payment._id })
+    .populate('facilityId', 'name type sport')
+    .populate('memberId', 'name email phone')
+    .lean()
+
+  if (populatedBooking) {
+    // Generate QR for the ticket
+    try {
+      const { generateTicketQr } = await import('../booking/ticketQr.service.js')
+      await generateTicketQr(populatedBooking._id)
+    } catch (err) {
+      console.warn('[TicketQR] Generation failed:', err.message)
+    }
+
+    // Refetch with QR
+    const bookingWithQr = await Booking.findById(populatedBooking._id)
+      .populate('facilityId', 'name type sport')
+      .populate('memberId', 'name email phone')
+      .lean()
+
+    const tenant = await Center.findById(centerId).lean().catch(() => null)
+
+    if (bookingWithQr.memberId?.email) {
+      const { sendPaymentReceivedEmail } = await import('../../shared/email/email.service.js')
+      sendPaymentReceivedEmail({
+        to        : bookingWithQr.memberId.email,
+        memberName: bookingWithQr.memberId.name,
+        booking   : bookingWithQr,
+        payment,
+        tenant,
+      }).catch((err) => console.warn('[Email] Payment received failed:', err.message))
+    }
   }
+} catch (err) {
+  console.warn('[Payment] Post-verify notification failed:', err.message)
+}
 
   await auditLog({
     centerId,
@@ -606,13 +639,39 @@ export const uploadQRProof = async ({
   payment.bankReferenceNumber = transactionId || null
   payment.bankTransferNotes   = notes         || ''
   payment.status              = PAYMENT_STATUS.PENDING_BANK_VERIFICATION
-
-  await Booking.findOneAndUpdate(
-  { paymentId: payment._id },
-  { paymentWindowExpiresAt: null }
-).catch(() => {})
-
   await payment.save()
+
+  // Clear payment window on booking
+  await Booking.findOneAndUpdate(
+    { paymentId: payment._id },
+    { paymentWindowExpiresAt: null }
+  ).catch(() => {})
+
+  // Notify owner that payment awaits verification
+  try {
+    if (['booking', 'ticket', 'daypass'].includes(payment.referenceType)) {
+      const { default: notifyBooking } = await import('../booking/booking.service.js')
+        .then((m) => ({ default: null }))
+        .catch(() => ({ default: null }))
+
+      const { notifyOwnerOfNewBooking } = await import('../booking/booking.service.js').catch(() => ({}))
+
+      if (notifyOwnerOfNewBooking) {
+        notifyOwnerOfNewBooking(payment.referenceId).catch(() => {})
+      }
+    }
+  } catch (err) {
+    console.warn('[Payment] Owner notification failed:', err.message)
+  }
+
+  try {
+  const { notifyOwnerOfNewBooking } = await import('../booking/booking.service.js').catch(() => ({}))
+  if (notifyOwnerOfNewBooking) {
+    notifyOwnerOfNewBooking(payment.referenceId).catch(() => {})
+  }
+} catch (err) {
+  console.warn('[Payment] Owner notification failed:', err.message)
+}
 
   return payment
 }
