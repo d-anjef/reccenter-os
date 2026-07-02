@@ -125,11 +125,30 @@ export const getMyWaitlist = async (memberId, centerId) => {
     memberId, centerId,
     status: { $in: ['waiting', 'offered'] },
   })
-    .populate('facilityId', 'name type')
+    .populate('facilityId', 'name type sport')
     .sort({ date: 1, startTime: 1 })
     .lean()
 
-  return entries
+  // Group entries by slot key to fetch queues efficiently
+  const enriched = await Promise.all(
+    entries.map(async (entry) => {
+      if (entry.status === 'offered') {
+        return { ...entry, position: 0, totalInQueue: 0 }
+      }
+
+      const queue = await getWaitlistForSlot({
+        centerId  : entry.centerId,
+        facilityId: entry.facilityId._id,
+        date      : entry.date,
+        startTime : entry.startTime,
+      })
+
+      const pos = computePositionInQueue(queue, entry._id)
+      return { ...entry, position: pos?.position ?? null, totalInQueue: pos?.totalInQueue ?? queue.length }
+    })
+  )
+
+  return enriched
 }
 
 export const getWaitlistForSlot = async ({ centerId, facilityId, date, startTime }) => {
@@ -336,4 +355,46 @@ export const clearMemberWaitlistsForDate = async (memberId, date) => {
 
 export const handleSlotFreed = async ({ centerId, facilityId, date, startTime, endTime }) => {
   return offerSlotToNextInLine({ centerId, facilityId, date, startTime, endTime })
+}
+
+// ─── POSITION CALCULATION ────────────────────────────────────
+
+const computePositionInQueue = (queue, waitlistId) => {
+  const index = queue.findIndex((e) => e._id.toString() === String(waitlistId))
+  if (index === -1) return null
+  return {
+    position   : index + 1,
+    totalInQueue: queue.length,
+  }
+}
+
+export const getWaitlistPosition = async (waitlistId, memberId) => {
+  const entry = await Waitlist.findOne({ _id: waitlistId, memberId }).lean()
+  if (!entry) throw new ApiError(404, 'Waitlist entry not found')
+
+  if (entry.status === 'offered') {
+    return { position: 0, totalInQueue: 0, status: 'offered', message: 'Slot offered to you' }
+  }
+
+  if (entry.status !== 'waiting') {
+    return { position: null, totalInQueue: 0, status: entry.status }
+  }
+
+  const queue = await getWaitlistForSlot({
+    centerId  : entry.centerId,
+    facilityId: entry.facilityId,
+    date      : entry.date,
+    startTime : entry.startTime,
+  })
+
+  const pos = computePositionInQueue(queue, waitlistId)
+  return { ...pos, status: 'waiting' }
+}
+
+export const getWaitlistCountForSlot = async ({ centerId, facilityId, date, startTime }) => {
+  const count = await Waitlist.countDocuments({
+    centerId, facilityId, date, startTime,
+    status: 'waiting',
+  })
+  return count
 }

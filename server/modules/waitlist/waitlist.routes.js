@@ -88,4 +88,32 @@ router.post(
   })
 )
 
+router.get(
+  '/:id/position',
+  verifyRole('member'),
+  param('id').isMongoId(),
+  validate,
+  asyncHandler(async (req, res) => {
+    const result = await waitlistService.getWaitlistPosition(req.params.id, req.user._id)
+    res.status(200).json(new ApiResponse(200, 'Position retrieved', result))
+  })
+)
+
+router.get(
+  '/slot/count',
+  asyncHandler(async (req, res) => {
+    const { facilityId, date, startTime } = req.query
+    if (!facilityId || !date || !startTime) {
+      return res.status(400).json(new ApiResponse(400, 'Missing params', null))
+    }
+    const count = await waitlistService.getWaitlistCountForSlot({
+      centerId: resolveCenterId(req),
+      facilityId,
+      date,
+      startTime,
+    })
+    res.status(200).json(new ApiResponse(200, 'Count retrieved', { count }))
+  })
+)
+
 export default router

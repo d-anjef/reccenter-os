@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getWaitlistCountApi } from '../services/booking.api'
 import toast from 'react-hot-toast'
 import { joinWaitlistApi } from '../services/booking.api'
 import '../booking.forms.css'
@@ -46,6 +47,27 @@ const formatTimeRange = (startTime, endTime) => {
   const startPeriod = startH >= 12 ? 'PM' : 'AM'
   const endPeriod   = endH >= 12 ? 'PM' : 'AM'
 
+  const [waitlistCounts, setWaitlistCounts] = useState({})
+
+  useEffect(() => {
+  if (!facilityId || !date || !slots?.length) return
+
+  const bookedSlots = slots.filter((s) => s.reason === 'booked')
+  if (!bookedSlots.length) return
+
+  Promise.all(
+    bookedSlots.map((s) =>
+      getWaitlistCountApi(facilityId, date, s.startTime)
+        .then((res) => ({ startTime: s.startTime, count: res.data?.data?.count ?? 0 }))
+        .catch(() => ({ startTime: s.startTime, count: 0 }))
+    )
+  ).then((results) => {
+    const map = {}
+    results.forEach((r) => { map[r.startTime] = r.count })
+    setWaitlistCounts(map)
+  })
+}, [facilityId, date, slots?.length])
+
   if (startPeriod === endPeriod) {
     const startNoPeriod = start.replace(/\s(AM|PM)$/, '')
     return `${startNoPeriod} – ${end}`
@@ -82,7 +104,12 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
         endTime  : slot.endTime,
       })
       setJoinedTimes((prev) => new Set(prev).add(slot.startTime))
-      toast.success("You're on the waitlist! We'll notify you if it opens up.")
+setWaitlistCounts((prev) => ({
+  ...prev,
+  [slot.startTime]: (prev[slot.startTime] ?? 0) + 1,
+}))
+const newCount = (waitlistCounts[slot.startTime] ?? 0) + 1
+toast.success(`You're #${newCount} on the waitlist!`)
     } catch (err) {
       toast.error(err.response?.data?.message ?? 'Could not join waitlist')
     } finally {
@@ -164,37 +191,49 @@ const SlotPicker = ({ slots, selectedSlot, onSelectSlot, facilityId, date }) => 
         </button>
 
         {isBooked && (
-          <button
-            type="button"
-            onClick={(e) => handleJoinWaitlist(slot, e)}
-            disabled={isJoining || isJoined}
-            style={{
-              display       : 'flex',
-              alignItems    : 'center',
-              justifyContent: 'center',
-              gap           : 4,
-              padding       : '6px 8px',
-              background    : isJoined ? '#dcfce7' : '#fff',
-              color         : isJoined ? '#15803d' : '#0a0a0a',
-              border        : `1px solid ${isJoined ? '#86efac' : '#d4d4d4'}`,
-              borderRadius  : 6,
-              fontSize      : 11,
-              fontWeight    : 600,
-              cursor        : (isJoining || isJoined) ? 'not-allowed' : 'pointer',
-              transition    : 'all 150ms',
-              opacity       : isJoining ? 0.6 : 1,
-              fontFamily    : 'inherit',
-            }}
-          >
-            {isJoining ? (
-              'Adding…'
-            ) : isJoined ? (
-              <>✓ On waitlist</>
-            ) : (
-              <><ClockIcon /> Join Waitlist</>
-            )}
-          </button>
-        )}
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    {(waitlistCounts[slot.startTime] ?? 0) > 0 && !isJoined && (
+      <div style={{
+        fontSize   : 10,
+        textAlign  : 'center',
+        color      : '#737373',
+        fontWeight : 500,
+      }}>
+        {waitlistCounts[slot.startTime]} waiting
+      </div>
+    )}
+    <button
+      type="button"
+      onClick={(e) => handleJoinWaitlist(slot, e)}
+      disabled={isJoining || isJoined}
+      style={{
+        display       : 'flex',
+        alignItems    : 'center',
+        justifyContent: 'center',
+        gap           : 4,
+        padding       : '6px 8px',
+        background    : isJoined ? '#dcfce7' : '#fff',
+        color         : isJoined ? '#15803d' : '#0a0a0a',
+        border        : `1px solid ${isJoined ? '#86efac' : '#d4d4d4'}`,
+        borderRadius  : 6,
+        fontSize      : 11,
+        fontWeight    : 600,
+        cursor        : (isJoining || isJoined) ? 'not-allowed' : 'pointer',
+        transition    : 'all 150ms',
+        opacity       : isJoining ? 0.6 : 1,
+        fontFamily    : 'inherit',
+      }}
+    >
+      {isJoining ? (
+        'Adding…'
+      ) : isJoined ? (
+        <>✓ On waitlist</>
+      ) : (
+        <><ClockIcon /> Join Waitlist</>
+      )}
+    </button>
+  </div>
+)}
       </div>
     )
   }

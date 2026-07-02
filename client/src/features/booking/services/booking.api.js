@@ -81,3 +81,9 @@ export const getRecurringCancelPreviewApi = (parentId) =>
 
 export const cancelRecurringSeriesApi = (parentId, reason) =>
   axiosInstance.patch(`/bookings/recurring/${parentId}/cancel-series`, { reason })
+
+export const getWaitlistPositionApi = (id) =>
+  axiosInstance.get(`/waitlist/${id}/position`)
+
+export const getWaitlistCountApi = (facilityId, date, startTime) =>
+  axiosInstance.get('/waitlist/slot/count', { params: { facilityId, date, startTime } })

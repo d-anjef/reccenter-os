@@ -269,29 +269,80 @@ const MyBookings = () => {
           )}
 
           {waitingEntries.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
-              {waitingEntries.map((w) => (
-                <div
-                  key={w._id}
-                  style={{
-                    background  : '#fafafa',
-                    border      : '1px solid #e5e5e5',
-                    borderRadius: 10,
-                    padding     : 12,
-                    display     : 'flex',
-                    alignItems  : 'center',
-                    gap         : 10,
-                    fontSize    : 13,
-                  }}
-                >
-                  <span style={{ fontSize: 16 }}>⏳</span>
-                  <span style={{ flex: 1, color: '#404040' }}>
-                    Waiting for <strong>{w.facilityId?.name}</strong> · {fmtDate(w.date)} {w.startTime}
-                  </span>
-                </div>
-              ))}
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
+    {waitingEntries.map((w) => {
+      const hasPosition  = w.position != null && w.position > 0
+      const isFirst      = hasPosition && w.position === 1
+
+      return (
+        <div
+          key={w._id}
+          style={{
+            background  : isFirst ? '#fefce8' : '#fafafa',
+            border      : isFirst ? '1px solid #fde047' : '1px solid #e5e5e5',
+            borderRadius: 10,
+            padding     : 12,
+            display     : 'flex',
+            alignItems  : 'center',
+            gap         : 12,
+            fontSize    : 13,
+          }}
+        >
+          <div style={{
+            width        : 40,
+            height       : 40,
+            borderRadius : 10,
+            background   : isFirst ? '#facc15' : '#0a0a0a',
+            color        : '#fff',
+            display      : 'flex',
+            flexDirection: 'column',
+            alignItems   : 'center',
+            justifyContent: 'center',
+            flexShrink   : 0,
+            fontSize     : 10,
+            fontWeight   : 700,
+            lineHeight   : 1,
+          }}>
+            {hasPosition
+              ? <>
+                  <span style={{ fontSize: 15, fontWeight: 800 }}>#{w.position}</span>
+                  <span style={{ fontSize: 8, opacity: 0.85, marginTop: 2 }}>OF {w.totalInQueue}</span>
+                </>
+              : '⏳'
+            }
+          </div>
+
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600, color: '#0a0a0a', marginBottom: 2 }}>
+              {w.facilityId?.name ?? 'Facility'}
+              {w.facilityId?.sport && (
+                <span style={{ color: '#737373', fontWeight: 500, marginLeft: 6 }}>
+                  · {w.facilityId.sport}
+                </span>
+              )}
             </div>
-          )}
+            <div style={{ fontSize: 12, color: '#525252' }}>
+              {fmtDate(w.date)} · {w.startTime}
+            </div>
+            {hasPosition && (
+              <div style={{
+                fontSize: 11,
+                color: isFirst ? '#a16207' : '#737373',
+                marginTop: 4,
+                fontWeight: isFirst ? 600 : 500,
+              }}>
+                {isFirst
+                  ? '🎯 Next in line — you\'ll be offered the slot if it opens'
+                  : `${w.position - 1} ${w.position - 1 === 1 ? 'person' : 'people'} ahead of you`
+                }
+              </div>
+            )}
+          </div>
+        </div>
+      )
+    })}
+  </div>
+)}
 
           {tentativeBookings.length > 0 && filter === 'all' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
