@@ -57,9 +57,6 @@ const QRScannerPage = () => {
     setScanning(false)
   }
 const handleScan = async (text) => {
-  console.log('🔍 [SCAN] Raw text:', JSON.stringify(text), 'Length:', text?.length)
-  console.log('🔍 [SCAN] Trimmed:', JSON.stringify(text?.trim()), 'Length:', text?.trim()?.length)
-  console.log('🔍 [SCAN] Regex match:', /^[a-f0-9]{32}$/i.test(text?.trim() ?? ''))
 
   if (busyRef.current) return
   busyRef.current = true
