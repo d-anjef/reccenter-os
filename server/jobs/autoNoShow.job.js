@@ -6,6 +6,11 @@ import { sendNoShowEmail } from '../shared/email/email.service.js'
 import { sendPushToUser }  from '../modules/push/push.service.js'
 import { BOOKING_STATUS }  from '../constants/paymentStatus.js'
 
+
+
+const NEPAL_OFFSET_MINUTES = 5 * 60 + 45
+const nepalNow = () => new Date(new Date().getTime() + NEPAL_OFFSET_MINUTES * 60 * 1000)
+const nepalDateStr = (date) => date.toISOString().split('T')[0]
 const CRON_SCHEDULE = '*/5 * * * *'
 const NEPAL_TZ      = 'Asia/Kathmandu'
 
@@ -56,8 +61,9 @@ const runAutoNoShowJob = async () => {
   const lookbackStart = new Date(now.getTime() - LOOKBACK_HOURS * 60 * 60 * 1000)
 
   try {
-    const todayStr     = now.toISOString().split('T')[0]
-    const yesterdayStr = new Date(now.getTime() - 86400000).toISOString().split('T')[0]
+    const nowNepal     = nepalNow()
+const todayStr     = nepalDateStr(nowNepal)
+const yesterdayStr = nepalDateStr(new Date(nowNepal.getTime() - 86400000))
 
     const candidates = await Booking.find({
       status        : { $in: NO_SHOW_ELIGIBLE_STATUSES },

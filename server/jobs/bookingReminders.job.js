@@ -10,6 +10,10 @@ import {
 import { BOOKING_STATUS } from '../constants/paymentStatus.js'
 import { sendPushToUser } from '../modules/push/push.service.js'
 
+
+const NEPAL_OFFSET_MINUTES = 5 * 60 + 45
+const nepalNow = () => new Date(new Date().getTime() + NEPAL_OFFSET_MINUTES * 60 * 1000)
+const nepalDateStr = (date) => date.toISOString().split('T')[0]
 const NEPAL_TZ = 'Asia/Kathmandu'
 
 const REMINDER_ELIGIBLE_STATUSES = [
@@ -26,8 +30,11 @@ const REMINDER_ELIGIBLE_TYPES = [
   'cardio_daypass',
 ]
 
-const toDateTime = (dateStr, timeStr) =>
-  new Date(`${dateStr}T${timeStr}:00`)
+const toDateTime = (dateStr, timeStr) => {
+  // Slot time is Nepal local. Convert to actual UTC instant.
+  const naive = new Date(`${dateStr}T${timeStr}:00Z`)  // parse as UTC
+  return new Date(naive.getTime() - NEPAL_OFFSET_MINUTES * 60 * 1000)
+}
 
 const memberWantsEmail = (user) => user?.notificationPrefs?.email !== false
 
@@ -44,7 +51,7 @@ const getTenant = async (centerId) => {
 // ─── Day-Before Reminder ───────────────────────────────────────
 const runDayBeforeReminder = async () => {
   centerCache.clear()
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
+  const tomorrow = nepalDateStr(new Date(nepalNow().getTime() + 86400000))
 
   try {
     const bookings = await Booking.find({
@@ -107,8 +114,9 @@ const runFourHourReminder = async () => {
   const windowStart = new Date(now.getTime() + 3.5 * 60 * 60 * 1000)
   const windowEnd   = new Date(now.getTime() + 4.5 * 60 * 60 * 1000)
 
-  const todayStr    = now.toISOString().split('T')[0]
-  const tomorrowStr = new Date(now.getTime() + 86400000).toISOString().split('T')[0]
+  const nowNepal    = nepalNow()
+const todayStr    = nepalDateStr(nowNepal)
+const tomorrowStr = nepalDateStr(new Date(nowNepal.getTime() + 86400000))
 
   try {
     const candidates = await Booking.find({
@@ -167,7 +175,7 @@ const runThirtyMinReminder = async () => {
   const windowStart = new Date(now.getTime() + 25 * 60 * 1000)
   const windowEnd   = new Date(now.getTime() + 35 * 60 * 1000)
 
-  const todayStr = now.toISOString().split('T')[0]
+  const todayStr = nepalDateStr(nepalNow())
 
   try {
     const candidates = await Booking.find({
